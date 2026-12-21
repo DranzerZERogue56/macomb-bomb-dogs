@@ -1,4 +1,7 @@
 <script lang="ts">
+	import Logo from '#lib/Logo.svelte';
+	import { brand } from '#lib/brand.ts';
+
 	// Placeholder content until the backend (Phase 2) supplies real games and teams.
 	const teams = [{ name: 'Macomb Bomb Dogs', href: '/teams/macomb-bomb-dogs' }];
 	const guestLinks = [
@@ -17,10 +20,10 @@
 	/>
 </svelte:head>
 
-<section class="board" aria-labelledby="league-name">
+<section class="board glass glass-hero" aria-labelledby="league-name">
 	<h1 id="league-name">
-		<span class="big">LBA</span>
-		<span class="full">Liberty Basketball Association</span>
+		<Logo size="hero" decorative />
+		<span class="full">{brand.name}</span>
 	</h1>
 	<p class="lede">Adult basketball. Sign up for the season, follow every game and back your team.</p>
 
@@ -32,7 +35,7 @@
 </section>
 
 <section id="explore" class="explore" aria-labelledby="next-game">
-	<article class="panel game">
+	<article class="panel glass game">
 		<h2 id="next-game">Next game</h2>
 		<div class="matchup">
 			<span class="side">
@@ -48,7 +51,7 @@
 		<p class="when">The season schedule is posted here once it's set.</p>
 	</article>
 
-	<article class="panel">
+	<article class="panel glass">
 		<h2>Teams</h2>
 		<ul class="teams">
 			{#each teams as team (team.href)}
@@ -60,7 +63,7 @@
 
 	<nav class="guest" aria-label="For fans and guests">
 		{#each guestLinks as link (link.href)}
-			<a class="panel tile" href={link.href}>
+			<a class="panel glass tile" href={link.href}>
 				<span class="tile-label">{link.label}</span>
 				<span class="muted">{link.note}</span>
 			</a>
@@ -75,26 +78,11 @@
 		max-width: 44rem;
 		text-align: center;
 		padding: clamp(1.75rem, 5vw, 3rem) clamp(1.25rem, 5vw, 3rem);
-		background: var(--panel);
-		border: 1px solid var(--line);
 		border-radius: var(--radius-panel);
-		box-shadow:
-			0 0 0 1px rgb(255 199 44 / 0.08),
-			0 0 48px var(--gold-glow),
-			inset 0 0 32px rgb(255 199 44 / 0.06);
-		backdrop-filter: blur(4px);
 	}
 	h1 {
 		display: grid;
 		gap: 0.5rem;
-	}
-	.big {
-		font-size: clamp(4.5rem, 22vw, 9rem);
-		font-weight: 900;
-		font-stretch: 125%;
-		line-height: 0.9;
-		letter-spacing: 0.02em;
-		text-shadow: 0 0 28px rgb(255 199 44 / 0.45);
 	}
 	.full {
 		font-size: clamp(1.125rem, 4.2vw, 1.625rem);
@@ -144,8 +132,6 @@
 		}
 	}
 	.panel {
-		background: var(--panel);
-		border: 1px solid var(--line);
 		border-radius: 14px;
 		padding: 1.25rem 1.25rem 1.375rem;
 	}
@@ -218,6 +204,7 @@
 	}
 	.tile:hover {
 		border-color: var(--gold);
+		background: linear-gradient(160deg, rgb(60 46 24 / 0.5), rgb(12 9 6 / 0.55));
 	}
 	.tile-label {
 		color: var(--gold);

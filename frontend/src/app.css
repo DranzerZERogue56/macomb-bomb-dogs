@@ -8,7 +8,7 @@
 	--red: #d7263d; /* actions + LIVE only */
 	--red-hover: #b81d31;
 	--chalk: #f2ece1;
-	--muted: #bdb3a3;
+	--muted: #cfc6b6;
 	--line: rgb(255 199 44 / 0.22);
 	--team: var(--gold); /* overridden per team */
 
@@ -114,5 +114,41 @@ a {
 		animation-duration: 0.01ms !important;
 		animation-iteration-count: 1 !important;
 		transition-duration: 0.01ms !important;
+	}
+}
+
+/* Frosted glass panel with a gold edge that bleeds inward.
+   The court shows through, blurred, so text stays readable. */
+.glass {
+	position: relative;
+	background: linear-gradient(160deg, rgb(48 37 22 / 0.3), rgb(12 9 6 / 0.42));
+	border: 1px solid rgb(255 199 44 / 0.5);
+	box-shadow:
+		inset 0 0 0 1px rgb(255 221 140 / 0.08),
+		inset 0 0 26px rgb(255 199 44 / 0.2),
+		inset 0 1px 0 rgb(255 233 180 / 0.35),
+		0 8px 30px rgb(0 0 0 / 0.35);
+	-webkit-backdrop-filter: blur(10px) saturate(150%);
+	backdrop-filter: blur(10px) saturate(150%);
+}
+/* Stronger glow for the one main panel */
+.glass-hero {
+	box-shadow:
+		inset 0 0 0 1px rgb(255 221 140 / 0.1),
+		inset 0 0 40px rgb(255 199 44 / 0.26),
+		inset 0 1px 0 rgb(255 233 180 / 0.45),
+		0 0 48px rgb(255 199 44 / 0.28);
+}
+/* Browsers without blur get a darker, solid panel instead */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+	.glass {
+		background: rgb(22 17 12 / 0.92);
+	}
+}
+/* "Reduce transparency" setting: solid panels */
+@media (prefers-reduced-transparency: reduce) {
+	.glass {
+		background: rgb(22 17 12 / 0.95);
+		backdrop-filter: none;
 	}
 }
