@@ -22,8 +22,12 @@
 
 <section class="board glass glass-hero" aria-labelledby="league-name">
 	<h1 id="league-name">
-		<Logo size="hero" decorative />
-		<span class="full">{brand.name}</span>
+		{#if brand.logo}
+			<Logo size="hero" />
+		{:else}
+			<Logo size="hero" decorative />
+			<span class="full">{brand.name}</span>
+		{/if}
 	</h1>
 	<p class="lede">Adult basketball. Sign up for the season, follow every game and back your team.</p>
 

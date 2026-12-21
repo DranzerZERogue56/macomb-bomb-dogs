@@ -70,12 +70,13 @@ The game page refreshes itself and shows a red **LIVE** badge while the game is 
 - Contrast meets accessibility standards: 4.5:1 for normal text, 3:1 for large text and buttons. Test the gold and red against the darkest and lightest parts of the court.
 - On phones, use a simpler, darker version of the court image so the page loads fast.
 
-### 3. Colours
+### 3. Colours (taken from the LBA logo, 2026-12-21)
 | Role | Colour | Use |
 |---|---|---|
-| Base | Black `#0B0B0B` and dark panels | Backgrounds, boxes |
-| Gold | `#FFC72C` | Headlines, glow, highlights |
-| Red | `#D7263D` | Action buttons, LIVE badge only |
+| Base | Shield black `#0A0A0A` and glass panels | Backgrounds, boxes |
+| Gold | Metallic gold `#DCA04E` | Headlines, glow, highlights |
+| Red | Banner red `#C20A0B` | Action buttons, LIVE badge only |
+| Deep red | `#5E0303` | Thin shield-edge line on the main panel |
 | Text | White / light grey | Body text |
 | Team accent | Each team's own colour | Team pages only (see below) |
 

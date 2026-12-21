@@ -9,5 +9,7 @@
 export const brand = {
 	name: 'Liberty Basketball Association',
 	short: 'LBA',
-	logo: null as string | null
+	logo: '/brand/lba-logo.webp' as string | null,
+	/** Smaller copy for the top bar (optional; falls back to `logo`). */
+	logoSmall: '/brand/lba-logo-small.webp' as string | null
 };
