@@ -1,15 +1,17 @@
 /* LBA design tokens. See .plans/ux-ui-principles-spec.md */
 :root {
-	--floor: #0f0c09; /* hardwood in shadow */
+	/* Colours taken from the LBA logo */
+	--floor: #0a0a0a; /* shield black */
 	--panel: rgb(26 21 16 / 0.86);
 	--panel-solid: #1a1510;
-	--gold: #ffc72c;
-	--gold-glow: rgb(255 199 44 / 0.28);
-	--red: #d7263d; /* actions + LIVE only */
-	--red-hover: #b81d31;
+	--gold: #dca04e; /* metallic gold */
+	--gold-glow: rgb(220 160 78 / 0.28);
+	--red: #c20a0b; /* banner red: actions + LIVE only */
+	--red-hover: #9e0809;
+	--deep-red: #5e0303; /* shield edge */
 	--chalk: #f2ece1;
 	--muted: #cfc6b6;
-	--line: rgb(255 199 44 / 0.22);
+	--line: rgb(220 160 78 / 0.22);
 	--team: var(--gold); /* overridden per team */
 
 	--font: 'Archivo Variable', system-ui, sans-serif;
@@ -101,10 +103,10 @@ a {
 .btn-quiet {
 	color: var(--gold);
 	border-color: var(--gold);
-	background: rgb(15 12 9 / 0.6);
+	background: rgb(10 10 10 / 0.6);
 }
 .btn-quiet:hover {
-	background: rgb(255 199 44 / 0.12);
+	background: rgb(220 160 78 / 0.12);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -122,11 +124,11 @@ a {
 .glass {
 	position: relative;
 	background: linear-gradient(160deg, rgb(48 37 22 / 0.3), rgb(12 9 6 / 0.42));
-	border: 1px solid rgb(255 199 44 / 0.5);
+	border: 1px solid rgb(220 160 78 / 0.5);
 	box-shadow:
-		inset 0 0 0 1px rgb(255 221 140 / 0.08),
-		inset 0 0 26px rgb(255 199 44 / 0.2),
-		inset 0 1px 0 rgb(255 233 180 / 0.35),
+		inset 0 0 0 1px rgb(240 200 140 / 0.08),
+		inset 0 0 26px rgb(220 160 78 / 0.2),
+		inset 0 1px 0 rgb(245 215 165 / 0.35),
 		0 8px 30px rgb(0 0 0 / 0.35);
 	-webkit-backdrop-filter: blur(10px) saturate(150%);
 	backdrop-filter: blur(10px) saturate(150%);
@@ -134,10 +136,11 @@ a {
 /* Stronger glow for the one main panel */
 .glass-hero {
 	box-shadow:
-		inset 0 0 0 1px rgb(255 221 140 / 0.1),
-		inset 0 0 40px rgb(255 199 44 / 0.26),
-		inset 0 1px 0 rgb(255 233 180 / 0.45),
-		0 0 48px rgb(255 199 44 / 0.28);
+		inset 0 0 0 1px rgb(240 200 140 / 0.1),
+		inset 0 0 40px rgb(220 160 78 / 0.26),
+		inset 0 1px 0 rgb(245 215 165 / 0.45),
+		0 0 0 3px rgb(94 3 3 / 0.55),
+		0 0 48px rgb(220 160 78 / 0.28);
 }
 /* Browsers without blur get a darker, solid panel instead */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

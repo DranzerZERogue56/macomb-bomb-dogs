@@ -47,8 +47,8 @@ _Interview with Ben: round 1 and follow-up on 2026-12-21._
 ## Look and feel
 - **Black and gold, with red as the third colour.**
   - Research: in a dataset of 165 NFL, NBA, MLB, NHL, MLS and Premier League teams, 25 use black and gold. Of those, **14 add red**, 6 add silver/grey, and only 1–4 use any other colour (blue, orange, teal, purple, green). Examples: Chiefs, Commanders, Cardinals, Flames, Senators, Atlanta United.
-  - Starting values: black `#0B0B0B`, gold `#FFC72C`, red `#D7263D`, with white and light grey as neutrals.
-- Bold, sporty, high-energy. Logo and photos still to come; placeholders until then.
+  - **Final colours, taken from the LBA logo:** black `#0A0A0A`, metallic gold `#DCA04E`, banner red `#C20A0B` and deep red `#5E0303`, with white and light grey as neutrals.
+- Bold, sporty, high-energy. **Logo is in:** a black shield with five gold stars, a red banner and a gold basketball (`frontend/static/brand/`).
 
 ## Domain
 - Based on "LBA". Start on a free address; buying a real one (about $10–15 a year) needs Ben's OK.
