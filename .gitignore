@@ -1,0 +1,26 @@
+# Secrets - never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.dev.vars
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Frontend
+node_modules/
+frontend/.svelte-kit/
+frontend/build/
+frontend/dist/
+
+# Backend
+backend/target/
+target/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
