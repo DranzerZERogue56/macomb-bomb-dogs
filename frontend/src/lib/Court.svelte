@@ -1,0 +1,51 @@
+<!--
+	Shadowy court background (made image). Purely decorative.
+	Phones get a smaller copy. The image fades up once, like the gym lights
+	coming on; this is skipped when "reduce motion" is on.
+-->
+<div class="court" aria-hidden="true">
+	<div class="photo"></div>
+	<div class="shade"></div>
+</div>
+
+<style>
+	.court {
+		position: fixed;
+		inset: 0;
+		z-index: -1;
+		background: var(--floor);
+	}
+	.photo {
+		position: absolute;
+		inset: 0;
+		background: url('/court-phone.webp') center 40% / cover no-repeat;
+		animation: lights-on 1400ms ease-out both;
+	}
+	@media (min-width: 48rem) {
+		.photo {
+			background-image: url('/court-wide.webp');
+		}
+	}
+	/* Darkens the edges and keeps the middle readable behind the panels */
+	.shade {
+		position: absolute;
+		inset: 0;
+		background:
+			radial-gradient(ellipse 75% 65% at 50% 45%, rgb(8 6 4 / 0.25), rgb(8 6 4 / 0.7) 80%),
+			linear-gradient(to bottom, rgb(8 6 4 / 0.35), rgb(8 6 4 / 0.15) 40%, rgb(8 6 4 / 0.55));
+	}
+	@keyframes lights-on {
+		from {
+			opacity: 0;
+		}
+		30% {
+			opacity: 0.5;
+		}
+		40% {
+			opacity: 0.2;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+</style>

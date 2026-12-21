@@ -27,3 +27,6 @@ Thumbs.db
 
 # Logs (tools write these here)
 *.log
+
+# Files dropped in by Fleet
+.fleet-uploads/

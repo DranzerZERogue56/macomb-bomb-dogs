@@ -103,7 +103,7 @@ The game page refreshes itself and shows a red **LIVE** badge while the game is 
 5. **Court background image:** use a photo of the real LBA gym, or have one made. Needs a decision.
 6. **Photo storage** (from the plan review): Cloudflare R2 free tier.
 
-## Open questions
-- Apple sign-in now ($99 a year) or later?
-- Court background: a real gym photo, or a made one?
-- A colour for each team, starting with the Bomb Dogs.
+## Decisions (2026-12-21)
+- **Apple sign-in: later.** Launch with email + password and Google; add Apple when Ben approves the $99/year.
+- **Court background: a made image** (requested), not a real gym photo. Until it arrives, the site draws a court in code.
+- **Bomb Dogs colours:** Ben is sending them. Gold is the stand-in until then.
