@@ -3,6 +3,8 @@
 	import '../app.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import Court from '#lib/Court.svelte';
+	import Logo from '#lib/Logo.svelte';
+	import { brand } from '#lib/brand.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -18,7 +20,7 @@
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="top">
-	<a class="mark" href="/" aria-label="Liberty Basketball Association, home">LBA</a>
+	<a class="mark" href="/" aria-label="{brand.name}, home"><Logo size="mark" decorative /></a>
 	<nav aria-label="Main">
 		<a href="/schedule">Schedule</a>
 		<a href="/teams">Teams</a>
@@ -31,7 +33,7 @@
 </main>
 
 <footer class="foot">
-	<p>Liberty Basketball Association</p>
+	<p>{brand.name}</p>
 	<nav aria-label="Footer">
 		<a href="/contact">Contact</a>
 		<a href="/donate">Donate</a>
@@ -64,12 +66,10 @@
 		padding: 1rem 1.25rem;
 	}
 	.mark {
-		font-weight: 900;
-		font-stretch: 125%;
-		font-size: 1.375rem;
-		letter-spacing: 0.04em;
-		color: var(--gold);
 		text-decoration: none;
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
 	}
 	nav {
 		display: flex;

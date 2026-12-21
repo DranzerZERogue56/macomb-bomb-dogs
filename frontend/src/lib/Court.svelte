@@ -31,8 +31,8 @@
 		position: absolute;
 		inset: 0;
 		background:
-			radial-gradient(ellipse 75% 65% at 50% 45%, rgb(8 6 4 / 0.25), rgb(8 6 4 / 0.7) 80%),
-			linear-gradient(to bottom, rgb(8 6 4 / 0.35), rgb(8 6 4 / 0.15) 40%, rgb(8 6 4 / 0.55));
+			radial-gradient(ellipse 75% 65% at 50% 45%, rgb(8 6 4 / 0.08), rgb(8 6 4 / 0.6) 85%),
+			linear-gradient(to bottom, rgb(8 6 4 / 0.25), rgb(8 6 4 / 0.05) 40%, rgb(8 6 4 / 0.45));
 	}
 	@keyframes lights-on {
 		from {
