@@ -1,0 +1,110 @@
+name: CI
+
+# Runs on every push to our branches and on every pull request.
+# Frontend/Backend jobs skip their steps until that folder exists,
+# so the required checks always report.
+on:
+  push:
+    branches: [production, testing, feature, agent-1, agent-2, agent-3]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  branch-guard:
+    name: Branch guard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only our branches may merge into production
+        if: github.event_name == 'pull_request' && github.base_ref == 'production'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          THIS_REPO: ${{ github.repository }}
+        run: |
+          if [ "$HEAD_REPO" != "$THIS_REPO" ]; then
+            echo "::error::Pull requests into production must come from this repository, not a fork."
+            exit 1
+          fi
+          case "$HEAD_REF" in
+            testing|feature|agent-1|agent-2|agent-3) echo "OK: $HEAD_REF -> production" ;;
+            *) echo "::error::'$HEAD_REF' is not allowed to merge into production. Use testing, feature or agent-1/2/3."; exit 1 ;;
+          esac
+      - name: Nothing to guard
+        if: "!(github.event_name == 'pull_request' && github.base_ref == 'production')"
+        run: echo "Not a pull request into production."
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip if no frontend yet
+        id: has
+        working-directory: .
+        run: echo "present=$([ -f frontend/package.json ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: steps.has.outputs.present == 'yes'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - if: steps.has.outputs.present == 'yes'
+        run: npm ci
+      - if: steps.has.outputs.present == 'yes'
+        run: npm run lint --if-present
+      - if: steps.has.outputs.present == 'yes'
+        run: npm run check --if-present
+      - if: steps.has.outputs.present == 'yes'
+        run: npm test --if-present
+      - if: steps.has.outputs.present == 'yes'
+        run: npm run build
+
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip if no backend yet
+        id: has
+        working-directory: .
+        run: echo "present=$([ -f backend/Cargo.toml ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.has.outputs.present == 'yes'
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        if: steps.has.outputs.present == 'yes'
+        with:
+          workspaces: backend
+      - if: steps.has.outputs.present == 'yes'
+        run: cargo fmt --check
+      - if: steps.has.outputs.present == 'yes'
+        run: cargo clippy --all-targets -- -D warnings
+      - if: steps.has.outputs.present == 'yes'
+        run: cargo test
+      - if: steps.has.outputs.present == 'yes'
+        run: cargo build --release

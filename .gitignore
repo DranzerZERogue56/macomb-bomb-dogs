@@ -24,3 +24,6 @@ target/
 Thumbs.db
 .vscode/
 .idea/
+
+# Logs (tools write these here)
+*.log
