@@ -1,0 +1,118 @@
+/* LBA design tokens. See .plans/ux-ui-principles-spec.md */
+:root {
+	--floor: #0f0c09; /* hardwood in shadow */
+	--panel: rgb(26 21 16 / 0.86);
+	--panel-solid: #1a1510;
+	--gold: #ffc72c;
+	--gold-glow: rgb(255 199 44 / 0.28);
+	--red: #d7263d; /* actions + LIVE only */
+	--red-hover: #b81d31;
+	--chalk: #f2ece1;
+	--muted: #bdb3a3;
+	--line: rgb(255 199 44 / 0.22);
+	--team: var(--gold); /* overridden per team */
+
+	--font: 'Archivo Variable', system-ui, sans-serif;
+	--radius-panel: 18px;
+	--radius-btn: 12px;
+
+	color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	background: var(--floor);
+	color: var(--chalk);
+	font-family: var(--font);
+	font-size: 100%;
+	line-height: 1.55;
+	-webkit-text-size-adjust: 100%;
+}
+
+body {
+	margin: 0;
+	min-height: 100svh;
+}
+
+h1,
+h2,
+h3 {
+	color: var(--gold);
+	line-height: 1.1;
+	margin: 0;
+	font-weight: 800;
+}
+
+p {
+	margin: 0;
+}
+
+a {
+	color: inherit;
+}
+
+:focus-visible {
+	outline: 3px solid var(--gold);
+	outline-offset: 3px;
+	border-radius: 6px;
+}
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* Shared buttons */
+.btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 52px;
+	padding: 0 1.5rem;
+	border-radius: var(--radius-btn);
+	font-weight: 700;
+	font-size: 1.0625rem;
+	text-decoration: none;
+	border: 2px solid transparent;
+	transition:
+		background-color 120ms ease,
+		transform 120ms ease,
+		border-color 120ms ease;
+}
+.btn:active {
+	transform: scale(0.97);
+}
+.btn-action {
+	background: var(--red);
+	color: #fff;
+}
+.btn-action:hover {
+	background: var(--red-hover);
+}
+.btn-quiet {
+	color: var(--gold);
+	border-color: var(--gold);
+	background: rgb(15 12 9 / 0.6);
+}
+.btn-quiet:hover {
+	background: rgb(255 199 44 / 0.12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+	}
+}
