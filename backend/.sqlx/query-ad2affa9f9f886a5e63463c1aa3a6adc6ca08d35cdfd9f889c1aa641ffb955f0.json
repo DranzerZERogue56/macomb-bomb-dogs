@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, kind::text AS \"kind!\", coalesce(product_id, game_id, registration_id) AS \"target!\",\n                  qty, status::text AS \"status!\"\n           FROM holds WHERE order_id = $1\n           ORDER BY kind, coalesce(product_id, game_id, registration_id), id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "kind!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "target!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "qty",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "status!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      false,
+      null
+    ]
+  },
+  "hash": "ad2affa9f9f886a5e63463c1aa3a6adc6ca08d35cdfd9f889c1aa641ffb955f0"
+}

@@ -119,6 +119,7 @@ fn worker(settings: &Settings, pools: db::Pools) -> Worker {
         mailer: settings.mailer(),
         site_url: settings.config.public_site_url.clone(),
         league_email: settings.league_email.clone(),
+        payments: settings.config.payments.clone(),
     }
 }
 

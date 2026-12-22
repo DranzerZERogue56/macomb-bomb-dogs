@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO order_lines (id, order_id, line_no, kind, product_id, game_id, registration_id,\n                                  name, unit_cents, qty, line_cents)\n         VALUES ($1, $2, $3, ($4::text)::line_kind, $5, $6, $7, $8, $9, $10, $11)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int2",
+        "Text",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Int8",
+        "Int4",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2e4afa5d26ea59ac977dba9947f502c42626f1c00739cb1311562bb518962c35"
+}

@@ -11,6 +11,7 @@ pub mod documents;
 pub mod idempotency;
 pub mod jobs;
 pub mod links;
+pub mod orders;
 pub mod pool;
 pub mod programs;
 pub mod public;

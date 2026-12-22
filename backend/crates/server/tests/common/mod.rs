@@ -20,6 +20,7 @@ use tokio::sync::OnceCell;
 use uuid::Uuid;
 
 pub const ORIGIN: &str = "http://lba.test";
+pub const WEBHOOK_SECRET: &str = "whsec_test_only";
 pub const PROGRAM: &str = "01940000-0000-7000-8000-000000000010";
 pub const WAIVER: &str = "01940000-0000-7000-8000-000000000020";
 pub const CONDUCT: &str = "01940000-0000-7000-8000-000000000021";
@@ -143,6 +144,8 @@ pub async fn server_with(
         limits,
         mfa_key: api::config::SecretKey([7u8; 32]),
         media_dir: std::env::temp_dir().join(format!("lba-media-{}", uuid::Uuid::now_v7())),
+        payments: api::payments::Payments::Fake,
+        stripe_webhook_secret: api::payments::WebhookSecret(WEBHOOK_SECRET.into()),
     };
     let state = server::state(pools.clone(), config, turnstile);
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -154,6 +157,7 @@ pub async fn server_with(
         mailer: Mailer::Capture(mail.clone()),
         site_url: ORIGIN.into(),
         league_email: "league@lba.test".into(),
+        payments: api::payments::Payments::Fake,
     };
     TestServer {
         base,
@@ -463,4 +467,17 @@ pub async fn admin_user<'a>(
     let mut user = user.unwrap();
     user.enable_two_step().await;
     user
+}
+
+impl TestServer {
+    /// The body of the newest email to `to` that contains `marker`.
+    pub fn token_mail(&self, to: &str, marker: &str) -> String {
+        let mail = self.mail.lock().unwrap();
+        mail.iter()
+            .rev()
+            .find(|m| m.to == to && m.body.contains(marker))
+            .unwrap_or_else(|| panic!("no email to {to} containing {marker}"))
+            .body
+            .clone()
+    }
 }

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT coalesce(sum(amount_cents), 0)::bigint AS \"n!\"\n           FROM payment_ledger WHERE order_id = $1 AND kind = 'refund'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "071732ea78893ef9fef5b5dbc75a74ba1ae8c9378ebcb9fd6965a5c28fb3bb12"
+}

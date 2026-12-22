@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT g.id AS game_id, g.starts_at, g.venue, h.name AS home_team, a.name AS \"away_team?\",\n                  t.price_cents, t.max_per_order, (t.available = 0) AS \"sold_out!\"\n           FROM ticket_inventory t\n           JOIN games g ON g.id = t.game_id\n           JOIN teams h ON h.id = g.home_team_id\n           LEFT JOIN teams a ON a.id = g.away_team_id\n           WHERE g.status = 'scheduled' AND g.starts_at > now() AND t.price_cents >= 1\n           ORDER BY g.starts_at, g.id LIMIT 100",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "game_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "starts_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "venue",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "home_team",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "away_team?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "price_cents",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "max_per_order",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "sold_out!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "dff95f4a503cb1d986f7633b761fecf481623c6fb6b2e0eddf0d95ac68ae0a36"
+}

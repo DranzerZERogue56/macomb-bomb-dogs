@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE holds SET status = ($3::text)::hold_status\n         WHERE id = $1 AND status = ($2::text)::hold_status",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "019b1e92ab720d2d07d4a77617da48d672c81534b925719e7be885d23e52f429"
+}

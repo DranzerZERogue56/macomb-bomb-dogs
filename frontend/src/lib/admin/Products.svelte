@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Shop items (league admins). Checkout with Stripe arrives in Phase 4.
+	// Shop items (league admins).
 	import { api, dollars, type ApiError } from '#lib/http.ts';
 	import { explain, fromCents, toCents } from './shared.svelte.ts';
 	import { onMount } from 'svelte';
@@ -54,7 +54,7 @@
 </script>
 
 <h2>Shop</h2>
-<p class="sub">Products show in the shop once it opens in Phase 4.</p>
+<p class="sub">Products marked “for sale” with a price show in the shop.</p>
 {#if message}<p class="notice good" role="status">{message}</p>{/if}
 <ul class="rows">
 	{#each products as p (p.id)}

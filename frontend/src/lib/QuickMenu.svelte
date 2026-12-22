@@ -20,6 +20,8 @@
 		{ label: 'Shop', href: '/shop', keywords: 'merch jerseys shirts gear store' },
 		{ label: 'Tickets', href: '/tickets', keywords: 'games buy' },
 		{ label: 'Donate', href: '/donate', keywords: 'give support' },
+		{ label: 'Your cart', href: '/cart', keywords: 'basket checkout pay' },
+		{ label: 'Your account and orders', href: '/account', keywords: 'receipts fees pay' },
 		{ label: 'Contact', href: '/contact', keywords: 'email phone help' },
 		{ label: 'Player log-in', href: '/login', keywords: 'sign in account' },
 		{ label: 'Create a player account', href: '/signup', keywords: 'register sign up join' }
