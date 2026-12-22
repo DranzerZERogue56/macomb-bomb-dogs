@@ -198,7 +198,17 @@
 	.guest {
 		display: grid;
 		gap: 0.75rem;
-		grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+	}
+	/* Even rows: 2 x 2 on tablets, 4 across on big screens */
+	@media (min-width: 34rem) {
+		.guest {
+			grid-template-columns: repeat(2, 1fr);
+		}
+	}
+	@media (min-width: 64rem) {
+		.guest {
+			grid-template-columns: repeat(4, 1fr);
+		}
 	}
 	.tile {
 		display: grid;
