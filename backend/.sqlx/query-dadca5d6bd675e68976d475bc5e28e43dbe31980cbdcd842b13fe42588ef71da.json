@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE jobs SET\n           status = CASE WHEN attempts >= max_attempts THEN 'failed'::job_status ELSE 'queued'::job_status END,\n           run_after = now() + ($3::int * interval '1 second'),\n           locked_at = NULL,\n           last_error = left($2, 500)\n         WHERE id = $1 AND status = 'running'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dadca5d6bd675e68976d475bc5e28e43dbe31980cbdcd842b13fe42588ef71da"
+}

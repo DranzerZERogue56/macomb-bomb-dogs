@@ -1,0 +1,8 @@
+# Test load balancer for the two-server check (design §15).
+:8088 {
+	reverse_proxy server-a:8080 server-b:8080 {
+		lb_policy round_robin
+		health_uri /readyz
+		health_interval 2s
+	}
+}

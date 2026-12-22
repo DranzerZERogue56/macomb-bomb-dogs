@@ -1,0 +1,44 @@
+# Local database and dev tools (design §16).
+#   docker compose up -d db                 start Postgres
+#   docker compose run --rm dev cargo test   build and test inside Docker
+#   docker compose down -v                  wipe everything
+name: lba
+services:
+  db:
+    image: postgres:17-bookworm  # same major version as production; change only by PR
+    environment:
+      POSTGRES_PASSWORD: dev_only_postgres
+    ports:
+      - "127.0.0.1:5432:5432"    # this computer only
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d lba"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  dev:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: dev.Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    working_dir: /work/backend
+    volumes:
+      - ..:/work
+      - cargo-registry:/usr/local/cargo/registry
+      - target:/work/backend/target
+    environment:
+      DATABASE_URL: postgres://lba_migrate:dev_only_migrate@db:5432/lba
+      TEST_ADMIN_URL: postgres://postgres:dev_only_postgres@db:5432/postgres
+      TEST_DB_HOST: db:5432
+      CARGO_TERM_COLOR: always
+
+volumes:
+  pgdata:
+  cargo-registry:
+  target:

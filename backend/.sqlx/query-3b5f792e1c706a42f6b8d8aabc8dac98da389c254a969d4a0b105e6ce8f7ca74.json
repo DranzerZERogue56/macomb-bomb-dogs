@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE registration_guardians SET consented_at = now()\n         WHERE registration_id = $1 AND consented_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3b5f792e1c706a42f6b8d8aabc8dac98da389c254a969d4a0b105e6ce8f7ca74"
+}

@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE jobs SET status = 'running', locked_at = now(), attempts = attempts + 1\n         WHERE id IN (\n           SELECT id FROM jobs\n           WHERE status = 'queued' AND run_after <= now()\n           ORDER BY run_after\n           FOR UPDATE SKIP LOCKED\n           LIMIT $1)\n         RETURNING id, kind, payload, attempts",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "payload",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 3,
+        "name": "attempts",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "d9ef763d9f651f5176bcdc5a10ac1fbe98b1dd0070c099d06e4c34462c646918"
+}

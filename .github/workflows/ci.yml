@@ -86,13 +86,26 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    services:
+      postgres:
+        image: postgres:17-bookworm   # same major version as compose.yml and production
+        env:
+          POSTGRES_PASSWORD: dev_only_postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      DATABASE_URL: postgres://lba_migrate:dev_only_migrate@localhost:5432/lba
+      TEST_ADMIN_URL: postgres://postgres:dev_only_postgres@localhost:5432/postgres
+      TEST_DB_HOST: localhost:5432
     steps:
       - uses: actions/checkout@v4
       - name: Skip if no backend yet
         id: has
         working-directory: .
         run: echo "present=$([ -f backend/Cargo.toml ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.100.1
         if: steps.has.outputs.present == 'yes'
         with:
           components: rustfmt, clippy
@@ -100,11 +113,61 @@ jobs:
         if: steps.has.outputs.present == 'yes'
         with:
           workspaces: backend
-      - if: steps.has.outputs.present == 'yes'
+      - uses: taiki-e/install-action@v2
+        if: steps.has.outputs.present == 'yes'
+        with:
+          tool: sqlx-cli,cargo-deny,cargo-audit
+      - name: Formatting
+        if: steps.has.outputs.present == 'yes'
         run: cargo fmt --check
-      - if: steps.has.outputs.present == 'yes'
-        run: cargo clippy --all-targets -- -D warnings
-      - if: steps.has.outputs.present == 'yes'
-        run: cargo test
-      - if: steps.has.outputs.present == 'yes'
-        run: cargo build --release
+      - name: Banned patterns (dynamic SQL, SELECT *, domain imports)
+        if: steps.has.outputs.present == 'yes'
+        run: bash scripts/check-banned.sh
+      - name: Database logins and tables
+        if: steps.has.outputs.present == 'yes'
+        run: |
+          PGPASSWORD=dev_only_postgres psql -v ON_ERROR_STOP=1 -h localhost -U postgres -f db/roles.sql
+          sqlx migrate run --source migrations
+      - name: Saved query checks match the real tables
+        if: steps.has.outputs.present == 'yes'
+        run: cargo sqlx prepare --workspace --check -- --all-targets
+      - name: Lints
+        if: steps.has.outputs.present == 'yes'
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Tests (unit, random-input, end-to-end, many-at-once)
+        if: steps.has.outputs.present == 'yes'
+        run: cargo test --workspace
+      - name: Dependency rules (cargo deny)
+        if: steps.has.outputs.present == 'yes'
+        run: cargo deny check advisories bans licenses sources
+      - name: Known vulnerabilities (cargo audit)
+        if: steps.has.outputs.present == 'yes'
+        run: cargo audit
+      - name: Deferred advisories stay unreachable (see .cargo/audit.toml)
+        if: steps.has.outputs.present == 'yes'
+        run: |
+          for c in rsa libsqlite3-sys; do
+            if cargo tree --workspace -i "$c" -e normal --target all 2>/dev/null | grep -q "$c"; then
+              echo "::error::$c is now compiled into the program; the audit exception no longer holds"; exit 1
+            fi
+          done
+      - name: Release build
+        if: steps.has.outputs.present == 'yes'
+        run: cargo build --release --locked
+
+  two-servers:
+    name: Two-server test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip if no backend yet
+        id: has
+        run: echo "present=$([ -f backend/compose.two-servers.yml ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+      - name: Two servers behind a load balancer, one database (design section 15)
+        if: steps.has.outputs.present == 'yes'
+        working-directory: backend
+        run: bash scripts/two-server-test.sh
+      - name: Logs on failure
+        if: failure()
+        working-directory: backend
+        run: docker compose -f compose.two-servers.yml logs --tail 200

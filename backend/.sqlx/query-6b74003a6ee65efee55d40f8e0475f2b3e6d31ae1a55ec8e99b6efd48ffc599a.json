@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE registrations SET took_spot = true WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6b74003a6ee65efee55d40f8e0475f2b3e6d31ae1a55ec8e99b6efd48ffc599a"
+}

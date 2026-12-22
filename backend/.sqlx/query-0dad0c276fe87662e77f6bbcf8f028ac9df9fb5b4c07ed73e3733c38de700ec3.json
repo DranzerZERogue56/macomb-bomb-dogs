@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE jobs SET status = 'queued', locked_at = NULL\n         WHERE status = 'running' AND locked_at < now() - interval '5 minutes'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "0dad0c276fe87662e77f6bbcf8f028ac9df9fb5b4c07ed73e3733c38de700ec3"
+}
