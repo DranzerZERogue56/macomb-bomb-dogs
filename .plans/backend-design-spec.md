@@ -589,7 +589,7 @@ Each attack, what stops it, and the test that proves it (`backend/crates/server/
 
 - Shop, tickets, donations, sign-up fees, one cart and one checkout. Prices always come from the database; the browser only says *what* and *how many*.
 - Checked types in `domain::order`: a quantity is 1 to 50 (zero and negatives can't be made), a price is at least 1 cent, a donation at least $1, at most 10 items, no duplicates, fees and donations always quantity 1. Totals use checked maths and must fit Stripe's range (50 cents to $999,999.99).
-- Nobody can buy for someone else: paying needs a login with a confirmed email, every order belongs to that account, there is no "send to" field, unknown fields are refused, and other people's orders answer 404. A sign-up fee can be paid only by the player **or the guardian on record** (Ben to confirm this exception).
+- Nobody can buy for someone else: paying needs a login with a confirmed email, every order belongs to that account, there is no "send to" field, unknown fields are refused, and other people's orders answer 404. A sign-up fee can be paid only by the player **or the guardian on record** (Ben confirmed 2026-12-22).
 - Stock is taken in one database step that fails if not enough is left, so 200 buyers for 5 hoodies make exactly 5 orders. Unpaid orders give stock back exactly once, after 45 minutes.
 - The database checks again: order total = sum of lines (checked when the transaction ends), quantities and prices in range, paid orders and payment records can never change, refunds can't add up to more than was paid, a fee can be held by only one order.
 - Stripe messages must carry a valid signature from the last 5 minutes; each message is used once; the amount and currency must equal our total exactly, or the order is flagged for the league to review. A payment arriving after stock was given back takes it again, or is flagged and refunded.
@@ -617,6 +617,8 @@ Each attack, what stops it, and the test that proves it (`backend/crates/server/
 2. **Under-13 floor (§6).** Recommendation: offline only, through the league.
 3. **Domain.** Needed before go-live (U10). Choose and buy at Phase 5.
 4. **Hosting company and exact monthly price.** Priced at Phase 5; nothing is signed up for before you approve it.
+5. **Guardian pays the fee.** Decided 2026-12-22: the guardian on record may pay their child's sign-up fee.
+6. **Stripe test account.** Approved 2026-12-22 (test mode only, no real money). Live keys still wait for Phase 5.
 
 ---
 
