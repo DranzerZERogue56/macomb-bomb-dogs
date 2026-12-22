@@ -6,9 +6,7 @@
 	import type { Game } from '#lib/NextGame.svelte';
 	import type { Team } from '#lib/TeamList.svelte';
 	import { cachedHome, loadHome, saveHome } from '#lib/api.ts';
-
-	// Shown if the backend can't be reached (and in the pre-rendered page).
-	const fallbackTeams: Team[] = [{ name: 'Macomb Bomb Dogs', href: '/teams/macomb-bomb-dogs' }];
+	import { fallbackTeams } from '#lib/teams.ts';
 
 	let game: Game | null = $state(null);
 	let teams: Team[] = $state(fallbackTeams);

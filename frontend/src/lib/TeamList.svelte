@@ -3,7 +3,7 @@
 	While loading, shows skeleton rows the same size as real ones.
 -->
 <script module lang="ts">
-	export type Team = { name: string; href: string; colour?: string };
+	export type Team = { name: string; href: string; colour?: string; logo?: string };
 </script>
 
 <script lang="ts">
@@ -24,6 +24,9 @@
 			{#each teams as team (team.href)}
 				<li>
 					<a href={team.href} style:--team={team.colour ?? 'var(--ink)'}>
+						{#if team.logo}
+							<img class="logo" src={team.logo} alt="" width="48" height="48" loading="lazy" decoding="async" />
+						{/if}
 						<span class="clamp" style:--lines="2" title={team.name}>{team.name}</span>
 					</a>
 				</li>
@@ -61,6 +64,16 @@
 		font-weight: 700;
 		font-size: var(--step-1);
 		text-decoration: none;
+	}
+	.teams a {
+		gap: var(--space-3);
+	}
+	.logo {
+		flex: none;
+		width: 48px;
+		height: 48px;
+		border-radius: 10px;
+		box-shadow: 0 0 0 1px rgb(10 10 10 / 0.35);
 	}
 	.row {
 		border-left-color: rgb(10 10 10 / 0.25);

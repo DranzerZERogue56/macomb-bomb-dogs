@@ -3,6 +3,7 @@
 // it falls back to the local Rust server.
 import type { Game } from './NextGame.svelte';
 import type { Team } from './TeamList.svelte';
+import { logoFor } from './teams.ts';
 
 export const API_URL: string = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
 
@@ -57,13 +58,14 @@ export async function loadHome(signal: AbortSignal): Promise<HomeData> {
 		teams: t.teams.map((x) => ({
 			name: x.name,
 			href: `/teams/${x.slug}`,
-			colour: x.accent_hex ?? undefined
+			colour: x.accent_hex ?? undefined,
+			logo: logoFor(x.slug)
 		}))
 	};
 }
 
 // Stale-while-revalidate: show the last copy straight away, then refresh it.
-const CACHE_KEY = 'lba:home:v1';
+const CACHE_KEY = 'lba:home:v2';
 
 export function cachedHome(): HomeData | null {
 	try {
