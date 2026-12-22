@@ -78,8 +78,23 @@ Settings: `STRIPE_SECRET_KEY` (test keys only until Phase 5) and `STRIPE_WEBHOOK
 | GET | `/api/v1/me/game-day` | Your teams and the games you can keep score for |
 | GET | `/api/v1/games/{id}/scorebook` | Scorekeepers and the two teams' admins |
 | POST | `/api/v1/games/{id}/baskets`, `.../baskets/{id}/undo` | Add a 1, 2 or 3; undo one |
-| POST | `/api/v1/games/{id}/clock` | Start, next or previous quarter, end, reopen (admins) |
+| POST | `/api/v1/games/{id}/clock` | Start, next or previous quarter, end; reopen (league admins) |
 | * | `/api/v1/admin/games/{id}/scorekeepers`, `/admin/teams/{id}/notes`, `PUT /admin/roster/{id}` | Hand out scorebooks, team notes, numbers and positions |
+
+League schedule tools (design §13e; game changes are league-only, teams ask):
+
+| Method | Path | What |
+|---|---|---|
+| GET | `/api/v1/admin/calendar?from=&to=` | Games in up to 62 days, with clashes (also the game-day desk) |
+| POST | `/api/v1/admin/schedule/preview` | Round-robin schedule from teams and game nights; saves nothing |
+| POST | `/api/v1/admin/schedule/check` | Clashes for games as edited |
+| POST | `/api/v1/admin/schedule/games` | Save up to 300 games at once, all or nothing |
+| POST | `/api/v1/admin/schedule/postpone` | Postpone every scheduled game in a night; tells everyone |
+| POST | `/api/v1/admin/games/{id}/requests` | A team admin asks to move, postpone or cancel |
+| GET | `/api/v1/admin/schedule/requests` | Requests (league: all; teams: their own) |
+| POST | `/api/v1/admin/schedule/requests/{id}` | League approves (the change happens) or declines |
+| GET | `/api/v1/admin/games/{id}/history` | Every basket, undone ones too, and every fix with its reason |
+| POST | `/api/v1/admin/games/{id}/corrections` | League fixes a basket, with a reason |
 
 Sample games, rosters and baskets for local testing: `psql ... -f db/sample-game-day.sql` (after `seed-dev.sql`).
 

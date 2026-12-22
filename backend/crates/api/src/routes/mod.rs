@@ -21,6 +21,7 @@ mod guardian;
 mod health;
 mod public;
 mod registrations;
+mod schedule;
 mod shared;
 
 pub fn router(state: AppState) -> Router {
@@ -104,6 +105,19 @@ pub fn router(state: AppState) -> Router {
         .route("/admin/games", get(admin::games).post(admin::create_game))
         .route("/admin/games/{id}", put(admin::update_game))
         .route("/admin/games/{id}/tickets", put(admin::set_tickets))
+        .route("/admin/games/{id}/requests", post(schedule::add_request))
+        .route("/admin/games/{id}/history", get(schedule::history))
+        .route("/admin/games/{id}/corrections", post(schedule::correct))
+        .route("/admin/calendar", get(schedule::calendar))
+        .route("/admin/schedule/preview", post(schedule::preview))
+        .route("/admin/schedule/games", post(schedule::create_many))
+        .route("/admin/schedule/check", post(schedule::check))
+        .route("/admin/schedule/postpone", post(schedule::postpone_night))
+        .route("/admin/schedule/requests", get(schedule::requests))
+        .route(
+            "/admin/schedule/requests/{id}",
+            post(schedule::answer_request),
+        )
         .route(
             "/admin/products",
             get(admin::products).post(admin::create_product),

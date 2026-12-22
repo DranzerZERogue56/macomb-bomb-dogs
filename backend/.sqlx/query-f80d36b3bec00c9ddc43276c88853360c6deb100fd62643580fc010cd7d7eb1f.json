@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (m AT TIME ZONE 'America/Detroit')::date AS \"day!\"\n           FROM unnest($1::timestamptz[]) WITH ORDINALITY AS t(m, n) ORDER BY n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "day!",
+        "type_info": "Date"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f80d36b3bec00c9ddc43276c88853360c6deb100fd62643580fc010cd7d7eb1f"
+}

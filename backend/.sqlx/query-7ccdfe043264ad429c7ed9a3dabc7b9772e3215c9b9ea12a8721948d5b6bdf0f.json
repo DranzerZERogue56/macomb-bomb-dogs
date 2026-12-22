@@ -1,0 +1,103 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT g.id, g.program_id, g.home_team_id, h.name AS home_team,\n                  g.away_team_id, a.name AS \"away_team?\", g.starts_at,\n                  (g.starts_at AT TIME ZONE 'America/Detroit')::date AS \"day!\",\n                  g.venue, g.status::text AS \"status!\", g.period, g.home_score, g.away_score,\n                  ARRAY(SELECT ac.email FROM game_scorekeepers s JOIN accounts ac ON ac.id = s.account_id\n                        WHERE s.game_id = g.id ORDER BY ac.email LIMIT 10) AS \"scorekeepers!\"\n           FROM games g\n           JOIN teams h ON h.id = g.home_team_id\n           LEFT JOIN teams a ON a.id = g.away_team_id\n           WHERE ($1 OR g.home_team_id = ANY($2) OR g.away_team_id = ANY($2))\n             AND g.starts_at >= $3 AND g.starts_at < $4\n           ORDER BY g.starts_at, g.id\n           LIMIT 500",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "program_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "home_team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "home_team",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "away_team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "away_team?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "starts_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "day!",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 8,
+        "name": "venue",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "period",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 11,
+        "name": "home_score",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 12,
+        "name": "away_score",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 13,
+        "name": "scorekeepers!",
+        "type_info": "TextArray"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bool",
+        "UuidArray",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      null,
+      false,
+      null,
+      true,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "7ccdfe043264ad429c7ed9a3dabc7b9772e3215c9b9ea12a8721948d5b6bdf0f"
+}

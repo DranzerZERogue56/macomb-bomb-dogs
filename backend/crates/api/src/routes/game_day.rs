@@ -421,7 +421,7 @@ pub async fn my_game_day(State(state): State<AppState>, s: Session) -> Result<Re
 async fn scorebook_body(
     state: &AppState,
     game: Uuid,
-    admin: bool,
+    can_reopen: bool,
 ) -> Result<serde_json::Value, AppError> {
     let pool = &state.pools.write;
     let g = db::game_day::game(pool, game)
@@ -452,7 +452,7 @@ async fn scorebook_body(
         .collect();
     Ok(json!({
         "game": GameHead::from(&g),
-        "can_reopen": admin,
+        "can_reopen": can_reopen,
         "home_roster": roster(Some(g.home_team_id)),
         "away_roster": roster(g.away_team_id),
         "baskets": baskets,
@@ -467,7 +467,9 @@ pub async fn scorebook(
 ) -> Result<Response, AppError> {
     let game = path_uuid(id)?;
     let admin = require_scorer(&state, &s, game).await?;
-    Ok(Json(scorebook_body(&state, game, admin).await?).into_response())
+    let league =
+        admin && db::schedule::is_league_admin(&state.pools.write, s.0.account().uuid()).await?;
+    Ok(Json(scorebook_body(&state, game, league).await?).into_response())
 }
 
 #[derive(Deserialize, Serialize)]
@@ -591,12 +593,13 @@ pub async fn clock(
     let game = path_uuid(id)?;
     let input: ClockIn = parse_json(&body)?;
     let admin = require_scorer(&state, &s, game).await?;
-    if input.action.admins_only() && !admin {
+    let acct = s.0.account().uuid();
+    let league = admin && db::schedule::is_league_admin(&state.pools.write, acct).await?;
+    if input.action.league_only() && !league {
         return Err(AppError::Forbidden(
-            "Only team or league admins can reopen a finished game.",
+            "Only league admins can reopen a finished game.",
         ));
     }
-    let acct = s.0.account().uuid();
     let owner = format!("acct:{acct}");
     let hash = request_hash(&(game, &input))?;
     idempotent::run(&state, &owner, "game.clock", key, &hash, || async {
@@ -628,7 +631,7 @@ pub async fn clock(
         )
         .await?;
         tx.commit().await?;
-        Ok((StatusCode::OK, scorebook_body(&state, game, admin).await?))
+        Ok((StatusCode::OK, scorebook_body(&state, game, league).await?))
     })
     .await
 }

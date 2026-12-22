@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT o.id AS order_id, o.stripe_payment_intent AS payment_intent,\n                  (SELECT coalesce(sum(l.line_cents), 0) FROM order_lines l\n                    WHERE l.order_id = o.id AND l.game_id = $1)::bigint AS \"ticket_cents!\",\n                  (SELECT coalesce(sum(p.amount_cents), 0) FROM payment_ledger p\n                    WHERE p.order_id = o.id AND p.kind = 'payment')::bigint AS \"paid_cents!\",\n                  (SELECT coalesce(sum(p.amount_cents), 0) FROM payment_ledger p\n                    WHERE p.order_id = o.id AND p.kind = 'refund')::bigint AS \"refunded_cents!\"\n           FROM orders o\n           WHERE o.status = 'paid'\n             AND EXISTS (SELECT 1 FROM order_lines l WHERE l.order_id = o.id AND l.game_id = $1)\n           ORDER BY o.id\n           LIMIT 2000",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "order_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "payment_intent",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "ticket_cents!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "paid_cents!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "refunded_cents!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "331f96fef513f30f4f78da2066e2c40e1e552a7357c82181cdbd10bbc94a810b"
+}

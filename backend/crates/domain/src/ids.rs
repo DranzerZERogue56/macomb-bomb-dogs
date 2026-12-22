@@ -51,4 +51,6 @@ id_type!(
     LedgerId,
     ScoreEventId,
     NoteId,
+    CorrectionId,
+    RequestId,
 );
