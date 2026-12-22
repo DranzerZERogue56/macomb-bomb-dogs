@@ -88,7 +88,11 @@ const MAX_CENTS: i64 = 10_000_000; // $100,000: far above any real fee or price
 pub async fn overview(State(state): State<AppState>, admin: Admin) -> Result<Response, AppError> {
     let teams = db::public::teams(&state.pools.write).await?;
     let as_json = |t: &db::public::Team| json!({ "id": t.id, "slug": t.slug, "name": t.name, "accent_hex": t.accent_hex });
-    let mine: Vec<_> = teams.iter().filter(|t| admin.can_manage(t.id)).map(as_json).collect();
+    let mine: Vec<_> = teams
+        .iter()
+        .filter(|t| admin.can_manage(t.id))
+        .map(as_json)
+        .collect();
     let all: Vec<_> = teams.iter().map(as_json).collect();
     let programs = db::admin::programs(&state.pools.write).await?;
     Ok(Json(json!({
