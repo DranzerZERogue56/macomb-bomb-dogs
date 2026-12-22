@@ -20,6 +20,7 @@ _Prices are as I last knew them. I'll re-check before you sign up for anything._
 - **Postgres** on Neon. During building it runs on your PC only, nothing online.
 - **Stripe Checkout** for every payment. Stripe tells our backend when someone has paid.
 - Admin logins with two levels: league admin (you) and team admin (own team only).
+- **Backend design in detail:** `.plans/backend-design-spec.md` (scaling, many-at-once rules, data and security rules).
 
 ## Repo and branches (done 2026-12-21)
 - Public GitHub repo. `production` = live site, protected: no direct pushes, only pull requests from `testing`, `feature` or `agent-1/2/3` that pass every check.
@@ -32,10 +33,10 @@ _Prices are as I last knew them. I'll re-check before you sign up for anything._
 2. **Backend and database.** Rust server with Postgres on your PC: teams, schedule and sign-up forms saved to the database.
 3. **Admin area.** Logins, plus league and team admins editing schedules, rosters, photos and products.
 4. **Stripe.** Dues, fees, shop, tickets and donations in Stripe test mode, with no real money.
-5. **Go live.** Connect Cloudflare Pages, Render and Neon to the CD pipeline. _Every sign-up and any cost asked first._ Optional LBA domain later.
+5. **Go live.** Connect Cloudflare Pages, Render and Neon to the CD pipeline. _Every sign-up and any cost asked first._ LBA domain needed (see backend design U10).
 
 ## Cost summary
-- Building: **$0**. Live: **~$7/month** (backend) + **2.9% + 30¢ per Stripe sale** + optional domain (~$10–15 a year).
+- Building: **$0**. Live: **one server (~$7/month)** plus a database plan with 7-day backups (priced at Phase 5). A second server, ready to switch on any time, roughly doubles the server part + **2.9% + 30¢ per Stripe sale** + domain (~$10–15 a year; needed for safe logins).
 
 ## Rattle-style rules for data code (Rattle itself dropped)
 Any Rust code that takes in, checks, saves or sends out important data (sign-ups, payments, admin edits) follows these rules:
