@@ -41,16 +41,27 @@ pub async fn same_site_json(State(state): State<AppState>, req: Request, next: N
         if !origin_ok {
             return AppError::Forbidden("Saves must come from the LBA website.").into_response();
         }
-        let json = req
+        // The one route that takes a raw photo instead of JSON.
+        let path = req.uri().path();
+        let photo_upload = *req.method() == Method::POST
+            && path.starts_with("/admin/teams/")
+            && path.ends_with("/photos");
+        let content_type = req
             .headers()
             .get(header::CONTENT_TYPE)
             .and_then(|v| v.to_str().ok())
-            .is_some_and(|c| {
-                c.split(';')
-                    .next()
-                    .is_some_and(|t| t.trim().eq_ignore_ascii_case("application/json"))
-            });
-        if !json {
+            .and_then(|c| c.split(';').next())
+            .map(|t| t.trim().to_ascii_lowercase())
+            .unwrap_or_default();
+        let allowed = if photo_upload {
+            matches!(
+                content_type.as_str(),
+                "image/jpeg" | "image/png" | "image/webp"
+            )
+        } else {
+            content_type == "application/json"
+        };
+        if !allowed {
             return AppError::UnsupportedMediaType.into_response();
         }
     }

@@ -40,6 +40,30 @@ pub async fn limit_hourly(
     }
 }
 
+/// A limit over any window, counted in Postgres (shared by every server).
+pub async fn limit_window(
+    state: &AppState,
+    bucket: &str,
+    kind: &str,
+    value: &str,
+    window_secs: i64,
+    limit: i32,
+) -> Result<(), AppError> {
+    let allowed = db::rate_limit::hit(
+        &state.pools.write,
+        bucket,
+        &subject(kind, value),
+        window_secs,
+        limit,
+    )
+    .await?;
+    if allowed {
+        Ok(())
+    } else {
+        Err(AppError::RateLimited)
+    }
+}
+
 /// Collects field errors while turning raw text into checked types.
 #[derive(Default)]
 pub struct Checker {

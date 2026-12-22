@@ -1,0 +1,86 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, p.kind::text AS \"kind!\", p.slug, p.name, p.status::text AS \"status!\", p.starts_on,\n                  p.registration_opens_at, p.registration_closes_at, p.fee_cents, p.capacity, p.spots_left,\n                  coalesce((SELECT array_agg(d.document_kind::text ORDER BY d.document_kind)\n                            FROM program_required_documents d WHERE d.program_id = p.id), '{}') AS \"required_documents!\"\n           FROM programs p\n           ORDER BY p.starts_on DESC, p.id\n           LIMIT 200",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "kind!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "slug",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "starts_on",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 6,
+        "name": "registration_opens_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "registration_closes_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "fee_cents",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 9,
+        "name": "capacity",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 10,
+        "name": "spots_left",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 11,
+        "name": "required_documents!",
+        "type_info": "TextArray"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      null,
+      false,
+      false,
+      null,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "740d2aa1811e6340533350a8adcea32600ff1ef4d26f232191ce98eb9a4b3d5b"
+}

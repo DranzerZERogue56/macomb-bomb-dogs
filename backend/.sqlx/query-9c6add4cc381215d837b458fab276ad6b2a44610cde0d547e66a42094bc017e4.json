@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE sessions SET id_sha256 = $2, csrf_token = $3, mfa_verified_at = now(), last_seen_at = now()\n         WHERE id_sha256 = $1 AND expires_at > now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Bytea",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9c6add4cc381215d837b458fab276ad6b2a44610cde0d547e66a42094bc017e4"
+}

@@ -26,6 +26,7 @@ macro_rules! db_enum {
 }
 
 db_enum!(ProgramKind { Season => "season", Tryout => "tryout", Camp => "camp", Clinic => "clinic" });
+db_enum!(ProgramStatus { Draft => "draft", Open => "open", Closed => "closed", Archived => "archived" });
 db_enum!(GameStatus {
     Scheduled => "scheduled", Live => "live", Final => "final",
     Postponed => "postponed", Cancelled => "cancelled",

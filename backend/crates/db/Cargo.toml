@@ -10,6 +10,7 @@ publish.workspace = true
 # Every query uses sqlx::query! / query_as!, checked against the real tables (design R1).
 [dependencies]
 domain.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
 time.workspace = true

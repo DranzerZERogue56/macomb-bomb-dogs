@@ -3,6 +3,8 @@
 //! - Columns are always named; selecting every column is banned (R4).
 //! - Every list is limited (R3).
 //! - "Check then change" happens in one statement (C7).
+pub mod accounts;
+pub mod admin;
 pub mod audit;
 pub mod contact;
 pub mod documents;

@@ -536,11 +536,30 @@ Going over a limit gets a 429 with `Retry-After`.
 - No email service is connected yet. Emails are printed on the developer's screen, and production refuses to start without a real service (Phase 5).
 - Two of sqlx's optional parts (MySQL and SQLite) carry advisories. They are never compiled; this is recorded in `backend/.cargo/audit.toml` with a review date, and CI checks it stays true.
 
-**Not in Phase 2:**
+## 13a. What Phase 3 actually builds
+
+**Built now (all on Ben's PC; nothing online):**
+
+- Accounts with email + password (Argon2id, at most 4 checks at once per server), email confirmation, password reset that ends every session. Creating an account and asking for a reset never reveal whether an email has an account.
+- Sessions in an HttpOnly `__Host-` cookie; only a fingerprint is stored. 30 days at most, 7 days unused. Saves need the form token (`x-csrf-token`). The session ID changes when the two-step code is entered.
+- Two-step login with an authenticator app (TOTP). Secrets are encrypted (AES-256-GCM, key from `MFA_ENCRYPTION_KEY`); each code works once; 10 single-use recovery codes. **Admins can't do admin work until it's on**, and changing admins or publishing forms needs a code from the last 15 minutes.
+- Login limits counted in Postgres: 10 tries per account and 30 per address every 15 minutes; 6 code tries per account.
+- Admin area: teams, games and scores, ticket caps (P1a), rosters (confirmed players only; contact details only for your own team), products, programs, form versions, admins, team photos.
+- Row-level security (D11) on teams, games, tickets, rosters, photos, products, roles and forms. The server tells Postgres who is acting in each admin transaction; tests prove a write outside the admin's teams changes nothing even when the server's own check is skipped.
+- Photos: type checked from the file's first bytes, decoded with size and memory limits, shrunk to 1600 px and saved as a new JPEG (drops GPS and other hidden data). Saved on disk for now (`MEDIA_DIR`); R2 in Phase 5.
+- `lba-server grant-admin` makes the first admin from the command line.
+- Website pages: register, confirm, parent/guardian consent, contact, log in, create account, confirm email, reset password, two-step setup, account, admin.
+
+**Built differently, on purpose (Phase 3 notes):**
+
+- Account routes don't take an Idempotency-Key: repeating them can't create duplicates (the email is unique, links work once). Admin "create" routes do take one.
+- `programs` has no row-level security, because public sign-ups must update spots left; only league admins can change programs, checked by the server.
+- Google sign-in waits for Phase 5 (Ben's choice). Passkeys could be added later as a second option.
+
+**Not in Phase 3:**
 
 | Comes in | What |
 |---|---|
-| Phase 3 | Logins, admin editing, row-level security |
 | Phase 4 | Stripe |
 | Phase 5 | Hosting and the load test on real servers |
 

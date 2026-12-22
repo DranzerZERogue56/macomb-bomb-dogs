@@ -405,3 +405,135 @@ a:hover > .chip-action {
 		backdrop-filter: none;
 	}
 }
+
+/* ---------- forms (Phase 3) ---------- */
+.form-page {
+	max-width: 36rem;
+	margin: var(--space-6) auto 0;
+}
+.form-page.wide {
+	max-width: 48rem;
+}
+.form-panel {
+	border-radius: var(--radius-panel);
+	padding: var(--card-pad);
+	display: grid;
+	gap: var(--space-4);
+}
+.form-panel h1 {
+	font-size: var(--step-3);
+	color: var(--gold);
+	line-height: 1.1;
+}
+.form-panel h2 {
+	font-size: var(--step-1);
+	color: var(--gold);
+}
+.form-panel p {
+	color: var(--muted);
+}
+.field {
+	display: grid;
+	gap: var(--space-1);
+}
+.field label,
+.field legend {
+	font-weight: 700;
+	color: var(--chalk);
+}
+.field .hint {
+	font-size: var(--step--1);
+	color: var(--muted);
+}
+.field input,
+.field select,
+.field textarea {
+	font: inherit;
+	color: var(--chalk);
+	background: rgb(10 10 10 / 0.6);
+	border: 1px solid rgb(220 160 78 / 0.4);
+	border-radius: 10px;
+	padding: 0 var(--space-3);
+	min-height: 48px;
+	width: 100%;
+}
+.field textarea {
+	padding: var(--space-3);
+	min-height: 8rem;
+	resize: vertical;
+}
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: 2px;
+	border-color: var(--gold);
+}
+.field [aria-invalid='true'] {
+	border-color: #ff7b72;
+}
+.field-error {
+	color: #ffb4ab;
+	font-size: var(--step--1);
+	font-weight: 600;
+}
+.check {
+	display: flex;
+	gap: var(--space-3);
+	align-items: flex-start;
+	min-height: 44px;
+}
+.check input {
+	width: 22px;
+	height: 22px;
+	margin-top: 2px;
+	accent-color: var(--gold);
+	flex: none;
+}
+.notice {
+	border-radius: 12px;
+	padding: var(--space-3) var(--space-4);
+	border: 1px solid var(--line);
+	background: rgb(10 10 10 / 0.5);
+}
+.notice.bad {
+	border-color: rgb(255 123 114 / 0.6);
+	color: #ffd9d4;
+}
+.notice.good {
+	border-color: rgb(120 220 150 / 0.5);
+	color: #d8f5df;
+}
+.form-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3);
+	align-items: center;
+}
+.form-actions .btn {
+	min-height: 48px;
+}
+.form-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-4);
+	font-size: var(--step--1);
+}
+.form-links a {
+	color: var(--gold);
+}
+.doc-text {
+	max-height: 14rem;
+	overflow: auto;
+	white-space: pre-wrap;
+	background: rgb(10 10 10 / 0.55);
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	padding: var(--space-3);
+	font-size: var(--step--1);
+	color: var(--muted);
+}
+.btn[disabled] {
+	opacity: 0.6;
+	cursor: progress;
+}

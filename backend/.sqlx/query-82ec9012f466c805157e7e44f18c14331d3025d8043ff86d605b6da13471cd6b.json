@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT set_config('lba.role', $1, true) AS \"a!\", set_config('lba.team_ids', $2, true) AS \"b!\",\n                  set_config('lba.mfa', $3, true) AS \"c!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "a!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "b!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "c!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "82ec9012f466c805157e7e44f18c14331d3025d8043ff86d605b6da13471cd6b"
+}

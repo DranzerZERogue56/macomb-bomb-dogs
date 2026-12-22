@@ -17,6 +17,7 @@ frontend/dist/
 
 # Backend
 backend/target/
+backend/media/
 target/
 
 # OS / editor

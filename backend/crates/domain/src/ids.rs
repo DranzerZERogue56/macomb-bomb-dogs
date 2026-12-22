@@ -38,4 +38,11 @@ id_type!(
     ContactId,
     JobId,
     AuditId,
+    AccountId,
+    RoleId,
+    RecoveryCodeId,
+    AccountLinkId,
+    ProductId,
+    PhotoId,
+    RosterEntryId,
 );

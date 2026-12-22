@@ -18,7 +18,7 @@ Design: [`.plans/backend-design-spec.md`](../.plans/backend-design-spec.md). Eve
 - `domain`: checked types and rules. No network, no database.
 - `db`: the only code that talks to Postgres. Every query is checked against the real tables at compile time.
 - `api`: routes, middleware, request and reply shapes.
-- `server`: settings, the background worker, and the `lba-server` program (`serve`, `worker`, `migrate`).
+- `server`: settings, the background worker, and the `lba-server` program (`serve`, `worker`, `migrate`, `grant-admin`).
 
 ## Endpoints (Phase 2)
 
@@ -34,3 +34,31 @@ Design: [`.plans/backend-design-spec.md`](../.plans/backend-design-spec.md). Eve
 | POST | `/api/v1/contact` | Contact form |
 
 Every POST needs `Origin` from an allowed site, `Content-Type: application/json` and an `Idempotency-Key` UUID.
+
+## Endpoints (Phase 3: accounts and the admin area)
+
+| Method | Path | What it does |
+|---|---|---|
+| POST | `/api/v1/accounts` | Create an account (always replies "check your email") |
+| POST | `/api/v1/accounts/verify` | Email link clicked |
+| POST | `/api/v1/accounts/password-reset`, `.../confirm` | Ask for / use a reset link (ends every session) |
+| POST | `/api/v1/session`, `/session/end` | Log in / log out |
+| POST | `/api/v1/session/two-step` | Code from the authenticator app, or a recovery code |
+| GET | `/api/v1/me` | Who is logged in, plus the form token for saves |
+| POST | `/api/v1/me/two-step/setup`, `/enable`, `/recovery-codes` | Turn on two-step login; new recovery codes |
+| GET | `/api/v1/teams/{slug}/photos`, `/media/{file}` | Team photos (public) |
+| * | `/api/v1/admin/...` | Teams, games, ticket caps, rosters, products, programs, forms, admins, photos |
+
+Logged-in saves also need the `x-csrf-token` header. Admin routes need an admin role **and** two-step login passed in this session; changing admins and publishing forms need a code from the last 15 minutes.
+
+### Making the first admin
+
+```sh
+# 1. Create the account on the website and confirm the email.
+# 2. Then, with MIGRATE_DATABASE_URL set:
+lba-server grant-admin someone@example.com league            # league admin
+lba-server grant-admin coach@example.com team:macomb-bomb-dogs  # team admin
+# 3. They log in and must turn on two-step login before doing admin work.
+```
+
+New settings: `MFA_ENCRYPTION_KEY` (required in production; `openssl rand -base64 32`) and `MEDIA_DIR` (where photos are saved until Cloudflare R2 in Phase 5; the container uses `/data/media`, so mount a volume there).

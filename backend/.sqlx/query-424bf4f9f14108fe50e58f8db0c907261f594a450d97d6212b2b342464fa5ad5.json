@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM program_required_documents WHERE program_id = $1 AND document_kind = ($2::text)::document_kind",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "424bf4f9f14108fe50e58f8db0c907261f594a450d97d6212b2b342464fa5ad5"
+}

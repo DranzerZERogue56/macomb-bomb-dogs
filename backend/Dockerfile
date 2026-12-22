@@ -10,6 +10,8 @@ RUN cargo build --release --locked --bin lba-server
 FROM gcr.io/distroless/cc-debian12:nonroot
 COPY --from=build /src/target/release/lba-server /usr/local/bin/lba-server
 USER nonroot
+# Team photos until Cloudflare R2 (Phase 5). Mount a volume here so they survive restarts.
+ENV MEDIA_DIR=/data/media
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/lba-server"]
 CMD ["serve"]

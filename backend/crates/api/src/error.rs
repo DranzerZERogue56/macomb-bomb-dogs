@@ -37,6 +37,14 @@ pub enum AppError {
     BadRequest(&'static str),
     /// 403: wrong site, failed bot check.
     Forbidden(&'static str),
+    /// 401: not logged in, or the login has ended.
+    SignedOut,
+    /// 401: password was right; the two-step code is still needed.
+    TwoStepNeeded,
+    /// 403: admins must switch on two-step login before doing admin work.
+    TwoStepSetupNeeded,
+    /// 403: risky admin work needs a two-step code from the last 15 minutes.
+    TwoStepAgain,
     /// 404: doesn't exist, or isn't yours (shown the same, design U4).
     NotFound(&'static str),
     /// 409: can't be done right now (closed, full, still working).
@@ -63,7 +71,14 @@ impl AppError {
     pub fn is_final(&self) -> bool {
         !matches!(
             self,
-            AppError::Busy | AppError::RateLimited | AppError::Internal(_) | AppError::Forbidden(_)
+            AppError::Busy
+                | AppError::RateLimited
+                | AppError::Internal(_)
+                | AppError::Forbidden(_)
+                | AppError::SignedOut
+                | AppError::TwoStepNeeded
+                | AppError::TwoStepSetupNeeded
+                | AppError::TwoStepAgain
         )
     }
 
@@ -72,6 +87,8 @@ impl AppError {
             AppError::Validation(_) => StatusCode::UNPROCESSABLE_ENTITY,
             AppError::BadRequest(_) => StatusCode::BAD_REQUEST,
             AppError::Forbidden(_) => StatusCode::FORBIDDEN,
+            AppError::SignedOut | AppError::TwoStepNeeded => StatusCode::UNAUTHORIZED,
+            AppError::TwoStepSetupNeeded | AppError::TwoStepAgain => StatusCode::FORBIDDEN,
             AppError::NotFound(_) => StatusCode::NOT_FOUND,
             AppError::Conflict(_) => StatusCode::CONFLICT,
             AppError::TooLarge => StatusCode::PAYLOAD_TOO_LARGE,
@@ -92,6 +109,22 @@ impl AppError {
             ),
             AppError::BadRequest(m) => ("bad_request", *m, None),
             AppError::Forbidden(m) => ("forbidden", *m, None),
+            AppError::SignedOut => ("signed_out", "Please log in.", None),
+            AppError::TwoStepNeeded => (
+                "two_step_required",
+                "Please enter the code from your authenticator app.",
+                None,
+            ),
+            AppError::TwoStepSetupNeeded => (
+                "two_step_setup_required",
+                "Admins must turn on two-step login first.",
+                None,
+            ),
+            AppError::TwoStepAgain => (
+                "two_step_again",
+                "For safety, please enter a fresh code from your authenticator app.",
+                None,
+            ),
             AppError::NotFound(m) => ("not_found", *m, None),
             AppError::Conflict(m) => ("conflict", *m, None),
             AppError::TooLarge => ("too_large", "That request is too large.", None),
@@ -150,6 +183,15 @@ impl From<sqlx::Error> for AppError {
             sqlx::Error::Database(db) => match db.code().as_deref() {
                 // serialization failure, deadlock, lock timeout, statement timeout, too many connections
                 Some("40001" | "40P01" | "55P03" | "57014" | "53300") => AppError::Busy,
+                // unique rule: a slug, jersey number or similar is taken
+                Some("23505") => AppError::Conflict("That's already taken. Please choose another."),
+                // refers to something that doesn't exist (a team, program...)
+                Some("23503") => AppError::Conflict("Something this refers to doesn't exist."),
+                // the database's second lock refused an admin write (design D11)
+                Some("42501") => {
+                    tracing::warn!(error = %e, "database refused a write (permission or row security)");
+                    AppError::NotFound("Not found.")
+                }
                 _ => AppError::Internal(e.to_string()),
             },
             _ => AppError::Internal(e.to_string()),
