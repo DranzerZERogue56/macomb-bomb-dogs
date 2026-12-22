@@ -1,0 +1,506 @@
+# LBA backend design: Rust server + Postgres
+
+_Draft for Ben's review, 2026-12-21. This covers what Phase 2 builds, and is designed so Phases 3–5 (logins, Stripe, going live) fit without a rewrite._
+
+**How to read this.** Each section opens with a short **In plain words** summary. The numbered rules under it are exact instructions for whoever writes the code (people or agents). A rule marked **[CI]** is checked automatically, so code that breaks it can't be merged.
+
+---
+
+## 0. What matters, in order
+
+1. **Correct.** Never lose a sign-up, never charge twice, never sell more than we have, and never let one person see or change someone else's data.
+2. **Safe from tampering.** Nothing a visitor sends is trusted.
+3. **Scales.** Thousands of users across the US, plus sudden rushes such as registration opening or game-night tickets.
+4. **Simple to run** for a small group of admins.
+
+**Sizing we design for** (written down so we can test against it):
+
+| | Number |
+|---|---|
+| Accounts | up to 10,000 |
+| Normal traffic | under 20 requests a second |
+| Rush (registration opens) | 2,000 people in 5 minutes: about 100 saves a second and 500 page-data reads a second at the peak |
+
+One Rust server on a small machine handles thousands of simple requests a second. **The database is the real limit**, so most of this design is about using the database safely and efficiently.
+
+---
+
+## 1. Where things run (scalability across the US)
+
+**In plain words.** The pages are already copied to Cloudflare's hundreds of locations, so they load fast anywhere in the country. Public information that doesn't change minute to minute (schedule, teams, scores) is copied there too. Anything that **saves** something (a sign-up or a purchase) goes to the main servers and database, which sit in one place near Michigan. That place can run **two copies** of the server, so if one fails the other keeps going (one or two at launch is your choice, §14). As the league grows, we add more copies, then read-only copies in other parts of the country.
+
+```
+ Phone / computer, anywhere in the US
+        │ secure connection (HTTPS)
+ ┌──────▼──────────────────────────────────┐
+ │ Cloudflare, nearest city                 │  pages, images, cached public data,
+ │ attack shield, bot check, rate limits    │  blocks floods before they reach us
+ └──────┬──────────────────────────────────┘
+        │ only requests the cache can't answer
+ ┌──────▼──────── Main region (near Michigan) ──────────────────────┐
+ │  Rust server A   Rust server B   (+ more when busy, all identical) │
+ │        │ "save" connections   │ "read" connections                │
+ │  ┌─────▼─────────────┐   ┌───▼────────────┐                       │
+ │  │ Postgres (main)   │──▶│ Postgres copy  │ (Stage 2)             │
+ │  └───────────────────┘   └────────────────┘                       │
+ │  Background worker: emails, reminders, releasing expired holds   │
+ └───────────────────────────────────────────────────────────────────┘
+ Stage 3: read-only servers + database copies in West and South regions.
+ Stripe ── signed "payment done" messages ──▶ main region only
+```
+
+### Why saving servers don't go in every region on day one
+
+A sign-up takes about 5 trips to the database.
+
+- **Server next to the database:** the user's trip to the server (about 50 ms from California) plus 5 × 1 ms ≈ 55 ms.
+- **Server in California, database near Michigan:** 5 × 50 ms ≈ 250 ms. That's slower, not faster.
+
+Real speed for far-away users comes from two things: Cloudflare's cache for anything public, and regional **read-only** copies. Databases that accept saves in several regions at once exist, but they cost more and are much more complex. They aren't worth it below about 100,000 users.
+
+**Rule S0:** every save happens in the main region, next to the main database.
+
+### Growth stages
+
+| Stage | When | What we add |
+|---|---|---|
+| **1. Launch** | Up to a few thousand users | Cloudflare cache, 1–2 Rust servers (§14) and 1 Postgres, all in the main region |
+| **2. Busy** | Rushes make pages slow (the slowest 5% of requests take over 0.3 s) | More servers in the same region (automatic), a read-only database copy, a bigger database |
+| **3. National** | Many users far away, and reads feel slow | Read-only servers plus database copies in 2–3 more US regions; saves forwarded to the main region |
+
+Costs for each stage get priced and approved by Ben before anything is signed up for (see §14).
+
+### Rules for the servers (S)
+
+- **S1. Servers remember nothing between requests.** Sessions, carts, holds, login-attempt counters and the job list all live in Postgres. Any server can answer any request, and servers can be added or removed at any time.
+- **S2. Every server is identical.** They're built from one Docker image, and settings come only from environment variables. No server is special.
+- **S3. Health checks.** `GET /healthz` answers "I'm alive". `GET /readyz` answers "I can reach the database". The host only sends traffic to ready servers.
+- **S4. Graceful shutdown.** On a stop signal, a server takes no new requests, finishes the ones in progress (up to 25 s), then closes its database connections. Updates go out with zero downtime.
+- **S5. Region aware.** Each server knows its `REGION` and the `PRIMARY_REGION`. In Stage 3, a server outside the main region forwards any save to the main region, and never saves locally.
+- **S6. Host neutral.** Nothing in the code depends on one hosting company. Moving hosts means changing settings, not code.
+
+---
+
+## 2. How the code is organised
+
+**In plain words.** The code is split into rooms with locked doors between them. The rules about what counts as valid data live in a room that can't reach the internet or the database at all, so they're easy to test thoroughly. Only one room is allowed to talk to the database.
+
+```
+backend/
+  Cargo.toml        workspace; shared strict lint settings
+  crates/
+    domain/    pure rules and types (Email, Cents, PersonName, Registration...). No network, no database.
+    db/        all SQL and the database pools. The ONLY code allowed to talk to Postgres.
+    api/       web routes, request/response shapes, middleware, permission checks
+    payments/  Stripe calls and webhook checking (added in Phase 4)
+    jobs/      background worker (starts inside server/, split out only if it grows)
+    server/    main.rs: reads settings, builds pools, starts the web server or the worker
+  migrations/  numbered SQL files that create and change tables
+  tests/       end-to-end, attack and many-at-once tests against a real Postgres
+```
+
+**Which room may use which.** `server` → `api`, `jobs` → `db`, `payments` → `domain`. `domain` depends on nothing except small, safe helper crates (`serde`, `thiserror`, `uuid`, `time`, `unicode-normalization`). **[CI]** fails if `domain` ever pulls in `sqlx`, `axum`, `tokio` or `reqwest`.
+
+### What happens to every request, in order
+
+1. **Cloudflare:** secure connection, firewall, bot check, coarse rate limit.
+2. **Middleware on our server**, in this order:
+   1. request ID
+   2. logging
+   3. time limit (10 s)
+   4. size limit (32 KB by default)
+   5. overload protection (§3, C12)
+   6. CORS (only our own site)
+   7. security headers
+   8. load the session
+   9. cross-site check on saves (§8, U8)
+   10. per-route rate limit
+3. **Read the request** into an exact shape. Unknown or extra fields are rejected (§5).
+4. **Turn the fields into checked types** (`Email`, `Cents`...). If any check fails, the reply is 422 with a plain list of which fields failed and why.
+5. **Permission check:** who are you, and are you allowed on *this* team, season or order (§8, U4).
+6. **Do the work** in a single database transaction.
+7. **Build the reply** from a dedicated reply shape. Database rows are never sent out directly.
+8. **Errors** go through one error type that maps to safe messages (§11).
+
+### Tools
+
+- **Runtime and web:** Tokio's multi-threaded runtime, which spreads work across every processor core. Axum and Tower / tower-http for the web layer.
+- **Database:** SQLx (Postgres, with every query checked against the real tables while compiling). No ORM.
+- **Everything else:** Serde, `tracing`, `argon2`, `uuid` (v7), `time`, `proptest`, `thiserror`.
+
+Versions are the latest stable at the start of the build, locked in `Cargo.lock`, and checked by `cargo audit` and `cargo deny` in CI.
+
+### Compiler and lint rules [CI]
+
+- `#![forbid(unsafe_code)]` in every crate.
+- Clippy denies these: `unwrap_used`, `expect_used`, `panic`, `todo`, `unimplemented`, `indexing_slicing`, `await_holding_lock`, `as_conversions`.
+- Money code also denies `float_arithmetic` and `arithmetic_side_effects` (all maths must be checked).
+- Tests may use `unwrap`. Production code may not.
+- `cargo fmt --check`, `clippy -D warnings`, `cargo deny` (known-bad crates, licences, advisories) and `cargo audit` all must pass.
+
+---
+
+## 3. Many people at once (multi-threading, sign-ups and purchases)
+
+**In plain words.** Each server uses every processor core at once, and many servers run side by side. Speed is the easy part. The hard part is **fairness**: when 50 people grab the last 5 tickets in the same second, exactly 5 get them and nobody is charged twice. **The database is the referee.** Every "check, then change" happens as one single step inside the database. The code never reads a value, decides, and writes later.
+
+- **C1. Never block a worker thread.** Slow CPU work (password hashing takes about 50 ms) runs on a separate thread pool, capped at 4 at a time per server. A flood of logins then can't freeze everything else.
+- **C2. No shared changeable data in memory** between requests, except the database pools, settings and read-only caches. A lock is never held across an `.await` **[CI: clippy `await_holding_lock`]**.
+- **C3. Two connection pools per server.** A **save pool** goes to the main database. A **read pool** goes to the read-only copy (or to the main database in Stage 1). Pool sizes come from settings, and the total across all servers stays under the database's connection limit, using the host's connection pooler. PgBouncer 1.21 or newer (which Neon uses) supports SQLx's prepared statements; confirm the version at setup.
+- **C4. Pool wait limit: 3 s.** After that, the reply is 503 "Busy, try again", rather than hanging.
+- **C5. Database time limits,** set on the **database login itself** (`ALTER ROLE lba_app SET …`) rather than per connection, because a connection pooler shares connections between users:
+  - `statement_timeout = 5s`
+  - `lock_timeout = 2s`
+  - `idle_in_transaction_session_timeout = 10s`
+- **C6. Short transactions.** Never call Stripe, email or any outside service inside a database transaction. Do the database work, commit, then call out. Anything that *must* happen after a commit is written to a job list (outbox) **inside** the same transaction (C11).
+- **C7. The only allowed ways to change limited things:**
+  - **a. Limited stock** (merch, tickets, roster spots), in one statement:
+    `UPDATE inventory SET available = available - $qty WHERE item_id = $id AND available >= $qty RETURNING available`.
+    No row back means sold out. Reading first and updating later is banned.
+  - **b. One per person** (one active registration per player per season): a **partial** `UNIQUE` index that only covers active statuses (`WHERE status IN ('unconfirmed','pending_payment','confirmed')`), plus `INSERT … ON CONFLICT DO NOTHING RETURNING id`. A player whose unpaid spot expired can then sign up again. A conflict never reveals or returns the existing registration (§6).
+  - **c. Several limited things at once** (a cart with 3 items): change or lock rows **in a fixed order** (ascending ID) inside one transaction. Two carts then can't deadlock each other.
+  - **d. Order of steps:** create the one-per-person row **first**, and take a limited spot only if that row was actually created. A duplicate attempt then never uses up a spot.
+  - _Later, only if a feature needs it:_ a `SERIALIZABLE` transaction with automatic retry on errors `40001` and `40P01`. No current feature needs one, so it isn't built in Phase 2.
+- **C8. Holds.** Starting checkout takes stock as a **hold**.
+  - The Stripe Checkout page expires after 30 minutes, which is Stripe's shortest expiry. The hold lasts **longer**: the page's expiry plus a 15-minute grace. The page can then never outlive the hold.
+  - Paid: the hold becomes a sale.
+  - Released only when Stripe's "checkout expired" message arrives, or by the cleanup job after the grace period. Stock is returned **exactly once**, guarded by `UPDATE holds SET status='released' WHERE id=$1 AND status='active'`.
+  - If a payment still arrives for a released hold, see P4 (take the stock again, or refund and flag it).
+  - Phase 2 charges nothing, so it releases nothing. The cleanup job is switched on in Phase 4.
+- **C9. Status only moves forward.** For example: `UPDATE orders SET status='paid' WHERE id=$1 AND status='pending'`, and the code checks that exactly one row changed. A database trigger also refuses illegal moves, such as paid → pending.
+- **C10. Double-click and bad-signal protection (idempotency keys).**
+  - Every save request carries an `Idempotency-Key`, a random ID the page creates once per form submit and reuses on retries.
+  - Table: `idempotency_keys(owner, route, key, request_hash, status, response, created_at)`, unique on (owner, route, key). The owner is the account, or the IP address before logins exist.
+  - The "in progress" row is saved and committed in its own short step **before** the real work. A repeat therefore sees it straight away and gets 409 "Still working", instead of waiting.
+  - When the work finishes, its reply is stored. Repeats get the stored reply.
+  - The same key with a *different* body gets 422.
+  - A key stuck "in progress" for over 60 seconds (for example, a server crashed mid-request) may be retried.
+  - Keys expire after 24 h.
+  - The key is checked **before** the bot check (I6). A "busy, try again" retry then doesn't fail on a used Turnstile token.
+- **C11. Background jobs that are never doubled.**
+  - Jobs live in a `jobs` table. Workers claim them with `SELECT … FOR UPDATE SKIP LOCKED LIMIT n`, so workers on many servers never grab the same job.
+  - Each job has attempts, a maximum and a "try again after" time, and must be safe to run twice.
+  - "Sign-up saved" and "send confirmation email" are written in the same transaction, so they can't get out of step.
+- **C12. Overload protection.** Each server has a cap on requests in progress. Past it, the reply is a fast 503 with `Retry-After` instead of falling over. The page shows "Busy, trying again…" and retries **with the same idempotency key**, so the retry can't double up.
+
+---
+
+## 4. Database rules
+
+**In plain words.** The database is the last line of defence. Even if the Rust code had a bug, the database refuses bad data on its own. Money is stored in whole cents. Money records are never deleted or rewritten. Every admin change leaves a record of who did what and when.
+
+### Rules for saving (D)
+
+- **D1. Table changes only through migration files.** These are numbered SQL files in `backend/migrations`, reviewed in a PR, and run by the deploy pipeline under a separate migration login. They only move forward. Each change must work while the old code is still running (add first, switch over, remove later), so updates never break the live site.
+- **D2. Three database logins with least power:**
+
+  | Login | Can do |
+  |---|---|
+  | `lba_migrate` | Owns the tables; the only login that can change their structure |
+  | `lba_app` | Read, add and update listed tables. Delete only from short-lived tables (sessions, idempotency keys, holds). No structure changes, no `TRUNCATE` |
+  | `lba_read` | Read only; used by the read pool |
+
+  Audit and payment-ledger tables are **add-only** for `lba_app`: it can't update or delete them.
+- **D3. Every table has the same basics:**
+  - `id uuid PRIMARY KEY`, a UUIDv7 made in Rust. It's time-ordered and not a counter, but it does reveal roughly when it was made and is only partly random, so **it is never treated as a secret**: the permission check (U4) is the real protection.
+  - `created_at timestamptz NOT NULL DEFAULT now()`
+  - `updated_at` set by a trigger
+  - every column `NOT NULL` unless a comment gives the reason
+- **D4. The rules live in the tables too:**
+  - `CHECK` for lengths, ranges and formats
+  - money as `bigint CHECK (amount_cents >= 0)`
+  - quantities as `CHECK (qty BETWEEN 1 AND 10)`
+  - fixed lists as Postgres enums
+  - foreign keys `ON DELETE RESTRICT`
+  - `UNIQUE` for one-per rules: (season, player), Stripe event ID, idempotency key
+- **D5. Money.**
+  - Whole cents in `bigint`, with currency fixed to `usd` by a `CHECK`.
+  - Totals are worked out in Rust with checked maths and stored line by line.
+  - A nightly job confirms that every order's total equals the sum of its lines.
+- **D6. Money history is permanent.**
+  - Paid orders and their lines are frozen; a trigger refuses changes.
+  - Refunds and corrections are new rows in `payment_ledger`, never edits.
+- **D7. Times.** Always `timestamptz`, stored in UTC and shown in Michigan time (`America/Detroit`).
+- **D8. Text.** Stored only after Rust has trimmed it and normalised its Unicode (NFC), with the same length limits repeated as `CHECK`s. Emails are stored as `citext`, which ignores capitals, with a `UNIQUE` rule.
+- **D9. Personal data kept small.**
+  - We store only what the league needs: name, email, phone, date of birth (for the adult-age rule), emergency contact and waiver acceptance.
+  - Every personal column is listed in `docs/data-inventory.md` with its reason.
+  - "Delete my account" blanks the personal fields but keeps money records, which the law requires us to keep.
+- **D10. Audit trail.** Every admin change and every money status change writes an `audit_events` row in the **same transaction**: who, what, when, the record IDs and the **names** of the fields changed, and the request ID. It never stores personal values (old or new phone numbers and so on), so deleting an account doesn't conflict with add-only audit rows.
+- **D11. Second lock for team admins (Phase 3).**
+  - Tables with a `team_id` get Postgres **row-level security**. A team admin's transaction can only see and change rows for their own team, enforced by the database itself.
+  - At the start of each transaction, the server runs `SELECT set_config('lba.team_id', $1, true)` and `set_config('lba.role', $2, true)` from the verified session. These calls take parameters and only last for the transaction; `SET LOCAL` can't take parameters.
+  - Policies **block by default**: if no team or role is set, no rows match.
+  - Public reads use the `lba_read` login, and the job worker its own login, each with its own policies.
+  - So even if code forgets a "this team only" filter, the database still blocks it.
+
+### Rules for reading (R)
+
+- **R1. Queries are only written with `sqlx::query!` / `query_as!`.**
+  - The SQL is fixed text, checked against the real tables while compiling, and values always travel **separately** from the SQL, so SQL injection is impossible by construction.
+  - **[CI]** fails on `sqlx::query(` with anything but a literal string, and on `format!` used to build SQL.
+  - Sorting and filtering choices come only from Rust enums mapped to fixed SQL.
+- **R2. Fresh reads for anything important.** Anything that decides money, stock or "is my sign-up done?" reads from the **main** database. The read-only copy may be a second or so behind, so it's used only for public lists (schedule, teams, standings), which are also cached at Cloudflare.
+- **R3. No unlimited lists.** Every list is paged: at most 100 rows, using "after this item" paging.
+- **R4. No `SELECT *`.** Columns are always named, so a new private column (such as a password hash) can never leak by accident **[CI grep]**.
+- **R5. Indexes.** Every query an endpoint uses has a matching index, reviewed in the PR. Queries slower than 200 ms are logged and watched.
+- **R6. Reply shapes are separate from table rows.** Private fields (password hash, Stripe IDs, admin notes) don't exist in any reply shape, so they can't be sent out.
+
+### Backups
+
+- Use the host's point-in-time restore. Free tiers often keep only hours of history, so launch needs a plan with **at least 7 days**, priced in §14.
+- Practise a restore once before going live.
+
+---
+
+## 5. Strict rules for incoming data (every form and API call)
+
+**In plain words.** Nothing typed into the site is trusted. Every value is checked for shape, length and meaning, then turned into a type that can only hold good data, and only then used. Anything unexpected is **rejected, not quietly cleaned up**.
+
+- **I1. Exact shapes only.** Each endpoint has one request shape with `#[serde(deny_unknown_fields)]`. A sneaky extra field such as `"is_admin": true` or `"price": 1` gets the whole request rejected.
+- **I2. Size caps.**
+  - Bodies: 32 KB by default, 16 KB for forms. Uploads come in Phase 3, with their own rules.
+  - Every text field has a maximum length, and every list a maximum count (a cart has at most 20 lines).
+- **I3. Checked types** (Rattle-style rule 2). Each type can only be created through its check:
+
+  | Type | Accepts |
+  |---|---|
+  | `Email` | at most 254 characters, one `@`, no spaces; stored lowercase |
+  | `PersonName` | 1–80 characters: letters, accents, spaces and `' - .`; no control characters |
+  | `PhoneUs` | a US number, stored as `+1` plus 10 digits |
+  | `Cents` | whole, not negative, with checked maths (`checked_add` / `checked_mul` return an error instead of wrapping) |
+  | `Quantity` | 1 to 10 |
+  | `Slug` | lowercase letters, numbers and single dashes, at most 60 characters |
+  | `FreeText` | at most 2,000 characters, normalised, with no control characters except line breaks |
+  | IDs | each its own type (`TeamId`, `OrderId`, `SeasonId`…), so the code can't mix one up with another |
+
+- **I4. Reject, don't repair.** The only changes made are trimming spaces and normalising Unicode. Anything invalid gets a 422 that names the field and says what's wrong in plain words.
+- **I5. No HTML.** User text is never stored or sent as HTML. The Svelte pages escape text automatically, and `{@html}` stays banned **[CI lint]**.
+- **I6. Bot check.** Public forms (sign-up, contact, create account) carry a Cloudflare Turnstile token. It's free, and real people *usually* see no puzzle. The server verifies it before saving anything, right after the idempotency-key check (C10).
+- **I8. The one exception: Stripe's webhook.** It has no Origin, CSRF token, idempotency key or Turnstile token, and it contains many fields we don't list. Its **signature** is its proof (P4). It gets its own route that skips I1, I6 and U8, and a 256 KB size limit. Only the fields we need are read from it.
+- **I7. Random-input testing.** Every checked type is tested with thousands of random inputs (`proptest`). It must never crash, good values must round-trip, and bad values must never get through.
+
+---
+
+## 6. Sign-ups: exact steps
+
+**In plain words.** A sign-up is saved exactly once, even if someone double-clicks or their phone loses signal halfway. Until logins exist, the person proves the email is theirs by clicking a link we send. Nobody can see or change someone else's sign-up by typing their email. A spot only counts as **paid** when Stripe says so.
+
+`POST /api/v1/registrations`
+
+1. Middleware (§2), then the idempotency key (C10), then the bot check (I6) and rate limits (§10).
+2. The request shape: `season_id`, `player { name, email, phone, date_of_birth }`, `emergency_contact { name, phone }`, `waiver_accepted`, `waiver_version`.
+   - `waiver_accepted` must be `true`, and `waiver_version` must equal the current waiver.
+   - Age must be 18 or older on the season start date. The age rule is Ben's to confirm.
+3. **No logins yet (Phase 2), so nothing typed in can change saved data.** If the email already belongs to a person, their saved details are **not** updated from this request. Changing details needs a login (Phase 3) or an admin.
+4. **One transaction** on the main database:
+   1. The season must be `open` and inside its sign-up dates. If not: 409 "Registration is closed".
+   2. `INSERT … ON CONFLICT DO NOTHING` (C7b) with status `unconfirmed`.
+   3. Only if a row was created: if the season has a cap, take a spot (C7a, C7d). If none are left, roll back with 409 "Season is full".
+   4. Add a "send confirm-your-email link" job (C11, U6).
+   5. Add an audit row (D10).
+   6. Commit.
+5. **The reply is always the same:** "Check your email to finish signing up", whether the row was new or already existed. The page can't be used to discover who's registered.
+6. **The email link** (single use, 24 hours) moves the registration to `confirmed` if the fee is $0, or to `pending_payment`.
+7. **If there's a fee (Phase 4):** the fee becomes an **order** linked to the registration (§7), so a paid order moves its registration to `confirmed` in the same transaction (P4).
+
+---
+
+## 7. Purchases (merch, tickets, dues, donations; built in Phase 4)
+
+**In plain words.** The browser only ever says "I'd like 2 of item X". The server looks up the price itself, Stripe takes the card on Stripe's own page, and an order is only marked paid when **Stripe's signed message** says so. Card numbers never touch our servers.
+
+- **P1. The browser sends only item IDs and quantities.** For donations it sends an amount, which must fall within limits Ben sets (for example $1–$10,000). It never sends prices, totals, discounts or "paid" flags; I1 rejects them.
+- **P2. Server steps:**
+  1. Load the items from the main database and check each is active and on sale.
+  2. Work out line and order totals with checked maths.
+  3. Create the order (`pending`), with each line keeping a **copy of the price at that moment**.
+  4. Take holds in ascending item-ID order (C7, C8).
+  5. Commit.
+- **P3. Create the Stripe Checkout page** using our server's prices, with:
+  - `client_reference_id = order_id`, and the order ID in metadata
+  - Stripe idempotency key = `order_id:attempt_number`. The attempt number goes up each time a new page is needed, because Stripe keeps keys for 24 hours and would otherwise hand back an expired page.
+  - expiry of 30 minutes (the hold lasts longer; C8)
+  - success and cancel links built on the server from fixed settings, never taken from the request
+- **P4. Stripe webhook** (`POST /api/v1/stripe/webhook`, using the I8 exception):
+  1. Read the raw body and **verify the `Stripe-Signature`** with our webhook secret, a 5-minute tolerance and a constant-time comparison. Reject anything else.
+  2. In **one transaction**:
+     1. Insert the Stripe event ID into `stripe_events`, which has a `UNIQUE` rule. If it's already there, roll back and reply OK, because Stripe resends messages. The ID is saved in the same transaction as the payment, so if anything below fails, nothing is saved and Stripe's resend gets a clean second try.
+     2. Check that Stripe's amount and currency **equal our stored total**. If not, mark the order "needs review", alert Ben, and don't fulfil it.
+     3. Move the order pending → paid (C9), and any linked registration to `confirmed`.
+     4. Turn holds into sales. **If a hold was already released**, take the stock again with the conditional update (C7a). If it's gone, mark the order "needs review", refund it automatically through Stripe, and alert Ben.
+     5. Add the receipt-email job and an audit row.
+  3. Reply quickly. Any error returns a 500, so Stripe tries again.
+- **P5. The "thank you" page never marks anything paid.** It asks our server for the order status and shows "Confirming payment…" until Stripe's message has arrived.
+- **P6. Refunds:** league admin only, done in Stripe. Stripe's message adds a ledger row (D6).
+- **P7. Looking up an order** needs the owner's session or a signed, expiring receipt link. Knowing the order ID alone isn't enough.
+- **P8. Nightly check:** compare the day's Stripe payments with our paid orders, and email Ben about any difference.
+- **P9. Keys:** Stripe test-mode keys only until Phase 5. Live keys only in the host's secret settings, never in the repo.
+
+---
+
+## 8. Web addresses and links
+
+**In plain words.** Every web address the server accepts has a fixed shape. IDs are long random codes, so nobody can get to "order 1002" by changing "order 1001". Even with a real ID, you still need permission. Links in emails expire and only work once.
+
+- **U1. Fixed list of routes** under `/api/v1/`. Path parts are checked types (`OrderId`, `Slug`…). Anything else gets a plain 404.
+- **U2. Query settings** (`?sort=…`) are read into exact shapes with unknown names rejected. Sort and filter values come from fixed lists.
+- **U3. IDs are random UUIDv7**, never counting numbers.
+- **U4. Permission on every object, inside the query itself:** `WHERE id = $1 AND account_id = $2`. "Not yours" and "doesn't exist" give the same 404, so nobody can probe for what exists.
+- **U5. No open redirects.** A `?next=` must start with `/` (not `//`) and match a fixed list of our own pages. Otherwise the visitor goes to the home page.
+- **U6. Email links** (confirm email, reset password):
+  - The token is 32 random bytes, and **only its fingerprint (SHA-256) is stored**.
+  - Reset links expire after 30 minutes; confirmation links after 24 hours.
+  - Each works once: `UPDATE … SET used_at = now() WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()`.
+- **U7. The server never fetches a web address a user typed.** Outgoing calls go only to fixed services: Stripe, the email service and Turnstile.
+- **U8. Cross-site protection for saves.**
+  - CORS allows only our own site (plus `localhost` while building).
+  - Every save must have a matching `Origin`, a `SameSite=Lax` session cookie and a CSRF token header.
+- **U10. One site, behind Cloudflare.**
+  - The pages and the API live on the **same domain**: the site at `lba…` and the API at `api.lba…`, both behind Cloudflare. Hosts' own free addresses (such as `*.pages.dev` and `*.onrender.com`) count as different sites, so login cookies wouldn't be sent, and attackers could skip Cloudflare's shield by calling the server directly.
+  - The server accepts traffic **only from Cloudflare** (a Cloudflare Tunnel, or Cloudflare-only addresses plus a shared secret header).
+  - It trusts the visitor-IP header (`CF-Connecting-IP`) only from Cloudflare.
+  - This makes the domain **required before go-live** rather than optional (about $10–15 a year; Ben's OK needed).
+- **U9. Security headers on the pages and the API:** HSTS, CSP (`default-src 'self'; frame-ancestors 'none'`, plus Stripe and Turnstile only where needed), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy`. This also closes the open finding from the Phase 1 test report.
+
+---
+
+## 9. Logins and sessions (built in Phase 3, designed now)
+
+- **Passwords** are hashed with Argon2id (at least 19 MiB memory, 2 passes, 1 thread: OWASP's minimum) on the separate thread pool (C1).
+- **Sessions:**
+  - A 32-byte random ID in the cookie `__Host-lba_session`, set `HttpOnly; Secure; SameSite=Lax; Path=/`. Only its fingerprint is stored.
+  - Sessions last at most 30 days, and end after 7 idle days.
+  - A new ID is issued at login and whenever someone's role changes. Logging out deletes the session.
+- **Login limits:** 10 failures in 15 minutes per account and per IP address, counted **in Postgres** so every server shares the count. The message is always "Email or password is wrong", never which one.
+- **Google sign-in** uses OpenID Connect with PKCE, state and nonce. Apple comes later.
+- **Roles:** `player`, `team_admin(team)` and `league_admin`, checked on the server for every request, with the database's row lock (D11) as a second check.
+- **Recommended: admins must use two-step login** (an authenticator app or passkey). This is Ben's decision.
+
+---
+
+## 10. Rate limits
+
+| What | Limit | Counted by | Where |
+|---|---|---|---|
+| Whole API | Coarse flood limit | IP address | Cloudflare (stops floods before they reach us) |
+| Whole API | 20 a second, bursts of 40 | IP address | Each server (memory is fine for a coarse limit) |
+| Login, reset password | 10 per 15 minutes | Account **and** IP address | Postgres (shared by all servers) |
+| Sign-up, contact form | 3 an hour **per email**; 60 an hour per IP address (loose, so a whole team can sign up together on gym Wi-Fi) | Email and IP address | Postgres |
+| Checkout start | 10 per 10 minutes | Account / IP address | Postgres |
+
+Going over a limit gets a 429 with `Retry-After`.
+
+---
+
+## 11. Errors, logs and monitoring
+
+- **One error type.** Each error maps to a safe reply:
+
+  | Error | Reply |
+  |---|---|
+  | `Validation` | 422 with field list |
+  | `NotFound` / `Forbidden` | both shown as 404 |
+  | `Conflict` | 409 |
+  | `Unauthorized` | 401 |
+  | `RateLimited` | 429 |
+  | `Busy` | 503 |
+  | `Internal` | 500, "Something went wrong. Reference: _request ID_" |
+
+  Internal details go to the logs only, never to the visitor.
+- **Logs** are structured, with request IDs. They **never** contain request bodies, passwords, tokens, secrets or full emails (masked as `b***@gmail.com`).
+- **Watched numbers:**
+  - requests, speed and errors per route
+  - database pool use and job queue length
+  - active holds
+  - webhook failures
+- **Alerts to Ben:**
+  - a high error rate
+  - any webhook failure
+  - a nightly money mismatch
+  - the site down (an uptime check on `/readyz`)
+
+---
+
+## 12. Testing: what "done" means for each feature
+
+- **T1. Checked types:** unit tests plus thousands of random inputs (I7).
+- **T2. Every endpoint, against a real Postgres in CI,** including attack cases:
+  - extra fields, wrong types and huge bodies
+  - SQL-looking text such as `'; DROP TABLE`
+  - another team's or person's IDs
+  - negative or zero quantities
+  - a price slipped into the body
+  - expired or reused email links
+- **T3. Many-at-once tests:**
+  - 200 buyers at the same moment for 5 items: exactly 5 orders, stock ends at 0 and never goes below.
+  - 50 copies of one form submit (same key): exactly 1 row.
+  - The same person registering from 2 phones at once: exactly 1 registration.
+  - The same Stripe message delivered 10 times at once: paid exactly once.
+- **T4. Load test before going live:** 300 mixed requests a second per server, with the slowest 5% under 0.2 s in the main region and no errors other than the designed 429/503.
+- **T5. Security:**
+  - `cargo audit`, `cargo deny`, the gitleaks secret scan and the SQLx offline query check in CI
+  - an OWASP ZAP baseline scan of the local server before going live
+- **T6. Migrations:** run from an empty database, and from the previous release.
+
+**Additions to the CI `Backend` job:** a Postgres service container, `cargo sqlx prepare --check`, `cargo deny`, `cargo audit`, and the banned-pattern checks (dynamic SQL, `SELECT *`, the domain crate's imports).
+
+---
+
+## 13. What Phase 2 actually builds
+
+**Built now (all on Ben's PC; nothing online):**
+
+- The workspace, the rooms (§2), the middleware stack, settings, health checks and the error type.
+- Checked types with random-input tests.
+- Migrations: seasons, teams, rosters, games, people, registrations, events (tryouts, camps, clinics) and bookings, contact messages, idempotency keys, rate-limit counters, email-link tokens, jobs and audit events, with every database rule in §4.
+- Bookings for tryouts, camps and clinics follow the same steps as sign-ups (§6).
+- Public reads: teams and schedule, with cache headers for Cloudflare.
+- Sign-up endpoint (§6). Payments are recorded as owed but not charged yet.
+- Contact form.
+- Job worker. Emails are printed to the console; no email service is signed up for.
+- All many-at-once and attack tests (T1–T3, T6).
+- The home page's "Next game" and "Teams" cards switch from placeholder to real data.
+
+**Not in Phase 2:**
+
+| Comes in | What |
+|---|---|
+| Phase 3 | Logins, admin editing, row-level security |
+| Phase 4 | Stripe |
+| Phase 5 | Hosting and the load test on real servers |
+
+---
+
+## 14. Decisions for Ben
+
+1. **How many servers at launch.**
+   - The plan's $7/month assumed **one** always-on server.
+   - **Option A:** 1 always-on server that restarts itself if it crashes. Cheapest, and enough for a league this size, but there's a short outage if it fails or during an update.
+   - **Option B:** 2 servers, as you asked: no downtime, but roughly double the server cost.
+   - Either way, a database plan with 7-day restore costs extra, and the domain becomes required (U10). **Expect roughly $20–50/month for B**, to be priced exactly and approved before any sign-up.
+   - Things to re-check at Phase 5 (prices and limits change):
+     - Render's automatic extra servers need its paid "Professional" plan.
+     - Render's free Postgres expires after 30 days.
+     - Neon's read-only copies are in the same region only.
+     - Fly.io makes Stage 3 (multiple regions) much easier.
+   - **Recommendation:** the code works either way (S1, S6), so pick A or B at Phase 5 with real prices.
+2. **Main region.** Recommendation: the US data centre closest to Michigan (Chicago or Ohio), since most players are local.
+3. **Postgres on your PC for Phase 2.** Options are Docker Desktop or the normal Postgres installer. Recommendation: Docker, because it matches CI exactly and is easy to wipe and restart.
+4. **Two-step login for admins:** recommended yes.
+5. **League numbers:** the minimum age (18?), donation limits, the most tickets per order, and the season cap.
+6. **Domain:** needed before go-live for safe logins (U10). Choose and buy at Phase 5.
+
+---
+
+## Rattle-style rules, mapped
+
+| Plan rule | Where it lives here |
+|---|---|
+| 1. Promises written down | Each data function starts with a comment saying what it needs and what it guarantees; checked types (I3) and tests (T1–T3) check them |
+| 2. Bad data can't exist | I1–I4 checked types, D4 database checks |
+| 3. Money in whole cents | `Cents`, D5, no decimal maths **[CI]** |
+| 4. No crashing shortcuts | Lint rules in §2, one error type in §11 |
+| 5. The database checks too | D2–D11 |
+| 6. Tested with thousands of random inputs | I7, T1 |
+| 7. Stripe is the source of truth | P4, P5, P8 |
