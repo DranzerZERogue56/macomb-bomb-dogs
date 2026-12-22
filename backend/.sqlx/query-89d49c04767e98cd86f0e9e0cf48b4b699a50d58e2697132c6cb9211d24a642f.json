@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n             SELECT 1 FROM games g JOIN roster_entries r\n               ON r.program_id = g.program_id AND r.team_id IN (g.home_team_id, g.away_team_id)\n             WHERE g.id = $1 AND r.person_id = $2\n               AND g.status IN ('scheduled', 'postponed') AND g.starts_at > now()) AS \"ok!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ok!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "89d49c04767e98cd86f0e9e0cf48b4b699a50d58e2697132c6cb9211d24a642f"
+}

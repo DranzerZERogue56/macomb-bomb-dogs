@@ -66,6 +66,23 @@ Logged-in saves also need the `x-csrf-token` header. Admin routes need an admin 
 
 Settings: `STRIPE_SECRET_KEY` (test keys only until Phase 5) and `STRIPE_WEBHOOK_SECRET` (`whsec_...`). Leave both empty to use the built-in test stand-in; production refuses that. Sample products and tickets for local testing: `psql ... -f db/sample-shop.sql`.
 
+## Endpoints (game day)
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/api/v1/games?team=slug` | Schedule, optionally one team's |
+| GET | `/api/v1/games/{id}` | Scoreboard, quarter by quarter, box score (guest names only) |
+| GET | `/api/v1/teams/{slug}` | Roster with short names, season stats, games |
+| GET | `/api/v1/teams/{slug}/inside` | The team's own players and managers: whole names, notes, who's in |
+| PUT | `/api/v1/games/{id}/availability` | A player says in or out for themselves |
+| GET | `/api/v1/me/game-day` | Your teams and the games you can keep score for |
+| GET | `/api/v1/games/{id}/scorebook` | Scorekeepers and the two teams' admins |
+| POST | `/api/v1/games/{id}/baskets`, `.../baskets/{id}/undo` | Add a 1, 2 or 3; undo one |
+| POST | `/api/v1/games/{id}/clock` | Start, next or previous quarter, end, reopen (admins) |
+| * | `/api/v1/admin/games/{id}/scorekeepers`, `/admin/teams/{id}/notes`, `PUT /admin/roster/{id}` | Hand out scorebooks, team notes, numbers and positions |
+
+Sample games, rosters and baskets for local testing: `psql ... -f db/sample-game-day.sql` (after `seed-dev.sql`).
+
 ### Making the first admin
 
 ```sh

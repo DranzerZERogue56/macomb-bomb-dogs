@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, p.slug, p.name FROM programs p\n         WHERE p.status <> 'draft'\n           AND (EXISTS (SELECT 1 FROM roster_entries r WHERE r.program_id = p.id AND r.team_id = $1)\n                OR EXISTS (SELECT 1 FROM games g WHERE g.program_id = p.id AND $1 IN (g.home_team_id, g.away_team_id)))\n         ORDER BY p.starts_on DESC, p.id\n         LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "slug",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "0897b8baf31a0f3159c8fc99bdf73c5018a301c1e77b388dfdf41280342602c0"
+}

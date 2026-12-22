@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.account_id, a.email FROM game_scorekeepers s JOIN accounts a ON a.id = s.account_id\n         WHERE s.game_id = $1 ORDER BY a.email LIMIT 20",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "account_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "email",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "40cf3a47f3d25a499530f3ffcff6f4f0353e11bc2df8b38ba9a2d172a97659c9"
+}

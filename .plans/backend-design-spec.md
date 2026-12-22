@@ -598,6 +598,31 @@ Each attack, what stops it, and the test that proves it (`backend/crates/server/
 
 **Waiting for Phase 5 or a Stripe test account:** nightly comparison with Stripe's own records (P8) needs real keys. The "total = sum of lines" rule (D5) is checked by the database at commit rather than by a stored column.
 
+## 13d. Game day: schedules, games, live scoring, rosters (built 2026-12-22)
+
+Three views of the same games and teams (Ben's choices, 2026-12-22):
+
+| | Guests | The team's own players | Managers (team admins), league admins, scorekeepers |
+|---|---|---|---|
+| Schedule (`/schedule`) | Every game, filter by team, live scores | Same | Same, plus a link to the scorebook |
+| Game (`/game?id=`) | Scoreboard, quarter by quarter, box score; refreshes every 5 s while live | Whole names for their own team, their row marked | "Open the scorebook" |
+| Team (`/team?slug=`) | Roster: first name + last initial, number, position, small stat sheet (PTS, PPG, FT, 2PT, 3PT); games and results | Whole teammate names, "Your season", team notes, "I'm in / I'm out" for upcoming games | Who's in and out by name, post and delete notes, scorebook links |
+| Scorebook (`/score?game=`) | Not available | Not available | +1 / +2 / +3 per player (or "Team"), quarters, end game, undo; admins can reopen a final game |
+
+**Who keeps score:** a scorekeeper handed that game by an admin (needs a confirmed account), either team's admins, or league admins. Admins must have passed two-step login in this session; volunteer scorekeepers don't need it, because they can only touch that one game's score.
+
+**Safety rules, checked twice (server, then database):**
+- A basket is worth 1, 2 or 3 points (`domain::game::Points`); 0, negatives and 4+ can't be built.
+- Points only while the game is live, only for a player on one of the two teams, only in a quarter that has started.
+- Baskets are add-only. Undo marks one void, once. The game's score is always recomputed by the database as the sum of baskets that aren't void, and nobody can type a different score over a scored game.
+- Each tap carries an Idempotency-Key, so a retry after a dropped connection never counts twice. The game row is locked for each basket, so "end game" and a late tap can't cross.
+- Guests only ever get names from the `public_roster` view ("Jordan S."). The read login can't see the `people` table at all.
+- Players answer in/out only for themselves, only for their team's upcoming games. Notes are readable only by the team and its managers.
+
+**Tests:** `crates/server/tests/game_day.rs` covers guest privacy, who can score, bad baskets, 120 random taps and undos from two scorers checked against the database's sum, retries counting once, the database refusing edits even from the app login, and notes and answers staying inside the team. `domain::game` has random-input tests (5,000 cases each).
+
+**Sample data (dev only):** `db/sample-game-day.sql`.
+
 ## 14. Decisions
 
 **Made by Ben, 2026-12-21:**

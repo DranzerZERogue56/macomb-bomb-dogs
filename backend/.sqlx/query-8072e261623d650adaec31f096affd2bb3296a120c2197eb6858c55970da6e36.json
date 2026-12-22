@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.id, s.team_id, r.id AS \"roster_id?\", r.public_name AS \"public_name?\", r.jersey_number AS \"jersey_number?\",\n                  s.points, s.period, s.created_at, (s.voided_at IS NOT NULL) AS \"void!\"\n           FROM score_events s\n           JOIN games g ON g.id = s.game_id\n           LEFT JOIN public_roster r ON r.person_id = s.person_id AND r.team_id = s.team_id AND r.program_id = g.program_id\n           WHERE s.game_id = $1\n           ORDER BY s.created_at DESC, s.id DESC LIMIT 40",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "roster_id?",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "public_name?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "jersey_number?",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 5,
+        "name": "points",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 6,
+        "name": "period",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "void!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "8072e261623d650adaec31f096affd2bb3296a120c2197eb6858c55970da6e36"
+}

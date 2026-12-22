@@ -16,6 +16,7 @@ mod accounts;
 mod admin;
 mod checkout;
 mod contact;
+mod game_day;
 mod guardian;
 mod health;
 mod public;
@@ -31,6 +32,18 @@ pub fn router(state: AppState) -> Router {
         .route("/teams/{slug}/photos", get(admin::team_photos))
         .route("/games", get(public::games))
         .route("/games/next", get(public::next_game))
+        .route("/games/{id}", get(game_day::game_page))
+        .route("/teams/{slug}", get(game_day::team_page))
+        .route("/teams/{slug}/inside", get(game_day::team_inside))
+        .route("/games/{id}/availability", put(game_day::set_availability))
+        .route("/games/{id}/scorebook", get(game_day::scorebook))
+        .route("/games/{id}/baskets", post(game_day::add_basket))
+        .route(
+            "/games/{id}/baskets/{basket}/undo",
+            post(game_day::undo_basket),
+        )
+        .route("/games/{id}/clock", post(game_day::clock))
+        .route("/me/game-day", get(game_day::my_game_day))
         .route("/programs", get(public::programs))
         .route("/programs/{id}/documents", get(public::program_documents))
         .route("/registrations", post(registrations::create))
@@ -74,7 +87,20 @@ pub fn router(state: AppState) -> Router {
             "/admin/teams/{id}/roster",
             get(admin::roster).post(admin::add_player),
         )
-        .route("/admin/roster/{id}", delete(admin::remove_player))
+        .route(
+            "/admin/roster/{id}",
+            delete(admin::remove_player).put(game_day::update_roster_entry),
+        )
+        .route(
+            "/admin/games/{id}/scorekeepers",
+            get(game_day::scorekeepers).post(game_day::add_scorekeeper),
+        )
+        .route(
+            "/admin/games/{id}/scorekeepers/{account}",
+            delete(game_day::remove_scorekeeper),
+        )
+        .route("/admin/teams/{id}/notes", post(game_day::add_note))
+        .route("/admin/notes/{id}", delete(game_day::delete_note))
         .route("/admin/games", get(admin::games).post(admin::create_game))
         .route("/admin/games/{id}", put(admin::update_game))
         .route("/admin/games/{id}/tickets", put(admin::set_tickets))

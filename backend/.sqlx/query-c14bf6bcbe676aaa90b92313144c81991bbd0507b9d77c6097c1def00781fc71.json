@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT g.id, g.starts_at, g.venue, g.home_team_id, h.name AS home_team, a.name AS \"away_team?\"\n           FROM games g JOIN teams h ON h.id = g.home_team_id LEFT JOIN teams a ON a.id = g.away_team_id\n           WHERE g.program_id = $2 AND $1 IN (g.home_team_id, g.away_team_id)\n             AND g.status IN ('scheduled', 'postponed') AND g.starts_at > now()\n           ORDER BY g.starts_at, g.id LIMIT 12",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "starts_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "venue",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "home_team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "home_team",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "away_team?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "c14bf6bcbe676aaa90b92313144c81991bbd0507b9d77c6097c1def00781fc71"
+}

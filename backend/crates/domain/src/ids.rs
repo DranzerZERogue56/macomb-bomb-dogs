@@ -49,4 +49,6 @@ id_type!(
     OrderLineId,
     HoldId,
     LedgerId,
+    ScoreEventId,
+    NoteId,
 );

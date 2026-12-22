@@ -9,6 +9,7 @@
 pub mod age;
 pub mod email;
 pub mod error;
+pub mod game;
 pub mod ids;
 pub mod kinds;
 pub mod money;

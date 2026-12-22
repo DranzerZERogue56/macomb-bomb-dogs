@@ -6,7 +6,17 @@
 
 	let { overview }: { overview: Overview } = $props();
 
-	type Player = { id: string; full_name: string; email: string; phone: string; jersey_number: number | null };
+	type Player = { id: string; full_name: string; email: string; phone: string; jersey_number: number | null; position: string | null };
+	const positions: [string, string][] = [
+		['', 'No position'],
+		['point_guard', 'Point guard'],
+		['shooting_guard', 'Shooting guard'],
+		['small_forward', 'Small forward'],
+		['power_forward', 'Power forward'],
+		['center', 'Center']
+	];
+	let pos = $state<Record<string, string>>({});
+	let editNum = $state<Record<string, string>>({});
 	type Candidate = { registration_id: string; full_name: string; is_minor: boolean };
 
 	let teamId = $state(untrack(() => overview.teams[0]?.id ?? ''));
@@ -25,6 +35,10 @@
 			const r = await api<{ players: Player[]; candidates: Candidate[] }>('GET', `/api/v1/admin/teams/${teamId}/roster?program_id=${programId}`);
 			players = r.players;
 			candidates = r.candidates;
+			for (const p of players) {
+				editNum[p.id] = p.jersey_number?.toString() ?? '';
+				pos[p.id] = p.position ?? '';
+			}
 		} catch (e) {
 			error = explain(e);
 		}
@@ -40,8 +54,24 @@
 		error = null;
 		const n = jersey[c.registration_id]?.trim();
 		try {
-			await api('POST', `/api/v1/admin/teams/${teamId}/roster`, { registration_id: c.registration_id, jersey_number: n ? Number(n) : null });
+			await api('POST', `/api/v1/admin/teams/${teamId}/roster`, {
+				registration_id: c.registration_id,
+				jersey_number: n ? Number(n) : null,
+				position: pos[c.registration_id] || null
+			});
 			message = `${c.full_name} added.`;
+			await load();
+		} catch (e) {
+			error = explain(e);
+		}
+	}
+
+	async function saveDetails(p: Player) {
+		error = null;
+		const n = editNum[p.id]?.trim();
+		try {
+			await api('PUT', `/api/v1/admin/roster/${p.id}`, { jersey_number: n ? Number(n) : null, position: pos[p.id] || null });
+			message = `${p.full_name} saved.`;
 			await load();
 		} catch (e) {
 			error = explain(e);
@@ -85,6 +115,13 @@
 					<strong>{p.jersey_number !== null ? `#${p.jersey_number} ` : ''}{p.full_name}</strong>
 					<span class="sub"><a href="mailto:{p.email}">{p.email}</a>, <a href="tel:{p.phone}">{p.phone}</a></span>
 				</div>
+				<label class="jersey">Jersey <input inputmode="numeric" maxlength="2" bind:value={editNum[p.id]} aria-label="Jersey number for {p.full_name}" /></label>
+				<label class="jersey">Position
+					<select bind:value={pos[p.id]} aria-label="Position for {p.full_name}">
+						{#each positions as [v, label] (v)}<option value={v}>{label}</option>{/each}
+					</select>
+				</label>
+				<button class="btn btn-gold small" onclick={() => saveDetails(p)}>Save</button>
 				<button class="btn btn-quiet small" onclick={() => remove(p)}>Remove</button>
 			</li>
 		{/each}
@@ -96,6 +133,11 @@
 			<li class="row">
 				<div><strong>{c.full_name}</strong>{#if c.is_minor}<span class="sub">Under 18: parent or guardian consented</span>{/if}</div>
 				<label class="jersey">Jersey <input inputmode="numeric" maxlength="2" bind:value={jersey[c.registration_id]} aria-label="Jersey number for {c.full_name}" /></label>
+				<label class="jersey">Position
+					<select bind:value={pos[c.registration_id]} aria-label="Position for {c.full_name}">
+						{#each positions as [v, label] (v)}<option value={v}>{label}</option>{/each}
+					</select>
+				</label>
 				<button class="btn btn-action small" onclick={() => addPlayer(c)}>Add</button>
 			</li>
 		{/each}
@@ -111,6 +153,9 @@
 	}
 	.jersey input {
 		width: 3.5rem;
+		min-height: 44px;
+	}
+	.jersey select {
 		min-height: 44px;
 	}
 </style>

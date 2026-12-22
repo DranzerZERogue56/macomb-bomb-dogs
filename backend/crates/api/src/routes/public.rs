@@ -44,6 +44,9 @@ pub struct GameOut {
     starts_at: OffsetDateTime,
     venue: String,
     status: String,
+    period: Option<i16>,
+    home_slug: String,
+    away_slug: Option<String>,
     home_team: String,
     /// Empty means "to be announced".
     away_team: Option<String>,
@@ -58,6 +61,9 @@ impl From<db::public::Game> for GameOut {
             starts_at: g.starts_at,
             venue: g.venue,
             status: g.status,
+            period: g.period,
+            home_slug: g.home_slug,
+            away_slug: g.away_slug,
             home_team: g.home_team,
             away_team: g.away_team,
             home_score: g.home_score,
@@ -85,6 +91,7 @@ pub async fn next_game(
 #[serde(deny_unknown_fields)]
 struct GamesQuery {
     program: Option<String>,
+    team: Option<String>,
     #[serde(default, with = "time::serde::rfc3339::option")]
     after_starts_at: Option<OffsetDateTime>,
     after_id: Option<Uuid>,
@@ -107,6 +114,10 @@ pub async fn games(
         Some(p) => Some(domain::Slug::parse(p).map_err(|e| AppError::field("program", e.0))?),
         None => None,
     };
+    let team = match q.team.as_deref() {
+        Some(t) => Some(domain::Slug::parse(t).map_err(|e| AppError::field("team", e.0))?),
+        None => None,
+    };
     let after = match (q.after_starts_at, q.after_id) {
         (Some(t), Some(id)) => Some((t, id)),
         (None, None) => None,
@@ -121,6 +132,7 @@ pub async fn games(
     let games: Vec<GameOut> = db::public::games(
         &state.pools.read,
         program.as_ref().map(domain::Slug::as_str),
+        team.as_ref().map(domain::Slug::as_str),
         after,
         limit,
     )

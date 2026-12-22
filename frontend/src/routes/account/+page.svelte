@@ -3,8 +3,13 @@
 	import { pay } from '#lib/cart.svelte.ts';
 	import { api, ApiError, dollars, loadMe, newKey, type Me } from '#lib/http.ts';
 	import { goto } from '$app/navigation';
+	import { scoreHref, shortDay, teamHref, timeOf } from '#lib/games.ts';
 	import { onMount } from 'svelte';
 
+	type MyTeam = { slug: string; name: string };
+	type ScoringGame = { id: string; starts_at: string; status: string; home_team: string; away_team: string | null };
+	let myTeams = $state<MyTeam[]>([]);
+	let scoring = $state<ScoringGame[]>([]);
 	type Fee = { registration_id: string; program_name: string; player_name: string; fee_cents: number };
 	let me = $state<Me | null>(null);
 	let loading = $state(true);
@@ -21,10 +26,13 @@
 		if (!me) await goto('/login');
 		else if (me.two_step_needed) await goto('/login');
 		else {
-			const [f, o] = await Promise.all([
+			const [f, o, gd] = await Promise.all([
 				api<{ fees: Fee[] }>('GET', '/api/v1/me/fees').catch(() => ({ fees: [] })),
-				api<{ orders: Order[] }>('GET', '/api/v1/orders', undefined, { noCache: true }).catch(() => ({ orders: [] }))
+				api<{ orders: Order[] }>('GET', '/api/v1/orders', undefined, { noCache: true }).catch(() => ({ orders: [] })),
+				api<{ teams: MyTeam[]; scoring: ScoringGame[] }>('GET', '/api/v1/me/game-day').catch(() => ({ teams: [], scoring: [] }))
 			]);
+			myTeams = gd.teams;
+			scoring = gd.scoring;
 			fees = f.fees;
 			orders = o.orders.filter((x) => x.status !== 'expired');
 		}
@@ -66,6 +74,25 @@
 				<p class="notice good">Two-step login is on. You have {me.recovery_codes_left} recovery codes left.</p>
 			{:else if me.is_admin}
 				<p class="notice bad">Admins must turn on two-step login before using the admin area.</p>
+			{/if}
+			{#if myTeams.length}
+				<h2>Your teams</h2>
+				<ul class="list">
+					{#each myTeams as t (t.slug)}
+						<li><span><strong>{t.name}</strong></span><a class="btn btn-gold" href={teamHref(t.slug)}>Team page</a></li>
+					{/each}
+				</ul>
+			{/if}
+			{#if scoring.length}
+				<h2>Games you keep score for</h2>
+				<ul class="list">
+					{#each scoring as g (g.id)}
+						<li>
+							<span><strong>{g.home_team} vs {g.away_team ?? 'TBA'}</strong><br /><span class="sub">{shortDay(g.starts_at)}, {timeOf(g.starts_at)}{g.status === 'live' ? ': live now' : ''}</span></span>
+							<a class="btn btn-action" href={scoreHref(g.id)}>Scorebook</a>
+						</li>
+					{/each}
+				</ul>
 			{/if}
 			{#if fees.length}
 				<h2>Sign-up fees to pay</h2>

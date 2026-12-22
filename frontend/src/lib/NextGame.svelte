@@ -3,7 +3,7 @@
 	so nothing jumps when the real game arrives.
 -->
 <script module lang="ts">
-	export type Game = { home: string; away: string; homeScore?: number; awayScore?: number; when?: string };
+	export type Game = { home: string; away: string; homeScore?: number; awayScore?: number; when?: string; href?: string };
 </script>
 
 <script lang="ts">
@@ -48,7 +48,10 @@
 			</span>
 		</div>
 		<p class="when">{game?.when ?? 'The season schedule is posted here once it’s set.'}</p>
-		<a class="chip-action cta" href="/tickets">Get tickets</a>
+		<div class="ctas">
+			<a class="chip-action cta" href="/tickets">Get tickets</a>
+			{#if game?.href}<a class="game-link" href={game.href}>{game.when === 'Live now' ? 'Live score' : 'Game page'}</a>{/if}
+		</div>
 	{/if}
 </article>
 
@@ -99,7 +102,19 @@
 		height: 1rem;
 		margin-inline: auto;
 	}
-	.cta {
-		justify-self: center;
+	.ctas {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-3);
+		align-items: center;
+		justify-content: center;
+	}
+	.game-link {
+		color: var(--ink);
+		font-weight: 700;
+		text-underline-offset: 3px;
+		min-height: 44px;
+		display: inline-flex;
+		align-items: center;
 	}
 </style>

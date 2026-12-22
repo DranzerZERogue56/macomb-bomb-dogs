@@ -8,6 +8,7 @@ pub mod admin;
 pub mod audit;
 pub mod contact;
 pub mod documents;
+pub mod game_day;
 pub mod idempotency;
 pub mod jobs;
 pub mod links;
