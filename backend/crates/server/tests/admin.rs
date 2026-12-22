@@ -250,7 +250,7 @@ async fn ticket_caps_never_drop_below_tickets_sold() {
 }
 
 #[tokio::test]
-async fn rosters_take_confirmed_players_only() {
+async fn rosters_take_confirmed_players_who_accept() {
     let db = TestDb::new().await;
     let srv = server(&db, "a").await;
     let mut coach = admin_user(&srv, &db, "coach@example.com", Some("macomb-bomb-dogs")).await;
@@ -281,45 +281,63 @@ async fn rosters_take_confirmed_players_only() {
         200
     );
 
-    let path = format!("/api/v1/admin/teams/{BOMB_DOGS}/roster?program_id={PROGRAM}");
-    let r = coach.get(&path).await;
-    let candidates = r.body["candidates"].as_array().unwrap().clone();
-    assert_eq!(candidates.len(), 1, "{}", r.body);
+    let pool = format!("/api/v1/admin/teams/{BOMB_DOGS}/free-agents?program_id={PROGRAM}");
+    let r = coach.get(&pool).await;
+    let agents = r.body["free_agents"].as_array().unwrap().clone();
+    assert_eq!(agents.len(), 1, "{}", r.body);
     assert!(
-        candidates[0].get("email").is_none(),
-        "candidates show names only"
+        agents[0].get("email").is_none(),
+        "the pool shows names only"
     );
-    let confirmed = candidates[0]["registration_id"].as_str().unwrap();
+    let confirmed = agents[0]["registration_id"].as_str().unwrap().to_owned();
     let unconfirmed: Uuid =
         sqlx::query_scalar("SELECT id FROM registrations WHERE email = 'riley@example.com'")
             .fetch_one(&db.owner)
             .await
             .unwrap();
 
-    let add = format!("/api/v1/admin/teams/{BOMB_DOGS}/roster");
+    let offers = format!("/api/v1/admin/teams/{BOMB_DOGS}/offers");
     let r = coach
         .post(
-            &add,
+            &offers,
             &json!({ "registration_id": unconfirmed, "jersey_number": 4 }),
         )
         .await;
     assert_eq!(r.status, 404);
     let r = coach
         .post(
-            &add,
+            &offers,
             &json!({ "registration_id": confirmed, "jersey_number": 23 }),
         )
         .await;
     assert_eq!(r.status, 201, "{}", r.body);
-    let entry = r.body["id"].as_str().unwrap().to_owned();
+    let offer = r.body["id"].as_str().unwrap().to_owned();
     let r = coach
         .post(
-            &add,
+            &offers,
             &json!({ "registration_id": confirmed, "jersey_number": 24 }),
         )
         .await;
-    assert_eq!(r.status, 409, "already on the team");
+    assert_eq!(r.status, 409, "one open offer per team");
+    assert_eq!(
+        db.count("SELECT count(*) FROM roster_entries").await,
+        0,
+        "not on the team yet"
+    );
 
+    srv.verified_account("jordan@example.com").await;
+    let (_, player) = srv.login("jordan@example.com", PASSWORD).await;
+    let mut player = player.unwrap();
+    let r = player
+        .post(
+            &format!("/api/v1/me/offers/{offer}"),
+            &json!({ "accept": true }),
+        )
+        .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let entry = r.body["roster_entry_id"].as_str().unwrap().to_owned();
+
+    let path = format!("/api/v1/admin/teams/{BOMB_DOGS}/roster?program_id={PROGRAM}");
     let r = coach.get(&path).await;
     assert_eq!(
         r.body["players"][0]["email"], "jordan@example.com",

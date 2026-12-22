@@ -79,7 +79,13 @@ Settings: `STRIPE_SECRET_KEY` (test keys only until Phase 5) and `STRIPE_WEBHOOK
 | GET | `/api/v1/games/{id}/scorebook` | Scorekeepers and the two teams' admins |
 | POST | `/api/v1/games/{id}/baskets`, `.../baskets/{id}/undo` | Add a 1, 2 or 3; undo one |
 | POST | `/api/v1/games/{id}/clock` | Start, next or previous quarter, end; reopen (league admins) |
-| * | `/api/v1/admin/games/{id}/scorekeepers`, `/admin/teams/{id}/notes`, `PUT /admin/roster/{id}` | Hand out scorebooks, team notes, numbers and positions |
+| * | `/api/v1/admin/games/{id}/scorekeepers`, `/admin/teams/{id}/notes`, `PUT /admin/roster/{id}` | Hand out scorebooks, team notes, numbers, positions, height and weight |
+| GET | `/api/v1/admin/teams/{id}/free-agents?program_id=` | Free agent pool: signed up, not on a team |
+| GET/POST | `/api/v1/admin/teams/{id}/offers` | A team's offers; send one (players join only by accepting) |
+| POST | `/api/v1/admin/offers/{id}/withdraw` | Take back an open offer |
+| GET | `/api/v1/me/offers` | Your team offers |
+| POST | `/api/v1/me/offers/{id}` | `{"accept": true}` joins the team; `false` declines |
+| GET/PUT | `/api/v1/me/body` | Your height and weight |
 
 League schedule tools (design §13e; game changes are league-only, teams ask):
 

@@ -53,4 +53,5 @@ id_type!(
     NoteId,
     CorrectionId,
     RequestId,
+    OfferId,
 );

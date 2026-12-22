@@ -64,13 +64,26 @@ async fn idor_other_teams_things_cant_be_touched() {
         .fetch_one(&db.owner)
         .await
         .unwrap();
+    // Players join only by accepting an offer; put one on the Hoopers directly.
     let r = league
         .post(
-            &format!("/api/v1/admin/teams/{hoopers}/roster"),
+            &format!("/api/v1/admin/teams/{hoopers}/offers"),
             &json!({ "registration_id": reg, "jersey_number": 7 }),
         )
         .await;
-    let entry = r.body["id"].as_str().unwrap().to_owned();
+    assert_eq!(r.status, 201, "{}", r.body);
+    srv.verified_account("jordan@example.com").await;
+    let (_, player) = srv.login("jordan@example.com", PASSWORD).await;
+    let mut player = player.unwrap();
+    let offer = r.body["id"].as_str().unwrap().to_owned();
+    let r = player
+        .post(
+            &format!("/api/v1/me/offers/{offer}"),
+            &json!({ "accept": true }),
+        )
+        .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let entry = r.body["roster_entry_id"].as_str().unwrap().to_owned();
 
     // The Bomb Dogs' admin swaps in the Hoopers' IDs.
     let mut coach = admin_user(&srv, &db, "coach@example.com", Some("macomb-bomb-dogs")).await;
@@ -82,7 +95,7 @@ async fn idor_other_teams_things_cant_be_touched() {
         coach.delete(&format!("/api/v1/admin/photos/{photo}")).await.status,
         coach.get(&format!("/api/v1/admin/teams/{hoopers}/roster?program_id={PROGRAM}")).await.status,
         coach.put(&format!("/api/v1/admin/teams/{hoopers}"), &json!({ "name": "Owned", "accent_hex": null })).await.status,
-        coach.post(&format!("/api/v1/admin/teams/{hoopers}/roster"), &json!({ "registration_id": reg, "jersey_number": 1 })).await.status,
+        coach.post(&format!("/api/v1/admin/teams/{hoopers}/offers"), &json!({ "registration_id": reg, "jersey_number": 1 })).await.status,
         coach.send_with(reqwest::Method::POST, &format!("/api/v1/admin/teams/{hoopers}/photos?alt_text=x"), Some(png()), "image/png", &[]).await.status,
         coach.post("/api/v1/admin/games", &json!({ "program_id": PROGRAM, "home_team_id": hoopers, "away_team_id": null, "starts_at": "2027-05-02T23:00:00Z", "venue": "x" })).await.status,
     ];

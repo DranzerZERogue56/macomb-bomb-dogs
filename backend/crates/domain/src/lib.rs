@@ -7,6 +7,7 @@
 #![deny(clippy::arithmetic_side_effects, clippy::float_arithmetic)]
 
 pub mod age;
+pub mod body;
 pub mod email;
 pub mod error;
 pub mod game;

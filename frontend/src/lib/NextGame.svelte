@@ -1,6 +1,8 @@
 <!--
 	"Next game" card. While loading, shows a skeleton the same size and shape,
-	so nothing jumps when the real game arrives.
+	so nothing jumps when the real game arrives. When there's a game, tapping
+	anywhere on the card opens it (the "Game page" link stretches over the card;
+	"Get tickets" sits on top and still goes to tickets).
 -->
 <script module lang="ts">
 	export type Game = { home: string; away: string; homeScore?: number; awayScore?: number; when?: string; href?: string };
@@ -10,7 +12,7 @@
 	let { game = null, loading = false }: { game?: Game | null; loading?: boolean } = $props();
 </script>
 
-<article class="gold-card game" aria-labelledby="next-game" aria-busy={loading}>
+<article class={['gold-card', 'game', !loading && game?.href && 'opens']} aria-labelledby="next-game" aria-busy={loading}>
 	<h2 id="next-game">Next game</h2>
 
 	{#if loading}
@@ -59,6 +61,30 @@
 	.game {
 		display: grid;
 		gap: var(--space-4);
+		position: relative;
+	}
+	.opens {
+		cursor: pointer;
+		transition: transform 120ms ease-out;
+	}
+	.opens:active {
+		transform: scale(0.99);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.opens:active {
+			transform: none;
+		}
+	}
+	/* The whole card is the game link's tap area. */
+	.game-link::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+	}
+	.cta {
+		position: relative;
+		z-index: 1;
 	}
 	h2 {
 		font-size: var(--step-1);

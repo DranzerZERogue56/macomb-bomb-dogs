@@ -266,6 +266,8 @@ pub struct RosterRow {
     pub phone: String,
     pub jersey_number: Option<i16>,
     pub position: Option<String>,
+    pub height_in: Option<i16>,
+    pub weight_lb: Option<i16>,
 }
 
 /// A team's roster for one program, with contact details. Only call this for
@@ -278,7 +280,7 @@ pub async fn roster(
     sqlx::query_as!(
         RosterRow,
         r#"SELECT r.id, p.id AS person_id, p.full_name, p.email, p.phone, r.jersey_number,
-                r.position::text AS "position?"
+                r.position::text AS "position?", p.height_in, p.weight_lb
          FROM roster_entries r JOIN people p ON p.id = r.person_id
          WHERE r.team_id = $1 AND r.program_id = $2
          ORDER BY r.jersey_number NULLS LAST, p.full_name
@@ -288,59 +290,6 @@ pub async fn roster(
     )
     .fetch_all(exec)
     .await
-}
-
-#[derive(Debug, Clone, serde::Serialize)]
-pub struct Candidate {
-    pub registration_id: Uuid,
-    pub full_name: String,
-    pub is_minor: bool,
-}
-
-/// Confirmed players in a program who aren't on any team yet. Names only:
-/// contact details appear once a player is on the admin's own roster.
-pub async fn candidates(
-    exec: impl PgExecutor<'_>,
-    program: Uuid,
-) -> Result<Vec<Candidate>, sqlx::Error> {
-    sqlx::query_as!(
-        Candidate,
-        "SELECT r.id AS registration_id, r.full_name, r.is_minor
-         FROM registrations r
-         WHERE r.program_id = $1 AND r.status = 'confirmed'
-           AND NOT EXISTS (SELECT 1 FROM roster_entries e WHERE e.program_id = r.program_id AND e.person_id = r.person_id)
-         ORDER BY r.full_name, r.id
-         LIMIT 500",
-        program,
-    )
-    .fetch_all(exec)
-    .await
-}
-
-/// Puts a confirmed player on a team. Only confirmed sign-ups can be added.
-pub async fn add_to_roster(
-    conn: &mut PgConnection,
-    team: TeamId,
-    registration: Uuid,
-    jersey: Option<i16>,
-    position: Option<&str>,
-) -> Result<Option<RosterEntryId>, sqlx::Error> {
-    let id = RosterEntryId::new();
-    let added = sqlx::query_scalar!(
-        "INSERT INTO roster_entries (id, team_id, program_id, person_id, jersey_number, position)
-         SELECT $1, $2, r.program_id, r.person_id, $4, ($5::text)::player_position
-         FROM registrations r
-         WHERE r.id = $3 AND r.status = 'confirmed' AND r.person_id IS NOT NULL
-         RETURNING id",
-        id.uuid(),
-        team.uuid(),
-        registration,
-        jersey,
-        position,
-    )
-    .fetch_optional(conn)
-    .await?;
-    Ok(added.map(RosterEntryId::from_uuid))
 }
 
 pub async fn remove_from_roster(

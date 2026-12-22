@@ -650,6 +650,27 @@ Ben's choices (2026-12-22): all four tools; **the league builds, teams request**
 
 **Tests:** `crates/server/tests/schedule.rs`: team admins can't change games (server and database), ask instead, one request at a time, league approves and players plus a guardian are emailed, a whole night postponed; a cancelled game refunds only its $45 of tickets, once, even when the job runs again, and stays cancelled; only the league fixes points, never without a reason, never into an unplayed quarter or onto the other team's player, and the history keeps every basket and reason; the builder pairs four teams over three nights, flags a gym clash with an existing game, refuses too few times, saves all or nothing.
 
+## 13f. Free agents, team offers, height and weight (built 2026-12-22)
+
+Ben's choices (2026-12-22): **the player always accepts**: admins send an offer and nobody is on a team until the player says yes (adding a player directly is gone). **The free agent pool is everyone with a confirmed sign-up for the season who isn't on a team.** **Height and weight are public for players 18 and over only.** **The player and their team's admins can both set them.**
+
+| Who | Can do |
+|---|---|
+| Team admins (own team) and league admins | See the free agent pool (names, under-18 flag, height and weight, no contact details); send an offer with an optional jersey number, position and note; take back an open offer; set a rostered player's number, position, height and weight |
+| The player | See their offers on their account page; accept or decline; set their own height and weight |
+| Guests | See height and weight on the team page, adults only |
+
+**Rules, checked twice (server, then database, migration `0006_free_agents.sql`):**
+- Admins can't insert into `roster_entries` any more (`roster_add` policy dropped). The only way onto a roster is `lba_answer_offer`, which checks the offer is the logged-in player's own and still open.
+- Offers only go to free agents (trigger `team_offers_check`); one open offer per team per player per season; offers are never deleted and only the answer changes, once. Row security limits admins to their own team's offers and lets them only withdraw.
+- Accepting keeps the offered number if it's still free (otherwise no number), and withdraws the player's other open offers for that season. A player is on at most one team per season (unique `roster_entries_one_team`).
+- The offer and its email job (`notify_offer`) are saved together. The email says the player isn't on the team until they say yes.
+- Height 4 ft to 8 ft (48–96 inches), weight 60–450 lb, in `domain::body` (random-input tests) and in table checks. The `public_roster` view blanks both for anyone under 18.
+
+**Home page:** tapping anywhere on the "Next game" card opens that game; "Get tickets" still goes to tickets.
+
+**Tests:** `crates/server/tests/offers.rs`: two teams want the same player, the coach can't touch the other team's offers, the player can't answer someone else's offer, yes withdraws the other offer, answered or taken-back offers can't be accepted, a player on a team leaves the pool, no direct add; bad numbers, notes and positions refused; height and weight limits, an account with no sign-up can't set them, the coach corrects one without wiping the other, and guests see them for an adult but not for a 16-year-old.
+
 ## 14. Decisions
 
 **Made by Ben, 2026-12-21:**

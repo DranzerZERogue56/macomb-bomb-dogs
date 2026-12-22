@@ -33,6 +33,9 @@ export type Line = {
 	name: string;
 	number: number | null;
 	position: string | null;
+	/** Shown only for players 18 and over, e.g. `6' 2"`. */
+	height?: string | null;
+	weight_lb?: number | null;
 	ftm: number;
 	fg2: number;
 	fg3: number;

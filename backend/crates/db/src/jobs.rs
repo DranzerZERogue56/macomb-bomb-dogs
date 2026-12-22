@@ -13,6 +13,7 @@ pub const NOTIFY_LEAGUE: &str = "notify_league";
 pub const REFUND_ORDER: &str = "refund_order";
 pub const NOTIFY_GAME_CHANGE: &str = "notify_game_change";
 pub const REFUND_GAME_TICKETS: &str = "refund_game_tickets";
+pub const NOTIFY_OFFER: &str = "notify_offer";
 
 /// Adds a job inside the caller's transaction, so the job exists only if the
 /// work that needs it was saved.

@@ -482,56 +482,7 @@ pub async fn roster(
     let q: ProgramQuery = parse_query(q.as_deref())?;
     let players =
         db::admin::roster(&state.pools.write, TeamId::from_uuid(team), q.program_id).await?;
-    let candidates = db::admin::candidates(&state.pools.write, q.program_id).await?;
-    Ok(Json(json!({ "players": players, "candidates": candidates })).into_response())
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct RosterIn {
-    registration_id: Uuid,
-    jersey_number: Option<i16>,
-    #[serde(default)]
-    position: Option<domain::game::Position>,
-}
-
-/// `POST /api/v1/admin/teams/{id}/roster`: adds a confirmed player.
-pub async fn add_player(
-    State(state): State<AppState>,
-    admin: Admin,
-    Path(team): Path<Uuid>,
-    body: Bytes,
-) -> Result<Response, AppError> {
-    admin.require_team(team)?;
-    let input: RosterIn = parse_json(&body)?;
-    if let Some(n) = input.jersey_number {
-        in_range(n, 0, 99, "Jersey numbers go from 0 to 99.")
-            .map_err(|e| AppError::field("jersey_number", e.0))?;
-    }
-    let mut tx = db::admin::begin(&state.pools.write, &admin.scope()).await?;
-    let id = db::admin::add_to_roster(
-        &mut tx,
-        TeamId::from_uuid(team),
-        input.registration_id,
-        input.jersey_number,
-        input.position.map(domain::game::Position::as_db),
-    )
-    .await?
-    .ok_or(AppError::NotFound(
-        "That player hasn't finished signing up.",
-    ))?;
-    db::audit::record(
-        &mut tx,
-        &admin.actor(),
-        "roster.added",
-        "roster_entry",
-        id.uuid(),
-        &["team_id", "person_id", "jersey_number", "position"],
-        &rid(),
-    )
-    .await?;
-    tx.commit().await?;
-    Ok((StatusCode::CREATED, Json(json!({ "id": id }))).into_response())
+    Ok(Json(json!({ "players": players })).into_response())
 }
 
 /// `DELETE /api/v1/admin/roster/{id}`

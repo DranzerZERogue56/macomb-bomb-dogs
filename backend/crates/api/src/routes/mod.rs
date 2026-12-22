@@ -19,6 +19,7 @@ mod contact;
 mod game_day;
 mod guardian;
 mod health;
+mod offers;
 mod public;
 mod registrations;
 mod schedule;
@@ -74,6 +75,9 @@ pub fn router(state: AppState) -> Router {
         .route("/session/end", post(accounts::logout))
         .route("/session/two-step", post(accounts::two_step))
         .route("/me", get(accounts::me))
+        .route("/me/offers", get(offers::my_offers))
+        .route("/me/offers/{id}", post(offers::answer))
+        .route("/me/body", get(offers::my_body).put(offers::set_my_body))
         .route("/me/two-step/setup", post(accounts::setup))
         .route("/me/two-step/enable", post(accounts::enable))
         .route(
@@ -84,10 +88,13 @@ pub fn router(state: AppState) -> Router {
         .route("/admin/overview", get(admin::overview))
         .route("/admin/teams", post(admin::create_team))
         .route("/admin/teams/{id}", put(admin::update_team))
+        .route("/admin/teams/{id}/roster", get(admin::roster))
+        .route("/admin/teams/{id}/free-agents", get(offers::free_agents))
         .route(
-            "/admin/teams/{id}/roster",
-            get(admin::roster).post(admin::add_player),
+            "/admin/teams/{id}/offers",
+            get(offers::team_offers).post(offers::add_offer),
         )
+        .route("/admin/offers/{id}/withdraw", post(offers::withdraw))
         .route(
             "/admin/roster/{id}",
             delete(admin::remove_player).put(game_day::update_roster_entry),

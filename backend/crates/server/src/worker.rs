@@ -73,6 +73,7 @@ impl Worker {
                 db::jobs::REFUND_ORDER => self.refund_order(&job.payload).await,
                 db::jobs::NOTIFY_GAME_CHANGE => self.notify_game_change(&job.payload).await,
                 db::jobs::REFUND_GAME_TICKETS => self.refund_game_tickets(&job.payload).await,
+                db::jobs::NOTIFY_OFFER => self.notify_offer(&job.payload).await,
                 other => Err(format!("unknown job kind {other}")),
             };
             match result {
@@ -378,6 +379,36 @@ impl Worker {
 
     /// A game was moved, postponed or cancelled: email both teams' players,
     /// the guardians of players under 18, and everyone with tickets.
+    /// A team wants a free agent: tell the player, who answers on their account page.
+    async fn notify_offer(&self, payload: &serde_json::Value) -> Result<(), String> {
+        let text = |k: &str| {
+            payload
+                .get(k)
+                .and_then(|v| v.as_str())
+                .map(str::to_owned)
+                .ok_or(format!("payload has no {k}"))
+        };
+        let (to, name, team, program) = (
+            text("email")?,
+            text("full_name")?,
+            text("team")?,
+            text("program")?,
+        );
+        let body = format!(
+            "Hi {name},\n\nThe {team} would like you on their team for {program}.\n\n\
+             You're not on the team until you say yes. Accept or decline on your account page:\n\
+             {}/account\n\nLiberty Basketball Association",
+            self.site_url
+        );
+        self.mailer
+            .send(OutgoingEmail {
+                to,
+                subject: format!("{team} want you on their team"),
+                body,
+            })
+            .await
+    }
+
     async fn notify_game_change(&self, payload: &serde_json::Value) -> Result<(), String> {
         let id = game_id(payload)?;
         let change = payload
