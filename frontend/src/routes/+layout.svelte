@@ -49,6 +49,7 @@
 			{/each}
 		</nav>
 		<QuickMenu />
+		<a class="btn btn-action header-cta" href="/signup">Register</a>
 	</div>
 </header>
 
@@ -56,6 +57,7 @@
 	{@render children()}
 </main>
 
+<div class="foot-band">
 <footer class="foot">
 	<p>{brand.name}</p>
 	<nav aria-label="Footer">
@@ -63,6 +65,7 @@
 		<a href="/donate" class="reserve-bold" data-text="Donate">Donate</a>
 	</nav>
 </footer>
+</div>
 
 <style>
 	.skip {
@@ -84,36 +87,66 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 1rem;
+		gap: var(--space-4);
 		max-width: 72rem;
 		margin: 0 auto;
-		padding-block: 1rem;
-		padding-inline: calc(1.25rem + var(--safe-left)) calc(1.25rem + var(--safe-right));
+		padding-block: var(--space-4);
+		padding-inline: calc(var(--page-edge) + var(--safe-left)) calc(var(--page-edge) + var(--safe-right));
 	}
 	.top {
-		padding-top: calc(1rem + var(--safe-top));
+		padding-top: calc(var(--space-4) + var(--safe-top));
 		view-transition-name: site-header; /* header stays still while pages cross-fade */
 	}
 	.top-right {
 		display: flex;
 		align-items: center;
-		gap: 0.5rem;
+		gap: var(--space-2);
+	}
+	.header-cta {
+		min-height: 44px;
+		padding: 0 var(--space-5);
+	}
+	/* Big screens: gold footer band (the "30" in 60-30-10 needs more gold there) */
+	@media (min-width: 64rem) {
+		.foot-band {
+			background: var(--gold-surface);
+			color: var(--ink);
+		}
+		.foot-band .foot {
+			color: var(--ink);
+			border-top: 0;
+		}
+		.foot-band nav a {
+			color: var(--ink);
+		}
+		.foot-band nav a:hover {
+			color: var(--ink);
+			text-decoration: underline;
+		}
+	}
+	/* Phones/tablets use the sticky Register bar instead */
+	@media (max-width: 63.99rem) {
+		.header-cta {
+			display: none;
+		}
 	}
 	.mark {
 		text-decoration: none;
 		display: inline-flex;
 		align-items: center;
+		justify-content: center;
 		min-height: 44px;
+		min-width: 44px;
 	}
 	nav {
 		display: flex;
-		gap: 0.25rem;
+		gap: var(--space-2); /* 8px between tap targets */
 	}
 	nav a {
 		color: var(--chalk);
 		text-decoration: none;
 		font-weight: 600;
-		padding: 0.6rem 0.7rem;
+		padding: 0 var(--space-3);
 		min-height: 44px;
 		align-content: center;
 		border-radius: 8px;
@@ -125,14 +158,14 @@
 	main {
 		max-width: 72rem;
 		margin: 0 auto;
-		padding-block: 0 3rem;
-		padding-inline: calc(1.25rem + var(--safe-left)) calc(1.25rem + var(--safe-right));
+		padding-block: 0 var(--space-7);
+		padding-inline: calc(var(--page-edge) + var(--safe-left)) calc(var(--page-edge) + var(--safe-right));
 	}
 	.foot {
 		color: var(--muted);
 		font-size: var(--step--1);
 		border-top: 1px solid var(--line);
-		padding-block: 1.5rem calc(2.5rem + var(--safe-bottom));
+		padding-block: var(--space-5) calc(var(--space-7) + var(--safe-bottom));
 	}
 	/* Phones: the Menu button holds all the links */
 	@media (max-width: 40rem) {

@@ -80,6 +80,11 @@ The game page refreshes itself and shows a red **LIVE** badge while the game is 
 | Text | White / light grey | Body text |
 | Team accent | Each team's own colour | Team pages only (see below) |
 
+### 3b. 60-30-10 rule (added 2026-12-21)
+- 60% black (page and the logo panel), 30% gold (cards, secondary buttons, footer on big screens), 10% red.
+- Red still means "act": every red element is something to tap (Register, Log in, Get tickets, Join a team, Donate…).
+- Spacing follows an 8px grid. See `docs/ui-checklist.md`.
+
 ### 4. Team accents
 - The LBA frame (court, black, gold, red buttons) stays the same everywhere.
 - On a team's pages, the **team colour and logo** appear as an accent: header stripe, roster card edges, score card trim.
