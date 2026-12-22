@@ -112,12 +112,12 @@ async fn sign_up_never_reveals_who_has_an_account() {
     assert_eq!(db.count("SELECT count(*) FROM accounts").await, 2);
     // The owner hears about it by email instead.
     srv.drain_jobs().await;
-    let mail = srv.mail.lock().unwrap();
-    assert!(
+    let warned = {
+        let mail = srv.mail.lock().unwrap();
         mail.iter()
             .any(|m| m.to == "taken@example.com" && m.subject.contains("already have"))
-    );
-    drop(mail);
+    };
+    assert!(warned);
     // The old password still works: nothing about the account changed.
     assert_eq!(srv.login("taken@example.com", PASSWORD).await.0.status, 200);
 
