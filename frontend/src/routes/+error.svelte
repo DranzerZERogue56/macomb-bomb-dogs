@@ -9,10 +9,10 @@
 <section class="panel glass glass-hero">
 	{#if page.status === 404}
 		<h1>This page is on its way</h1>
-		<p>We're still building this part of the site. Head back to the home page to see what's ready.</p>
+		<p>We’re still building this part of the site. Head back to the home page to see what’s ready.</p>
 	{:else}
 		<h1>Something went wrong</h1>
-		<p>The page didn't load. Try again, or go back to the home page.</p>
+		<p>The page didn’t load. Try again, or go back to the home page.</p>
 	{/if}
 	<a class="btn btn-quiet" href="/">Back to home</a>
 </section>

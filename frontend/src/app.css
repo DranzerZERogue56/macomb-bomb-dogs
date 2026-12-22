@@ -18,6 +18,20 @@
 	--radius-panel: 18px;
 	--radius-btn: 12px;
 
+	/* Fluid type: grows smoothly from a 360px phone to a 1280px screen.
+	   rem-based so it still respects the reader's own text-size setting. */
+	--step--1: clamp(0.875rem, 0.84rem + 0.16vw, 0.9375rem);
+	--step-0: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);
+	--step-1: clamp(1.125rem, 1.05rem + 0.35vw, 1.375rem);
+	--step-2: clamp(1.25rem, 1.1rem + 0.7vw, 1.75rem);
+	--step-3: clamp(1.5rem, 1.2rem + 1.4vw, 2.5rem);
+
+	/* Safe areas: keep content clear of notches, rounded corners and the home bar */
+	--safe-top: env(safe-area-inset-top, 0px);
+	--safe-right: env(safe-area-inset-right, 0px);
+	--safe-bottom: env(safe-area-inset-bottom, 0px);
+	--safe-left: env(safe-area-inset-left, 0px);
+
 	color-scheme: dark;
 }
 
@@ -34,11 +48,13 @@ html {
 	font-size: 100%;
 	line-height: 1.55;
 	-webkit-text-size-adjust: 100%;
+	hanging-punctuation: first last; /* curly quotes hang outside the text edge (Safari) */
 }
 
 body {
 	margin: 0;
 	min-height: 100svh;
+	font-size: var(--step-0);
 }
 
 h1,
@@ -48,14 +64,70 @@ h3 {
 	line-height: 1.1;
 	margin: 0;
 	font-weight: 800;
+	text-wrap: balance; /* balanced headlines: no single word left alone on a line */
 }
 
 p {
 	margin: 0;
+	text-wrap: pretty; /* avoids one-word last lines in paragraphs */
+	hyphens: auto; /* auto hyphenation for long words on narrow phones (uses lang="en") */
+	-webkit-hyphens: auto;
+	hyphenate-limit-chars: 7 3 3; /* only hyphenate words 7+ letters long */
+}
+
+/* Headings and buttons: trim the empty space above capitals and below the
+   baseline so text sits truly centred in boxes (text-box-trim). */
+h1,
+h2,
+h3,
+.btn {
+	text-box: trim-both cap alphabetic;
 }
 
 a {
 	color: inherit;
+	text-underline-offset: 0.22em; /* underline clears letters like g, y, p */
+	text-decoration-thickness: 0.08em;
+}
+
+/* Superscripts (1st, 2nd, footnotes) don't push lines apart */
+sup,
+sub {
+	font-size: 0.7em;
+	line-height: 0;
+	position: relative;
+	vertical-align: baseline;
+	margin-inline-start: 0.05em;
+}
+sup {
+	top: -0.5em;
+}
+sub {
+	bottom: -0.25em;
+}
+
+/* Numbers line up in columns and don't jiggle when scores change */
+.tabular {
+	font-variant-numeric: tabular-nums;
+}
+
+/* Keyboard shortcut hint */
+kbd {
+	font: inherit;
+	font-size: 0.8125em;
+	font-weight: 700;
+	padding: 0.1em 0.45em;
+	border: 1px solid rgb(220 160 78 / 0.45);
+	border-bottom-width: 2px;
+	border-radius: 6px;
+	color: var(--muted);
+	white-space: nowrap;
+}
+/* Only show shortcut hints to people with a keyboard and mouse */
+@media not ((hover: hover) and (pointer: fine)) {
+	.shortcut-hint {
+		display: none;
+	}
 }
 
 :focus-visible {
@@ -148,6 +220,88 @@ a {
 		background: rgb(22 17 12 / 0.92);
 	}
 }
+/* Continuous (squircle) corners where the browser supports them;
+   ordinary rounded corners everywhere else. */
+@supports (corner-shape: squircle) {
+	.glass,
+	.btn,
+	.skeleton {
+		corner-shape: squircle;
+	}
+}
+
+/* Hit slop: grows the tap area of small inline links to at least 44px tall
+   without changing how they look. */
+.hit-slop {
+	position: relative;
+}
+.hit-slop::after {
+	content: '';
+	position: absolute;
+	inset: -15px -6px; /* ~15px text line + 2 x 15px = 45px tall tap area */
+}
+
+/* Reserved bold width: links that turn bold on hover keep their width,
+   so nothing next to them shifts. Needs data-text="same words". */
+.reserve-bold {
+	display: inline-grid;
+}
+.reserve-bold::after {
+	content: attr(data-text);
+	font-weight: 800;
+	visibility: hidden;
+	height: 0;
+	overflow: hidden;
+	user-select: none;
+	pointer-events: none;
+}
+
+/* Cap a text box at N lines with "…" (show the full text in title=""). */
+.clamp {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: var(--lines, 2);
+	line-clamp: var(--lines, 2);
+	overflow: hidden;
+}
+
+/* Skeleton loading blocks: same size and shape as the real content */
+.skeleton {
+	display: block;
+	border-radius: 8px;
+	background: linear-gradient(
+			100deg,
+			transparent 30%,
+			rgb(240 200 140 / 0.1) 50%,
+			transparent 70%
+		)
+		0 0 / 250% 100%,
+		rgb(220 160 78 / 0.1);
+	animation: shimmer 1.6s ease-in-out infinite;
+}
+@keyframes shimmer {
+	from {
+		background-position: 120% 0, 0 0;
+	}
+	to {
+		background-position: -120% 0, 0 0;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.skeleton {
+		animation: none;
+	}
+}
+
+/* Page-to-page view transitions: a quick cross-fade, header stays put */
+@view-transition {
+	navigation: auto;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation-duration: 180ms;
+}
+
 /* "Reduce transparency" setting: solid panels */
 @media (prefers-reduced-transparency: reduce) {
 	.glass {

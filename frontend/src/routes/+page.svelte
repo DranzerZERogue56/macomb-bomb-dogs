@@ -1,8 +1,11 @@
 <script lang="ts">
 	import Logo from '#lib/Logo.svelte';
 	import { brand } from '#lib/brand.ts';
+	import NextGame from '#lib/NextGame.svelte';
+	import TeamList from '#lib/TeamList.svelte';
 
 	// Placeholder content until the backend (Phase 2) supplies real games and teams.
+	// Then: show <NextGame loading /> / <TeamList loading /> until the data arrives.
 	const teams = [{ name: 'Macomb Bomb Dogs', href: '/teams/macomb-bomb-dogs' }];
 	const guestLinks = [
 		{ label: 'Schedule and scores', note: 'Every game across the league', href: '/schedule' },
@@ -35,41 +38,18 @@
 		<a class="btn btn-action" href="/login">Player log-in</a>
 		<a class="btn btn-quiet" href="#explore">Continue as guest</a>
 	</div>
-	<p class="new">New to the league? <a href="/signup">Create a player account</a></p>
+	<p class="new">New to the league? <a class="hit-slop" href="/signup">Create a player account</a></p>
 </section>
 
-<section id="explore" class="explore" aria-labelledby="next-game">
-	<article class="panel glass game">
-		<h2 id="next-game">Next game</h2>
-		<div class="matchup">
-			<span class="side">
-				<span class="team-name">Bomb Dogs</span>
-				<span class="score" aria-hidden="true">–</span>
-			</span>
-			<span class="vs" aria-hidden="true">vs</span>
-			<span class="side">
-				<span class="team-name">To be announced</span>
-				<span class="score" aria-hidden="true">–</span>
-			</span>
-		</div>
-		<p class="when">The season schedule is posted here once it's set.</p>
-	</article>
-
-	<article class="panel glass">
-		<h2>Teams</h2>
-		<ul class="teams">
-			{#each teams as team (team.href)}
-				<li><a href={team.href}>{team.name}</a></li>
-			{/each}
-		</ul>
-		<p class="muted">More teams join as the league grows.</p>
-	</article>
+<section id="explore" class="explore" aria-label="League">
+	<NextGame />
+	<TeamList {teams} />
 
 	<nav class="guest" aria-label="For fans and guests">
 		{#each guestLinks as link (link.href)}
 			<a class="panel glass tile" href={link.href}>
 				<span class="tile-label">{link.label}</span>
-				<span class="muted">{link.note}</span>
+				<span class="muted clamp" style:--lines="2" title={link.note}>{link.note}</span>
 			</a>
 		{/each}
 	</nav>
@@ -114,7 +94,7 @@
 	.new {
 		margin-top: 1.25rem;
 		color: var(--muted);
-		font-size: 0.9375rem;
+		font-size: var(--step--1);
 	}
 	.new a {
 		color: var(--gold);
@@ -139,61 +119,9 @@
 		border-radius: 14px;
 		padding: 1.25rem 1.25rem 1.375rem;
 	}
-	h2 {
-		font-size: 1.25rem;
-		font-stretch: 110%;
-		margin-bottom: 1rem;
-	}
-	.matchup {
-		display: grid;
-		grid-template-columns: 1fr auto 1fr;
-		align-items: center;
-		gap: 0.75rem;
-		text-align: center;
-	}
-	.side {
-		display: grid;
-		gap: 0.25rem;
-	}
-	.team-name {
-		font-weight: 700;
-	}
-	.score {
-		font-size: 2.75rem;
-		font-weight: 800;
-		font-stretch: 125%;
-		font-variant-numeric: tabular-nums;
-		color: var(--gold);
-	}
-	.vs {
-		color: var(--muted);
-	}
-	.when {
-		margin-top: 1rem;
-		color: var(--muted);
-		text-align: center;
-	}
-	.teams {
-		list-style: none;
-		margin: 0 0 0.75rem;
-		padding: 0;
-	}
-	.teams a {
-		display: flex;
-		align-items: center;
-		min-height: 48px;
-		padding-left: 0.875rem;
-		border-left: 4px solid var(--team);
-		font-weight: 700;
-		font-size: 1.125rem;
-		text-decoration: none;
-	}
-	.teams a:hover {
-		color: var(--gold);
-	}
 	.muted {
 		color: var(--muted);
-		font-size: 0.9375rem;
+		font-size: var(--step--1);
 	}
 	.guest {
 		display: grid;
@@ -223,6 +151,6 @@
 	.tile-label {
 		color: var(--gold);
 		font-weight: 700;
-		font-size: 1.0625rem;
+		font-size: var(--step-1);
 	}
 </style>

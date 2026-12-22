@@ -1,12 +1,10 @@
 // See https://svelte.dev/docs/kit/types#app.d.ts
-// for information about these interfaces
 declare global {
 	namespace App {
-		// interface Error {}
-		// interface Locals {}
-		// interface PageData {}
-		// interface PageState {}
-		// interface Platform {}
+		// Shallow-routing state: lets the phone back gesture close open menus.
+		interface PageState {
+			menuOpen?: boolean;
+		}
 	}
 }
 
