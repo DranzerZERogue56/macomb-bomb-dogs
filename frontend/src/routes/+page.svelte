@@ -182,11 +182,16 @@
 			margin: 0 0 var(--space-7);
 			padding: var(--space-6) var(--space-6);
 			border-radius: var(--radius-panel);
-			background: linear-gradient(160deg, #d0100f, var(--red) 55%, #a8090a);
+			/* same red glass as the buttons, a touch deeper for a big surface */
+			background:
+				linear-gradient(180deg, rgb(255 255 255 / 0.12) 0%, rgb(255 255 255 / 0.03) 48%, transparent 50%),
+				linear-gradient(180deg, #9a0a0b 0%, #7a0606 55%, #5e0303 100%);
+			border: 1px solid rgb(255 120 110 / 0.3);
 			color: #fff;
 			text-decoration: none;
 			box-shadow:
-				inset 0 1px 0 rgb(255 255 255 / 0.25),
+				inset 0 1px 0 rgb(255 200 190 / 0.3),
+				inset 0 -3px 8px rgb(30 0 0 / 0.45),
 				0 10px 28px rgb(0 0 0 / 0.5);
 			transition: filter 120ms ease;
 		}
@@ -207,7 +212,9 @@
 			min-height: 52px;
 			padding: 0 var(--space-6);
 			border-radius: var(--radius-btn);
-			border: 2px solid #fff;
+			border: 1px solid rgb(255 230 220 / 0.6);
+			background: rgb(255 255 255 / 0.08);
+			box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25);
 			font-weight: 800;
 			font-size: var(--step-1);
 		}

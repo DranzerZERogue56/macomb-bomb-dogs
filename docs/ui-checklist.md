@@ -4,7 +4,7 @@ Status as of 2026-12-21 (Phase 1, home screen). ✅ = built and tested, ⏳ = wa
 
 ## Accessibility: WCAG 2.1 AA colour contrast ✅
 - Every colour pair passes on solid black: gold 8.66:1, body text 16.84:1, muted text 11.70:1, white on the red button 6.28:1, and button edges and the focus ring 3:1 or more.
-- I measured **every piece of text on the real page** (phone, tablet, desktop) against the actual background behind it. After the 60-30-10 change: **76/76 pass.** The lowest is 5.77:1 (white on the red band), where the minimum is 4.5:1.
+- I measured **every piece of text on the real page** (phone, tablet, desktop) against the actual background behind it. After the 60-30-10 change: **76/76 pass.** After the glass buttons, the lowest is 6.57:1 (white on the red Player log-in button), where the minimum is 4.5:1.
 - The new menu passes too: menu text 16.48:1, highlighted item 6.53:1, hints 11.44:1.
 
 ## 60-30-10 colour rule ✅
@@ -13,9 +13,11 @@ I measured the whole rendered home page, pixel by pixel:
 
 | | Black | Gold | Red |
 |---|---|---|---|
-| Phone | 55% | 34% | 10% |
-| Tablet | 61% | 26% | 12% |
-| Desktop | 64% | 27% | 8% |
+| Phone | 55% | 35% | 8.5% |
+| Tablet | 61% | 27% | 10.6% |
+| Desktop | 64% | 27% | 7.4% |
+
+_Updated after the buttons became red and gold glass (like the logo's banner and stars): the deeper red reads calmer and takes slightly less share._
 
 How it gets there:
 - **Gold:** Next game, Teams and the four fan boxes are metallic gold cards with black text (8.6:1). "Continue as guest" is a solid gold button. The footer is a gold band on big screens.
