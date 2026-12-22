@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT g.id, g.program_id, g.home_team_id, g.away_team_id, h.name AS home_team, a.name AS \"away_team?\",\n                  g.starts_at, g.venue, g.status::text AS \"status!\", g.home_score, g.away_score,\n                  t.capacity AS \"ticket_capacity?\", t.available AS \"tickets_available?\",\n                  t.max_per_order AS \"max_per_order?\", t.price_cents AS \"ticket_price_cents?\"\n           FROM games g\n           JOIN teams h ON h.id = g.home_team_id\n           LEFT JOIN teams a ON a.id = g.away_team_id\n           LEFT JOIN ticket_inventory t ON t.game_id = g.id\n           WHERE ($1 OR g.home_team_id = ANY($2) OR g.away_team_id = ANY($2))\n             AND g.starts_at > now() - interval '60 days'\n           ORDER BY g.starts_at, g.id\n           LIMIT 300",
+  "query": "SELECT g.id, g.program_id, g.home_team_id, g.away_team_id, h.name AS home_team, a.name AS \"away_team?\",\n                  g.starts_at, g.venue, g.status::text AS \"status!\", g.period, g.home_score, g.away_score,\n                  t.capacity AS \"ticket_capacity?\", t.available AS \"tickets_available?\",\n                  t.max_per_order AS \"max_per_order?\", t.price_cents AS \"ticket_price_cents?\"\n           FROM games g\n           JOIN teams h ON h.id = g.home_team_id\n           LEFT JOIN teams a ON a.id = g.away_team_id\n           LEFT JOIN ticket_inventory t ON t.game_id = g.id\n           WHERE ($1 OR g.home_team_id = ANY($2) OR g.away_team_id = ANY($2))\n             AND g.starts_at > now() - interval '60 days'\n           ORDER BY g.starts_at, g.id\n           LIMIT 300",
   "describe": {
     "columns": [
       {
@@ -50,31 +50,36 @@
       },
       {
         "ordinal": 9,
+        "name": "period",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 10,
         "name": "home_score",
         "type_info": "Int4"
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "away_score",
         "type_info": "Int4"
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "ticket_capacity?",
         "type_info": "Int4"
       },
       {
-        "ordinal": 12,
+        "ordinal": 13,
         "name": "tickets_available?",
         "type_info": "Int4"
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
         "name": "max_per_order?",
         "type_info": "Int4"
       },
       {
-        "ordinal": 14,
+        "ordinal": 15,
         "name": "ticket_price_cents?",
         "type_info": "Int8"
       }
@@ -97,11 +102,12 @@
       null,
       true,
       true,
+      true,
       false,
       false,
       false,
       false
     ]
   },
-  "hash": "d8e3527505a648fe49b094bfe594e60fedfa384c240524ea8aade1e9ec6e581a"
+  "hash": "b5e5c65ad976d1ee9d995597934ca76d380494a7fed2c0e7f321f7966c0bef35"
 }

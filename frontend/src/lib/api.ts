@@ -4,10 +4,12 @@
 import type { Game } from './NextGame.svelte';
 import type { Team } from './TeamList.svelte';
 import { logoFor } from './teams.ts';
+import { gameHref, teamHref } from './games.ts';
 
 export const API_URL: string = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
 
 type ApiGame = {
+	id: string;
 	starts_at: string;
 	venue: string;
 	status: string;
@@ -37,7 +39,8 @@ function toGame(g: ApiGame): Game {
 		away: g.away_team ?? 'To be announced',
 		homeScore: g.home_score ?? undefined,
 		awayScore: g.away_score ?? undefined,
-		when: g.status === 'live' ? 'Live now' : `${at}${place}`
+		when: g.status === 'live' ? 'Live now' : `${at}${place}`,
+		href: gameHref(g.id)
 	};
 }
 
@@ -57,7 +60,7 @@ export async function loadHome(signal: AbortSignal): Promise<HomeData> {
 		game: g.game ? toGame(g.game) : null,
 		teams: t.teams.map((x) => ({
 			name: x.name,
-			href: `/teams/${x.slug}`,
+			href: teamHref(x.slug),
 			colour: x.accent_hex ?? undefined,
 			logo: logoFor(x.slug)
 		}))
@@ -65,7 +68,7 @@ export async function loadHome(signal: AbortSignal): Promise<HomeData> {
 }
 
 // Stale-while-revalidate: show the last copy straight away, then refresh it.
-const CACHE_KEY = 'lba:home:v2';
+const CACHE_KEY = 'lba:home:v3';
 
 export function cachedHome(): HomeData | null {
 	try {

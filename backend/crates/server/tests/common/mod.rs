@@ -355,7 +355,11 @@ impl User<'_> {
         content_type: &str,
         extra: &[(&str, &str)],
     ) -> Reply {
-        let idem = key().to_string();
+        // A test may pass its own Idempotency-Key (to check retries count once).
+        let idem = extra
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case("idempotency-key"))
+            .map_or_else(|| key().to_string(), |(_, v)| (*v).to_owned());
         for _ in 0..20 {
             let mut req = self
                 .srv
@@ -365,7 +369,10 @@ impl User<'_> {
                 .header("cookie", &self.cookie)
                 .header("x-csrf-token", &self.csrf)
                 .header("idempotency-key", &idem);
-            for (k, v) in extra {
+            for (k, v) in extra
+                .iter()
+                .filter(|(k, _)| !k.eq_ignore_ascii_case("idempotency-key"))
+            {
                 req = req.header(*k, *v);
             }
             if let Some(b) = &body {

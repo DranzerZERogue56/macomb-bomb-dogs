@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE roster_entries SET jersey_number = $2, position = ($3::text)::player_position\n         WHERE id = $1 RETURNING team_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "team_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int2",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9a61972cfea482f5589fbadb1f53e2924dec8811fd0b0709390d8d15a47202e5"
+}

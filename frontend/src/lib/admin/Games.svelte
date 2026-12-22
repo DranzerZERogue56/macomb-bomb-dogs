@@ -4,6 +4,7 @@
 	import { explain, fromCents, fromLocalInput, toCents, toLocalInput, when, type Overview } from './shared.svelte.ts';
 	import type { ApiError } from '#lib/http.ts';
 	import { onMount } from 'svelte';
+	import { gameHref, scoreHref } from '#lib/games.ts';
 
 	let { overview }: { overview: Overview } = $props();
 
@@ -34,6 +35,36 @@
 	let message = $state('');
 	let error = $state<ApiError | null>(null);
 	let allTeams = $derived(overview.all_teams);
+	type Keeper = { account_id: string; email: string };
+	let keepers = $state<Keeper[]>([]);
+	let keeperEmail = $state('');
+
+	async function loadKeepers(id: string) {
+		keepers = (await api<{ scorekeepers: Keeper[] }>('GET', `/api/v1/admin/games/${id}/scorekeepers`).catch(() => ({ scorekeepers: [] }))).scorekeepers;
+	}
+
+	async function addKeeper(id: string) {
+		error = null;
+		try {
+			await api('POST', `/api/v1/admin/games/${id}/scorekeepers`, { email: keeperEmail });
+			message = `${keeperEmail} can now keep score for this game.`;
+			keeperEmail = '';
+			await loadKeepers(id);
+		} catch (e) {
+			error = explain(e);
+		}
+	}
+
+	async function removeKeeper(id: string, k: Keeper) {
+		error = null;
+		try {
+			await api('DELETE', `/api/v1/admin/games/${id}/scorekeepers/${k.account_id}`);
+			message = `${k.email} can no longer keep score for this game.`;
+			await loadKeepers(id);
+		} catch (e) {
+			error = explain(e);
+		}
+	}
 
 	async function load() {
 		loading = true;
@@ -48,6 +79,8 @@
 
 	function edit(g: Game) {
 		editing = g.id;
+		keepers = [];
+		loadKeepers(g.id);
 		message = '';
 		error = null;
 		form = {
@@ -165,7 +198,25 @@
 							<label class="field">{g.home_team} score <input inputmode="numeric" bind:value={form.home_score} /></label>
 							<label class="field">Opponent score <input inputmode="numeric" bind:value={form.away_score} /></label>
 						</div>
-						<div class="form-actions"><button class="btn btn-action small" onclick={() => save(g.id)}>Save game</button></div>
+						<p class="sub">Once a game is scored basket by basket in the scorebook, its score can only be fixed there.</p>
+						<div class="form-actions">
+							<button class="btn btn-action small" onclick={() => save(g.id)}>Save game</button>
+							<a class="btn btn-gold small" href={scoreHref(g.id)}>Open the scorebook</a>
+							<a class="btn btn-quiet small" href={gameHref(g.id)}>Public game page</a>
+						</div>
+						<h3>Scorekeepers</h3>
+						<p class="sub">People you hand this game’s scorebook to. They need a confirmed account. Team admins can always keep score.</p>
+						{#if keepers.length}
+							<ul class="keepers">
+								{#each keepers as k (k.account_id)}
+									<li>{k.email} <button class="btn btn-quiet small" onclick={() => removeKeeper(g.id, k)}>Remove</button></li>
+								{/each}
+							</ul>
+						{/if}
+						<div class="grid">
+							<label class="field">Scorekeeper’s email <input type="email" bind:value={keeperEmail} autocomplete="off" /></label>
+						</div>
+						<div class="form-actions"><button class="btn btn-gold small" disabled={!keeperEmail} onclick={() => addKeeper(g.id)}>Add scorekeeper</button></div>
 						<h3>Ticket cap</h3>
 						<div class="grid">
 							<label class="field">Most tickets for this game <input inputmode="numeric" bind:value={tickets.capacity} /></label>

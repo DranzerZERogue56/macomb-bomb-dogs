@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.slug, t.name FROM teams t\n         WHERE t.id IN (\n           SELECT r.team_id FROM roster_entries r\n             JOIN people p ON p.id = r.person_id\n             JOIN accounts a ON a.email = p.email AND a.email_verified_at IS NOT NULL\n           WHERE a.id = $1\n           UNION\n           SELECT team_id FROM account_roles WHERE account_id = $1 AND team_id IS NOT NULL)\n         ORDER BY t.name LIMIT 20",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "slug",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "c1072e86b6723f678f2f11f5ca92b652f8d1f6626d975bacc1a472a14c5d6867"
+}

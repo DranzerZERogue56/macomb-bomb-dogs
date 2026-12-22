@@ -26,7 +26,10 @@ pub struct Game {
     pub starts_at: OffsetDateTime,
     pub venue: String,
     pub status: String,
+    pub period: Option<i16>,
+    pub home_slug: String,
     pub home_team: String,
+    pub away_slug: Option<String>,
     pub away_team: Option<String>,
     pub home_score: Option<i32>,
     pub away_score: Option<i32>,
@@ -36,8 +39,9 @@ pub struct Game {
 pub async fn next_game(pool: &PgPool) -> Result<Option<Game>, sqlx::Error> {
     sqlx::query_as!(
         Game,
-        r#"SELECT g.id, g.starts_at, g.venue, g.status::text AS "status!",
-                  h.name AS home_team, a.name AS "away_team?", g.home_score, g.away_score
+        r#"SELECT g.id, g.starts_at, g.venue, g.status::text AS "status!", g.period,
+                  h.slug AS home_slug, h.name AS home_team, a.slug AS "away_slug?", a.name AS "away_team?",
+                  g.home_score, g.away_score
            FROM games g
            JOIN teams h ON h.id = g.home_team_id
            LEFT JOIN teams a ON a.id = g.away_team_id
@@ -53,26 +57,30 @@ pub async fn next_game(pool: &PgPool) -> Result<Option<Game>, sqlx::Error> {
 pub async fn games(
     pool: &PgPool,
     program_slug: Option<&str>,
+    team_slug: Option<&str>,
     after: Option<(OffsetDateTime, Uuid)>,
     limit: i64,
 ) -> Result<Vec<Game>, sqlx::Error> {
     let (after_at, after_id) = after.unzip();
     sqlx::query_as!(
         Game,
-        r#"SELECT g.id, g.starts_at, g.venue, g.status::text AS "status!",
-                  h.name AS home_team, a.name AS "away_team?", g.home_score, g.away_score
+        r#"SELECT g.id, g.starts_at, g.venue, g.status::text AS "status!", g.period,
+                  h.slug AS home_slug, h.name AS home_team, a.slug AS "away_slug?", a.name AS "away_team?",
+                  g.home_score, g.away_score
            FROM games g
            JOIN programs p ON p.id = g.program_id
            JOIN teams h ON h.id = g.home_team_id
            LEFT JOIN teams a ON a.id = g.away_team_id
            WHERE ($1::text IS NULL OR p.slug = $1)
              AND ($2::timestamptz IS NULL OR (g.starts_at, g.id) > ($2, $3::uuid))
+             AND ($5::text IS NULL OR h.slug = $5 OR a.slug = $5)
            ORDER BY g.starts_at, g.id
            LIMIT $4"#,
         program_slug,
         after_at,
         after_id,
         limit,
+        team_slug,
     )
     .fetch_all(pool)
     .await

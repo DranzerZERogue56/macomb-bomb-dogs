@@ -1,4 +1,5 @@
 import type { Team } from './TeamList.svelte';
+import { teamHref } from './games.ts';
 
 /**
  * League teams we have artwork for. The live list still comes from the backend
@@ -21,7 +22,7 @@ export function logoFor(slug: string): string | undefined {
 
 export const fallbackTeams: Team[] = Object.entries(known).map(([slug, t]) => ({
 	name: t.name,
-	href: `/teams/${slug}`,
+	href: teamHref(slug),
 	colour: t.colour,
 	logo: logoFor(slug)
 }));

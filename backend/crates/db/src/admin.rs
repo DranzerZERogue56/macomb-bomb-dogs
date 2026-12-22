@@ -102,6 +102,7 @@ pub struct AdminGame {
     pub starts_at: OffsetDateTime,
     pub venue: String,
     pub status: String,
+    pub period: Option<i16>,
     pub home_score: Option<i32>,
     pub away_score: Option<i32>,
     pub ticket_capacity: Option<i32>,
@@ -120,7 +121,7 @@ pub async fn games(
     sqlx::query_as!(
         AdminGame,
         r#"SELECT g.id, g.program_id, g.home_team_id, g.away_team_id, h.name AS home_team, a.name AS "away_team?",
-                  g.starts_at, g.venue, g.status::text AS "status!", g.home_score, g.away_score,
+                  g.starts_at, g.venue, g.status::text AS "status!", g.period, g.home_score, g.away_score,
                   t.capacity AS "ticket_capacity?", t.available AS "tickets_available?",
                   t.max_per_order AS "max_per_order?", t.price_cents AS "ticket_price_cents?"
            FROM games g
@@ -182,7 +183,8 @@ pub async fn update_game(
 ) -> Result<bool, sqlx::Error> {
     let done = sqlx::query!(
         "UPDATE games SET away_team_id = $2, starts_at = $3, venue = $4, status = ($5::text)::game_status,
-                          home_score = $6, away_score = $7
+                          home_score = $6, away_score = $7,
+                          period = CASE WHEN $5 IN ('live', 'final') THEN coalesce(period, 1) ELSE period END
          WHERE id = $1",
         id.uuid(),
         g.away_team_id,
@@ -263,6 +265,7 @@ pub struct RosterRow {
     pub email: String,
     pub phone: String,
     pub jersey_number: Option<i16>,
+    pub position: Option<String>,
 }
 
 /// A team's roster for one program, with contact details. Only call this for
@@ -274,11 +277,12 @@ pub async fn roster(
 ) -> Result<Vec<RosterRow>, sqlx::Error> {
     sqlx::query_as!(
         RosterRow,
-        "SELECT r.id, p.id AS person_id, p.full_name, p.email, p.phone, r.jersey_number
+        r#"SELECT r.id, p.id AS person_id, p.full_name, p.email, p.phone, r.jersey_number,
+                r.position::text AS "position?"
          FROM roster_entries r JOIN people p ON p.id = r.person_id
          WHERE r.team_id = $1 AND r.program_id = $2
          ORDER BY r.jersey_number NULLS LAST, p.full_name
-         LIMIT 200",
+         LIMIT 200"#,
         team.uuid(),
         program,
     )
@@ -319,11 +323,12 @@ pub async fn add_to_roster(
     team: TeamId,
     registration: Uuid,
     jersey: Option<i16>,
+    position: Option<&str>,
 ) -> Result<Option<RosterEntryId>, sqlx::Error> {
     let id = RosterEntryId::new();
     let added = sqlx::query_scalar!(
-        "INSERT INTO roster_entries (id, team_id, program_id, person_id, jersey_number)
-         SELECT $1, $2, r.program_id, r.person_id, $4
+        "INSERT INTO roster_entries (id, team_id, program_id, person_id, jersey_number, position)
+         SELECT $1, $2, r.program_id, r.person_id, $4, ($5::text)::player_position
          FROM registrations r
          WHERE r.id = $3 AND r.status = 'confirmed' AND r.person_id IS NOT NULL
          RETURNING id",
@@ -331,6 +336,7 @@ pub async fn add_to_roster(
         team.uuid(),
         registration,
         jersey,
+        position,
     )
     .fetch_optional(conn)
     .await?;

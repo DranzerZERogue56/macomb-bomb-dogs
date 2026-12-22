@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id AS roster_id, p.full_name FROM roster_entries r JOIN people p ON p.id = r.person_id\n         WHERE r.team_id = $1 AND r.program_id = $2 LIMIT 200",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "roster_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "full_name",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "50bb2de1118e96f9913d1357f62b4cfe1b8d251e6a723154b3f7e6c771989254"
+}

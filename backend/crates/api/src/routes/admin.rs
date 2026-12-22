@@ -23,7 +23,7 @@ use time::format_description::well_known::Rfc3339;
 use time::{Date, OffsetDateTime};
 use uuid::Uuid;
 
-fn rid() -> String {
+pub(super) fn rid() -> String {
     crate::error::current_request_id()
 }
 
@@ -72,7 +72,7 @@ fn day(raw: &str) -> Result<Date, Invalid> {
     Ok(d)
 }
 
-fn in_range<T: PartialOrd>(v: T, lo: T, hi: T, msg: &'static str) -> Result<T, Invalid> {
+pub(super) fn in_range<T: PartialOrd>(v: T, lo: T, hi: T, msg: &'static str) -> Result<T, Invalid> {
     if v >= lo && v <= hi {
         Ok(v)
     } else {
@@ -306,6 +306,15 @@ pub async fn update_game(
     let (Some(starts), Some(venue), Some(status)) = (starts, venue, status) else {
         return Err(AppError::Internal("checked values missing".into()));
     };
+    // A game scored basket by basket keeps the score its baskets add up to.
+    if let Some(now) = db::game_day::game(&state.pools.write, id).await?
+        && db::game_day::has_baskets(&state.pools.write, id).await?
+        && (now.home_score, now.away_score) != (input.home_score, input.away_score)
+    {
+        return Err(AppError::Conflict(
+            "This game is scored basket by basket. Fix the score in its scorebook.",
+        ));
+    }
     let mut tx = db::admin::begin(&state.pools.write, &admin.scope()).await?;
     let update = db::admin::GameUpdate {
         away_team_id: input.away_team_id,
@@ -451,6 +460,8 @@ pub async fn roster(
 pub struct RosterIn {
     registration_id: Uuid,
     jersey_number: Option<i16>,
+    #[serde(default)]
+    position: Option<domain::game::Position>,
 }
 
 /// `POST /api/v1/admin/teams/{id}/roster`: adds a confirmed player.
@@ -472,6 +483,7 @@ pub async fn add_player(
         TeamId::from_uuid(team),
         input.registration_id,
         input.jersey_number,
+        input.position.map(domain::game::Position::as_db),
     )
     .await?
     .ok_or(AppError::NotFound(
@@ -483,7 +495,7 @@ pub async fn add_player(
         "roster.added",
         "roster_entry",
         id.uuid(),
-        &["team_id", "person_id", "jersey_number"],
+        &["team_id", "person_id", "jersey_number", "position"],
         &rid(),
     )
     .await?;
