@@ -57,23 +57,27 @@
 		-webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
 		mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
 	}
-	/* Blurred placeholder: a 24px copy of the court (~150 bytes) inlined in the page,
+	/* Blurred placeholder: a tiny copy of the court (~100 bytes; phone and wide versions) inlined in the page,
 	   stretched and blurred, so the court's colours show instantly while the real photo loads. */
 	.blur-preview {
 		position: absolute;
 		inset: -40px;
-		background: url('data:image/webp;base64,UklGRpAAAABXRUJQVlA4IIQAAAAwBACdASoYAA4APu1iqU2ppaOiMAgBMB2JYwDImB6XMKJsy2axoNyPuAAA/vGaqzbIz05OIguutIZXloOK9Cp1HlhWexMSbZQiNxLQxcZMpsJv8j5qxvxKUMw/fBItM+LNeiXuxBhseChDa0BfF6uoHBICbXFUeGUeVD54wN8tA7k6AAA=') center 40% / cover no-repeat;
+		background: url('data:image/webp;base64,UklGRlIAAABXRUJQVlA4IEYAAACQAwCdASoOABgAPu1orU2ppqSiMAgBMB2JQAALfVX4/JhZwRMQAP70G3qtubM/2iMdfALaorIEWU78yoPqUwy2sFONAAAA') center / cover;
 		filter: blur(24px);
 	}
 	.photo {
 		position: absolute;
 		inset: 0;
-		background: url('/court-phone.webp') center 40% / cover no-repeat;
+		/* Zoomed so the ceiling lights sit above the logo panel and the floor shows below it */
+		background: url('/court-phone.webp') center 68% / auto 150% no-repeat, var(--floor);
 		animation: lights-on 1400ms ease-out both;
 	}
 	@media (min-width: 48rem) {
+		.blur-preview {
+			background: url('data:image/webp;base64,UklGRpAAAABXRUJQVlA4IIQAAAAwBACdASoYAA4APu1iqU2ppaOiMAgBMB2JYwDImB6XMKJsy2axoNyPuAAA/vGaqzbIz05OIguutIZXloOK9Cp1HlhWexMSbZQiNxLQxcZMpsJv8j5qxvxKUMw/fBItM+LNeiXuxBhseChDa0BfF6uoHBICbXFUeGUeVD54wN8tA7k6AAA=') center 40% / cover no-repeat;
+		}
 		.photo {
-			background-image: url('/court-wide.webp');
+			background: url('/court-wide.webp') center 40% / cover no-repeat;
 		}
 	}
 	/* Darkens the edges and keeps the middle readable behind the panels */
