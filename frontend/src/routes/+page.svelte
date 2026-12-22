@@ -8,10 +8,10 @@
 	// Then: show <NextGame loading /> / <TeamList loading /> until the data arrives.
 	const teams = [{ name: 'Macomb Bomb Dogs', href: '/teams/macomb-bomb-dogs' }];
 	const guestLinks = [
-		{ label: 'Schedule and scores', note: 'Every game across the league', href: '/schedule' },
-		{ label: 'Shop', note: 'Jerseys, shirts and gear', href: '/shop' },
-		{ label: 'Tickets', note: 'Get in the door on game night', href: '/tickets' },
-		{ label: 'Donate', note: 'Help keep the league running', href: '/donate' }
+		{ label: 'Schedule and scores', note: 'Every game across the league', href: '/schedule', action: 'See games' },
+		{ label: 'Shop', note: 'Jerseys, shirts and gear', href: '/shop', action: 'Shop gear' },
+		{ label: 'Tickets', note: 'Get in the door on game night', href: '/tickets', action: 'Buy tickets' },
+		{ label: 'Donate', note: 'Help keep the league running', href: '/donate', action: 'Donate' }
 	];
 </script>
 
@@ -36,10 +36,16 @@
 
 	<div class="doors">
 		<a class="btn btn-action" href="/login">Player log-in</a>
-		<a class="btn btn-quiet" href="#explore">Continue as guest</a>
+		<a class="btn btn-gold" href="#explore">Continue as guest</a>
 	</div>
 	<p class="new">New to the league? <a class="hit-slop" href="/signup">Create a player account</a></p>
 </section>
+
+<!-- Tablets and computers: the season sign-up call to action -->
+<a class="register-band" href="/signup">
+	<span class="band-title">Play in the LBA this season</span>
+	<span class="band-action">Register</span>
+</a>
 
 <section id="explore" class="explore" aria-label="League">
 	<NextGame />
@@ -47,52 +53,65 @@
 
 	<nav class="guest" aria-label="For fans and guests">
 		{#each guestLinks as link (link.href)}
-			<a class="panel glass tile" href={link.href}>
+			<a class="gold-card tile" href={link.href}>
 				<span class="tile-label">{link.label}</span>
-				<span class="muted clamp" style:--lines="2" title={link.note}>{link.note}</span>
+				<span class="note clamp" style:--lines="2" title={link.note}>{link.note}</span>
+				<span class="chip-action" aria-hidden="true">{link.action}</span>
 			</a>
 		{/each}
 	</nav>
 </section>
 
+<!-- Phones: the main call to action stays in reach of the thumb -->
+<div class="sticky-cta">
+	<a class="btn btn-action" href="/signup">Register for the season</a>
+</div>
+
 <style>
-	/* The scoreboard: the one bold element on the page */
+	/* The scoreboard: the one bold element on the page (stays black: the "60") */
 	.board {
-		margin: clamp(1.5rem, 8vh, 5rem) auto 3rem;
+		margin: var(--space-6) auto var(--space-7);
 		max-width: 44rem;
 		text-align: center;
-		padding: clamp(1.75rem, 5vw, 3rem) clamp(1.25rem, 5vw, 3rem);
+		padding: var(--space-6) var(--space-5);
 		border-radius: var(--radius-panel);
+	}
+	@media (min-width: 48rem) {
+		.board {
+			margin-top: var(--space-7);
+			padding: var(--space-7);
+		}
 	}
 	h1 {
 		display: grid;
-		gap: 0.5rem;
+		gap: var(--space-2);
 	}
 	.full {
-		font-size: clamp(1.125rem, 4.2vw, 1.625rem);
+		font-size: var(--step-2);
 		font-weight: 700;
 		font-stretch: 110%;
 		color: var(--chalk);
 	}
 	.lede {
-		margin: 1.25rem auto 2rem;
+		margin: var(--space-5) auto var(--space-6);
 		max-width: 34ch;
 		color: var(--muted);
-		font-size: 1.0625rem;
+		font-size: var(--step-0);
 	}
 	.doors {
 		display: grid;
-		gap: 0.75rem;
+		gap: var(--space-3);
 		max-width: 26rem;
 		margin: 0 auto;
 	}
 	@media (min-width: 34rem) {
 		.doors {
 			grid-template-columns: 1fr 1fr;
+			gap: var(--space-4);
 		}
 	}
 	.new {
-		margin-top: 1.25rem;
+		margin-top: var(--space-5);
 		color: var(--muted);
 		font-size: var(--step--1);
 	}
@@ -101,11 +120,10 @@
 		font-weight: 600;
 	}
 
-	/* Everything below the scoreboard stays quiet */
 	.explore {
 		display: grid;
-		gap: 1rem;
-		scroll-margin-top: 1rem;
+		gap: var(--card-gap);
+		scroll-margin-top: var(--space-4);
 	}
 	@media (min-width: 48rem) {
 		.explore {
@@ -115,23 +133,11 @@
 			grid-column: 1 / -1;
 		}
 	}
-	.panel {
-		border-radius: 14px;
-		padding: 1.25rem 1.25rem 1.375rem;
-	}
-	.muted {
-		color: var(--muted);
-		font-size: var(--step--1);
-	}
+	/* Even rows: 2 x 2 on phones and tablets, 4 across on big screens */
 	.guest {
 		display: grid;
-		gap: 0.75rem;
-	}
-	/* Even rows: 2 x 2 on tablets, 4 across on big screens */
-	@media (min-width: 34rem) {
-		.guest {
-			grid-template-columns: repeat(2, 1fr);
-		}
+		gap: var(--card-gap);
+		grid-template-columns: repeat(2, 1fr);
 	}
 	@media (min-width: 64rem) {
 		.guest {
@@ -140,17 +146,101 @@
 	}
 	.tile {
 		display: grid;
-		gap: 0.25rem;
+		gap: var(--space-2);
+		align-content: start;
 		text-decoration: none;
-		transition: border-color 120ms ease;
+		transition: filter 120ms ease;
 	}
 	.tile:hover {
-		border-color: var(--gold);
-		background: linear-gradient(160deg, rgb(60 46 24 / 0.5), rgb(12 9 6 / 0.55));
+		filter: brightness(1.06);
 	}
 	.tile-label {
-		color: var(--gold);
-		font-weight: 700;
+		font-weight: 800;
 		font-size: var(--step-1);
+	}
+	.note {
+		color: var(--ink-soft);
+		font-size: var(--step--1);
+	}
+	.tile .chip-action {
+		margin-top: auto; /* actions line up along the bottom of every box */
+	}
+	.tile {
+		grid-template-rows: auto 1fr auto;
+	}
+
+	/* Red sign-up band (tablet and up) */
+	.register-band {
+		display: none;
+	}
+	@media (min-width: 48rem) {
+		.register-band {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: var(--space-5);
+			margin: 0 0 var(--space-7);
+			padding: var(--space-6) var(--space-6);
+			border-radius: var(--radius-panel);
+			background: linear-gradient(160deg, #d0100f, var(--red) 55%, #a8090a);
+			color: #fff;
+			text-decoration: none;
+			box-shadow:
+				inset 0 1px 0 rgb(255 255 255 / 0.25),
+				0 10px 28px rgb(0 0 0 / 0.5);
+			transition: filter 120ms ease;
+		}
+		.register-band:hover {
+			filter: brightness(1.08);
+		}
+		.band-title {
+			font-size: var(--step-3);
+			font-weight: 800;
+			font-stretch: 110%;
+			line-height: 1.1;
+			text-wrap: balance;
+		}
+		.band-action {
+			flex: none;
+			display: inline-flex;
+			align-items: center;
+			min-height: 52px;
+			padding: 0 var(--space-6);
+			border-radius: var(--radius-btn);
+			border: 2px solid #fff;
+			font-weight: 800;
+			font-size: var(--step-1);
+		}
+	}
+	@supports (corner-shape: squircle) {
+		.register-band,
+		.band-action {
+			corner-shape: squircle;
+		}
+	}
+
+	/* Sticky call to action on phones */
+	.sticky-cta {
+		position: fixed;
+		inset: auto 0 0 0;
+		z-index: 5;
+		padding: var(--space-3) calc(var(--space-4) + var(--safe-right)) calc(var(--space-3) + var(--safe-bottom))
+			calc(var(--space-4) + var(--safe-left));
+		background: linear-gradient(to top, rgb(10 10 10 / 0.96) 60%, rgb(10 10 10 / 0));
+	}
+	.sticky-cta .btn {
+		width: 100%;
+	}
+	/* leave room so the bar never covers the end of the page */
+	:global(body:has(.sticky-cta)) {
+		padding-bottom: calc(5rem + var(--safe-bottom));
+	}
+	@media (min-width: 48rem) {
+		.sticky-cta {
+			display: none;
+		}
+		:global(body:has(.sticky-cta)) {
+			padding-bottom: 0;
+		}
 	}
 </style>

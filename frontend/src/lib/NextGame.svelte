@@ -10,7 +10,7 @@
 	let { game = null, loading = false }: { game?: Game | null; loading?: boolean } = $props();
 </script>
 
-<article class="panel glass game" aria-labelledby="next-game" aria-busy={loading}>
+<article class="gold-card game" aria-labelledby="next-game" aria-busy={loading}>
 	<h2 id="next-game">Next game</h2>
 
 	{#if loading}
@@ -48,29 +48,29 @@
 			</span>
 		</div>
 		<p class="when">{game?.when ?? 'The season schedule is posted here once it’s set.'}</p>
+		<a class="chip-action cta" href="/tickets">Get tickets</a>
 	{/if}
 </article>
 
 <style>
-	.panel {
-		border-radius: 14px;
-		padding: 1.25rem 1.25rem 1.375rem;
+	.game {
+		display: grid;
+		gap: var(--space-4);
 	}
 	h2 {
 		font-size: var(--step-1);
 		font-stretch: 110%;
-		margin-bottom: 1rem;
 	}
 	.matchup {
 		display: grid;
 		grid-template-columns: 1fr auto 1fr;
 		align-items: center;
-		gap: 0.75rem;
+		gap: var(--space-3);
 		text-align: center;
 	}
 	.side {
 		display: grid;
-		gap: 0.5rem;
+		gap: var(--space-2);
 		justify-items: center;
 	}
 	.team-name {
@@ -81,23 +81,25 @@
 		line-height: 1;
 		font-weight: 800;
 		font-stretch: 125%;
-		color: var(--gold);
+		color: var(--ink);
 	}
 	.score-block {
 		width: 3rem;
 		height: 2.75rem;
 	}
 	.vs {
-		color: var(--muted);
+		color: var(--ink-soft);
 	}
 	.when {
-		margin-top: 1rem;
-		color: var(--muted);
+		color: var(--ink-soft);
 		text-align: center;
 	}
 	.when-block {
 		width: 70%;
 		height: 1rem;
-		margin: 1.25rem auto 0.25rem;
+		margin-inline: auto;
+	}
+	.cta {
+		justify-self: center;
 	}
 </style>

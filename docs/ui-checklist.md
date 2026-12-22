@@ -4,8 +4,37 @@ Status as of 2026-12-21 (Phase 1, home screen). ✅ = built and tested, ⏳ = wa
 
 ## Accessibility: WCAG 2.1 AA colour contrast ✅
 - Every colour pair passes on solid black: gold 8.66:1, body text 16.84:1, muted text 11.70:1, white on the red button 6.28:1, and button edges and the focus ring 3:1 or more.
-- I measured **all 66 pieces of text on the real page** (phone, tablet, desktop) against the actual glass-over-court background behind each one. **66/66 pass.** The lowest is 6.28:1, where the minimum is 4.5:1.
+- I measured **every piece of text on the real page** (phone, tablet, desktop) against the actual background behind it. After the 60-30-10 change: **76/76 pass.** The lowest is 5.77:1 (white on the red band), where the minimum is 4.5:1.
 - The new menu passes too: menu text 16.48:1, highlighted item 6.53:1, hints 11.44:1.
+
+## 60-30-10 colour rule ✅
+**60% black** (page), **30% gold** (cards, secondary buttons, the footer on big screens), **10% red** (calls to action only).
+I measured the whole rendered home page, pixel by pixel:
+
+| | Black | Gold | Red |
+|---|---|---|---|
+| Phone | 55% | 34% | 10% |
+| Tablet | 61% | 26% | 12% |
+| Desktop | 64% | 27% | 8% |
+
+How it gets there:
+- **Gold:** Next game, Teams and the four fan boxes are metallic gold cards with black text (8.6:1). "Continue as guest" is a solid gold button. The footer is a gold band on big screens.
+- **Red:** still only things you tap to act. Player log-in, Register (sticky bar on phones; a red band plus a header button on tablets and computers), and one action per card: Get tickets, Join a team, See games, Shop gear, Buy tickets, Donate.
+
+## Spacing ✅
+Based on the 8px grid (Material Design and most design systems), card padding of 16–24px, gaps of 16–24px between cards, and the rule that space inside a card is never bigger than space between cards. Tap targets follow WCAG 2.2 (24px minimum) and Apple's 44px, with at least 8px between them.
+
+| | Phone | Tablet / desktop |
+|---|---|---|
+| Screen edge to content | 16px | 24px |
+| Inside each card | 16px | 24px |
+| Between cards | 16px | 24px |
+| Between page sections | 48px | 48px |
+| Logo panel padding | 32 / 24px | 48px |
+| Smallest tap target | 44px | 44px |
+| Closest two tap targets | 8px | 8px |
+
+All values are measured on the rendered page and are multiples of 8, or 4 for small half-steps.
 
 ## Skeleton loading layouts ✅
 "Next game" and "Teams" each have a loading version (grey shimmering blocks) that's the same size and shape as the real card, so nothing jumps when data arrives. Screen readers hear "Loading…". The shimmer stops if "reduce motion" is on.
@@ -44,5 +73,5 @@ They switch on in Phase 2, when real data comes from the server. Preview at `/pr
 | Idempotency keys | Stops a double-tap or a bad connection from charging someone twice or saving a sign-up twice. | ⏳ Phase 2 (sign-ups) and Phase 4 (Stripe, which supports these keys directly). No forms or payments yet. |
 | Amazon safe triangle | Lets your mouse move diagonally to a sub-menu without the menu closing on the way. | ⏳ Not needed yet: there are no hover drop-down menus. Planned if "Teams" becomes a drop-down once there are several teams. |
 
-## Speed after these changes (clean start, median of 5)
-Desktop 0.25 s · phone on 4G 1.68 s · slow 3G 6.5 s · no layout jumping. The menu added about 11 KB.
+## Speed (clean start, median of 5)
+Desktop 0.21 s, phone on 4G 1.48 s, slow 3G 6.6 s. Layout jumping 0.001, where under 0.1 counts as good.
