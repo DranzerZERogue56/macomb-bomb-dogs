@@ -4,6 +4,7 @@
 	import Admins from '#lib/admin/Admins.svelte';
 	import Forms from '#lib/admin/Forms.svelte';
 	import Games from '#lib/admin/Games.svelte';
+	import Orders from '#lib/admin/Orders.svelte';
 	import Photos from '#lib/admin/Photos.svelte';
 	import Products from '#lib/admin/Products.svelte';
 	import Programs from '#lib/admin/Programs.svelte';
@@ -30,6 +31,7 @@
 			? [
 					{ id: 'seasons', label: 'Seasons' },
 					{ id: 'shop', label: 'Shop' },
+					{ id: 'orders', label: 'Orders' },
 					{ id: 'forms', label: 'Forms' },
 					{ id: 'admins', label: 'Admins' }
 				]
@@ -119,6 +121,7 @@
 				{:else if tab === 'photos'}<Photos {overview} />
 				{:else if tab === 'seasons'}<Programs {overview} {reload} />
 				{:else if tab === 'shop'}<Products />
+				{:else if tab === 'orders'}<Orders />
 				{:else if tab === 'forms'}<Forms />
 				{:else if tab === 'admins'}<Admins {overview} />
 				{/if}

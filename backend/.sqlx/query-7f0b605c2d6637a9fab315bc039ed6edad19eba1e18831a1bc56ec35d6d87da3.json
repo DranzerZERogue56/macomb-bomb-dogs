@@ -1,0 +1,56 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT o.id, a.email AS buyer_email, o.status::text AS \"status!\", o.total_cents,\n                  coalesce((SELECT sum(l.amount_cents) FROM payment_ledger l\n                            WHERE l.order_id = o.id AND l.kind = 'refund'), 0)::bigint AS \"refunded_cents!\",\n                  o.review_reason, o.created_at\n           FROM orders o JOIN accounts a ON a.id = o.account_id\n           WHERE o.status <> 'expired'\n           ORDER BY o.created_at DESC, o.id DESC LIMIT 200",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "buyer_email",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "total_cents",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "refunded_cents!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "review_reason",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      false,
+      null,
+      true,
+      false
+    ]
+  },
+  "hash": "7f0b605c2d6637a9fab315bc039ed6edad19eba1e18831a1bc56ec35d6d87da3"
+}

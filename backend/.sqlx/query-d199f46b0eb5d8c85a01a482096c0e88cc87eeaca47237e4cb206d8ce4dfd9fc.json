@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id AS registration_id, p.name AS program_name, r.full_name AS player_name, r.fee_cents\n           FROM registrations r JOIN programs p ON p.id = r.program_id\n           WHERE r.id = $1 AND r.status = 'pending_payment' AND r.fee_cents >= 1\n             AND (r.email = $2 OR EXISTS (\n                   SELECT 1 FROM registration_guardians g\n                   WHERE g.registration_id = r.id AND g.email = $2))\n           FOR UPDATE OF r",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "registration_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "program_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "player_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "fee_cents",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "d199f46b0eb5d8c85a01a482096c0e88cc87eeaca47237e4cb206d8ce4dfd9fc"
+}

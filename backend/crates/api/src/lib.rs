@@ -9,6 +9,7 @@ pub mod extract;
 pub mod idempotent;
 pub mod media;
 pub mod middleware;
+pub mod payments;
 pub mod routes;
 pub mod session;
 pub mod state;

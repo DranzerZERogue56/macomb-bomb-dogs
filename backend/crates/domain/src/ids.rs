@@ -45,4 +45,8 @@ id_type!(
     ProductId,
     PhotoId,
     RosterEntryId,
+    OrderId,
+    OrderLineId,
+    HoldId,
+    LedgerId,
 );

@@ -14,6 +14,7 @@ use tower_http::trace::TraceLayer;
 
 mod accounts;
 mod admin;
+mod checkout;
 mod contact;
 mod guardian;
 mod health;
@@ -37,6 +38,16 @@ pub fn router(state: AppState) -> Router {
         .route("/guardian/view", post(guardian::view))
         .route("/guardian/consent", post(guardian::consent))
         .route("/contact", post(contact::create))
+        // paying (design §7)
+        .route("/shop", get(checkout::shop))
+        .route("/tickets", get(checkout::tickets))
+        .route("/checkout", post(checkout::create))
+        .route("/orders", get(checkout::my_orders))
+        .route("/orders/{id}", get(checkout::get_order))
+        .route("/orders/{id}/cancel", post(checkout::cancel))
+        .route("/me/fees", get(checkout::fees_due))
+        .route("/dev/test-pay", post(checkout::test_pay))
+        .route("/admin/orders", get(checkout::admin_orders))
         // accounts and logins
         .route("/accounts", post(accounts::create))
         .route("/accounts/verify", post(accounts::verify))
@@ -160,7 +171,15 @@ pub fn router(state: AppState) -> Router {
             HeaderValue::from_static("no-store"),
         ));
 
+    // Stripe's messages: no Origin, CSRF token or JSON check; the signature is
+    // the proof (design I8). Bodies up to 256 KB.
+    let stripe = Router::new()
+        .route("/api/v1/stripe/webhook", post(checkout::webhook))
+        .layer(DefaultBodyLimit::max(STRIPE_BODY_LIMIT))
+        .layer(RequestBodyLimitLayer::new(STRIPE_BODY_LIMIT));
+
     Router::new()
+        .merge(stripe)
         .route("/healthz", get(health::alive))
         .route("/readyz", get(health::ready))
         .route("/media/{key}", get(admin::media_file))
@@ -175,6 +194,8 @@ pub fn router(state: AppState) -> Router {
         .layer(middleware::from_fn(mw::request_id))
         .with_state(state)
 }
+
+const STRIPE_BODY_LIMIT: usize = 256 * 1024;
 
 /// Cache rule for public information (design §1: Cloudflare may copy it for a minute).
 pub(crate) const PUBLIC_CACHE: (header::HeaderName, &str) =

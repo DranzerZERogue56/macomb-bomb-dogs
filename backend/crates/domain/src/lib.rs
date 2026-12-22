@@ -12,6 +12,7 @@ pub mod error;
 pub mod ids;
 pub mod kinds;
 pub mod money;
+pub mod order;
 pub mod password;
 pub mod phone;
 pub mod status;

@@ -2,6 +2,7 @@
 //! unsafe combinations before the server starts.
 use crate::mailer::Mailer;
 use api::config::SecretKey;
+use api::payments::{Payments, WebhookSecret};
 use api::turnstile::Turnstile;
 use api::{Config, Environment, Limits};
 use base64::Engine;
@@ -53,6 +54,39 @@ fn mfa_key(environment: Environment) -> Result<SecretKey, String> {
     }
 }
 
+/// Used only when no Stripe webhook secret is set (building and testing).
+/// Production refuses it.
+pub const DEV_WEBHOOK_SECRET: &str = "whsec_dev_only_not_for_real_use";
+
+/// Stripe test keys only until Phase 5 (design P9). Without a key, the
+/// built-in stand-in is used, which production refuses.
+fn payments(environment: Environment) -> Result<(Payments, WebhookSecret), String> {
+    let key = var("STRIPE_SECRET_KEY");
+    let secret = var("STRIPE_WEBHOOK_SECRET");
+    if let Some(k) = &key {
+        if k.starts_with("sk_live_") || k.starts_with("rk_live_") {
+            return Err("live Stripe keys aren't allowed until Phase 5 (use sk_test_...)".into());
+        }
+        if !k.starts_with("sk_test_") && !k.starts_with("rk_test_") {
+            return Err("STRIPE_SECRET_KEY must be a Stripe test key (sk_test_...)".into());
+        }
+    }
+    if let Some(s) = &secret
+        && !s.starts_with("whsec_")
+    {
+        return Err("STRIPE_WEBHOOK_SECRET must start with whsec_".into());
+    }
+    match (key, secret) {
+        (Some(k), Some(s)) => Ok((Payments::stripe(k)?, WebhookSecret(s))),
+        (Some(_), None) => Err("STRIPE_SECRET_KEY needs STRIPE_WEBHOOK_SECRET too".into()),
+        (None, Some(_)) => Err("STRIPE_WEBHOOK_SECRET needs STRIPE_SECRET_KEY too".into()),
+        (None, None) if environment == Environment::Production => {
+            Err("production needs STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET".into())
+        }
+        (None, None) => Ok((Payments::Fake, WebhookSecret(DEV_WEBHOOK_SECRET.into()))),
+    }
+}
+
 fn number<T: std::str::FromStr>(name: &str, default: T) -> Result<T, String> {
     match var(name) {
         None => Ok(default),
@@ -76,6 +110,7 @@ impl Settings {
             .map(|s| s.trim().to_owned())
             .filter(|s| !s.is_empty())
             .collect();
+        let (payments, stripe_webhook_secret) = payments(environment)?;
         let s = Settings {
             environment,
             bind_addr: var("BIND_ADDR").unwrap_or_else(|| "0.0.0.0:8080".into()),
@@ -96,6 +131,8 @@ impl Settings {
                 trust_cf_connecting_ip: var("TRUST_CF_CONNECTING_IP").as_deref() == Some("true"),
                 mfa_key: mfa_key(environment)?,
                 media_dir: var("MEDIA_DIR").unwrap_or_else(|| "./media".into()).into(),
+                payments,
+                stripe_webhook_secret,
                 limits: if var("RELAXED_LIMITS").as_deref() == Some("true") {
                     relaxed()
                 } else {
@@ -116,6 +153,11 @@ impl Settings {
             if self.config.limits.signup_per_ip_per_hour > Limits::default().signup_per_ip_per_hour
             {
                 return Err("RELAXED_LIMITS is for local testing only".into());
+            }
+            if self.config.payments.is_fake()
+                || self.config.stripe_webhook_secret.0 == DEV_WEBHOOK_SECRET
+            {
+                return Err("production can't use the payment stand-in".into());
             }
             if self.turnstile_secret.is_none() {
                 return Err("production needs TURNSTILE_SECRET".into());
@@ -164,6 +206,7 @@ fn relaxed() -> Limits {
         login_per_account_per_15_min: 100_000,
         login_per_ip_per_15_min: 100_000,
         two_step_per_account_per_15_min: 100_000,
+        checkout_per_account_per_hour: 100_000,
         ..Limits::default()
     }
 }

@@ -51,6 +51,21 @@ Every POST needs `Origin` from an allowed site, `Content-Type: application/json`
 
 Logged-in saves also need the `x-csrf-token` header. Admin routes need an admin role **and** two-step login passed in this session; changing admins and publishing forms need a code from the last 15 minutes.
 
+## Endpoints (Phase 4: payments)
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/api/v1/shop`, `/api/v1/tickets` | What's for sale, with prices and stock |
+| POST | `/api/v1/checkout` | Start paying for a cart (login with a confirmed email required); returns the payment page link |
+| GET | `/api/v1/orders`, `/orders/{id}` | Your own orders only |
+| POST | `/api/v1/orders/{id}/cancel` | Give up on an unpaid order; stock goes back |
+| GET | `/api/v1/me/fees` | Sign-up fees you can pay (yours, or your child's as guardian) |
+| POST | `/api/v1/stripe/webhook` | Messages from Stripe; signature checked |
+| POST | `/api/v1/dev/test-pay` | Test stand-in only: "pay" your own order |
+| GET | `/api/v1/admin/orders` | League admins: recent orders |
+
+Settings: `STRIPE_SECRET_KEY` (test keys only until Phase 5) and `STRIPE_WEBHOOK_SECRET` (`whsec_...`). Leave both empty to use the built-in test stand-in; production refuses that. Sample products and tickets for local testing: `psql ... -f db/sample-shop.sql`.
+
 ### Making the first admin
 
 ```sh

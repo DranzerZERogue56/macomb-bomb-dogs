@@ -18,6 +18,8 @@ pub struct Worker {
     pub mailer: Mailer,
     pub site_url: String,
     pub league_email: String,
+    /// For refunds the server has to make itself (design P4).
+    pub payments: api::payments::Payments,
 }
 
 fn registration_id(payload: &serde_json::Value) -> Result<RegistrationId, String> {
@@ -27,6 +29,21 @@ fn registration_id(payload: &serde_json::Value) -> Result<RegistrationId, String
         .and_then(|s| Uuid::parse_str(s).ok())
         .map(RegistrationId::from_uuid)
         .ok_or_else(|| "payload has no registration_id".to_owned())
+}
+
+fn order_id(payload: &serde_json::Value) -> Result<Uuid, String> {
+    payload
+        .get("order_id")
+        .and_then(|v| v.as_str())
+        .and_then(|s| Uuid::parse_str(s).ok())
+        .ok_or_else(|| "payload has no order_id".to_owned())
+}
+
+/// Whole cents as dollars, for emails: 12345 -> "$123.45".
+fn dollars(cents: i64) -> String {
+    let sign = if cents < 0 { "-" } else { "" };
+    let c = cents.unsigned_abs();
+    format!("{sign}${}.{:02}", c / 100, c % 100)
 }
 
 impl Worker {
@@ -40,6 +57,9 @@ impl Worker {
                 db::jobs::SEND_GUARDIAN_LINK => self.send_guardian_link(&job.payload).await,
                 db::jobs::NOTIFY_CONTACT => self.notify_contact(&job.payload).await,
                 db::jobs::SEND_ACCOUNT_LINK => self.send_account_link(&job.payload).await,
+                db::jobs::SEND_RECEIPT => self.send_receipt(&job.payload).await,
+                db::jobs::NOTIFY_LEAGUE => self.notify_league(&job.payload).await,
+                db::jobs::REFUND_ORDER => self.refund_order(&job.payload).await,
                 other => Err(format!("unknown job kind {other}")),
             };
             match result {
@@ -73,6 +93,22 @@ impl Worker {
                 "worker",
             )
             .await?;
+        }
+        // Unpaid orders whose holds ran out: stock goes back exactly once (C8).
+        let due = db::orders::due_to_expire(&mut tx, 100).await?;
+        for id in due {
+            if db::orders::expire(&mut tx, id).await? {
+                db::audit::record(
+                    &mut tx,
+                    "system",
+                    "order.expired",
+                    "order",
+                    id,
+                    &["status"],
+                    "worker",
+                )
+                .await?;
+            }
         }
         tx.commit().await?;
         db::jobs::requeue_stale(&self.pools.write).await?;
@@ -251,6 +287,80 @@ impl Worker {
                 body: format!("From: {} <{}>\n\n{}", m.full_name, m.email, m.body),
             })
             .await
+    }
+
+    async fn send_receipt(&self, payload: &serde_json::Value) -> Result<(), String> {
+        let id = order_id(payload)?;
+        let pool = &self.pools.write;
+        let Some(to) = db::orders::owner_email(pool, id)
+            .await
+            .map_err(|e| e.to_string())?
+        else {
+            return Ok(());
+        };
+        let lines = db::orders::lines(pool, id)
+            .await
+            .map_err(|e| e.to_string())?;
+        let mut body = String::from(
+            "Thank you! Your payment to the Liberty Basketball Association went through.\n\n",
+        );
+        let mut total: i64 = 0;
+        for l in &lines {
+            total = total.saturating_add(l.line_cents);
+            body.push_str(&format!(
+                "{} x {}  {}\n",
+                l.qty,
+                l.name,
+                dollars(l.line_cents)
+            ));
+        }
+        body.push_str(&format!(
+            "\nTotal paid: {}\nOrder number: {id}\n\nYou can see your orders any time at {}/account\n\nLiberty Basketball Association",
+            dollars(total),
+            self.site_url
+        ));
+        self.mailer
+            .send(OutgoingEmail {
+                to,
+                subject: "Your LBA receipt".into(),
+                body,
+            })
+            .await
+    }
+
+    async fn notify_league(&self, payload: &serde_json::Value) -> Result<(), String> {
+        let id = order_id(payload)?;
+        let reason = payload.get("reason").and_then(|v| v.as_str()).unwrap_or("");
+        let (subject, text) = match reason {
+            "big_donation" => (
+                "A donation of $1,000 or more came in",
+                "A large donation was just paid. Nothing is needed; this is a heads-up.",
+            ),
+            _ => (
+                "An order needs a look",
+                "A payment didn't line up with its order (see the reason in Admin > Orders). Any refund that was needed has been started automatically.",
+            ),
+        };
+        self.mailer
+            .send(OutgoingEmail {
+                to: self.league_email.clone(),
+                subject: subject.into(),
+                body: format!("{text}\n\nOrder number: {id}\n{}/admin", self.site_url),
+            })
+            .await
+    }
+
+    async fn refund_order(&self, payload: &serde_json::Value) -> Result<(), String> {
+        let id = order_id(payload)?;
+        let intent = payload
+            .get("payment_intent")
+            .and_then(|v| v.as_str())
+            .ok_or("payload has no payment_intent")?;
+        // The same key every time, so Stripe refunds at most once.
+        self.payments
+            .refund(intent, &format!("refund:{id}"))
+            .await
+            .map_err(|e| e.0)
     }
 
     /// Runs until `stop` turns true: jobs every second, housekeeping every minute.

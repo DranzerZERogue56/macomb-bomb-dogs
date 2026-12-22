@@ -24,6 +24,7 @@ pub struct Limits {
     pub login_per_account_per_15_min: i32,
     pub login_per_ip_per_15_min: i32,
     pub two_step_per_account_per_15_min: i32,
+    pub checkout_per_account_per_hour: i32,
     pub photo_max_bytes: usize,
     pub max_in_flight: usize,
     pub request_timeout: Duration,
@@ -45,6 +46,7 @@ impl Default for Limits {
             login_per_account_per_15_min: 10,
             login_per_ip_per_15_min: 30,
             two_step_per_account_per_15_min: 6,
+            checkout_per_account_per_hour: 30,
             photo_max_bytes: 10 * 1024 * 1024,
             max_in_flight: 512,
             request_timeout: Duration::from_secs(10),
@@ -69,6 +71,10 @@ pub struct Config {
     pub mfa_key: SecretKey,
     /// Where uploaded photos are kept until Cloudflare R2 (Phase 5).
     pub media_dir: std::path::PathBuf,
+    /// Stripe, or the stand-in while building (design P9).
+    pub payments: crate::payments::Payments,
+    /// Proves a message really came from Stripe (design P4).
+    pub stripe_webhook_secret: crate::payments::WebhookSecret,
 }
 
 /// A 32-byte key that never shows up in logs or debug output.

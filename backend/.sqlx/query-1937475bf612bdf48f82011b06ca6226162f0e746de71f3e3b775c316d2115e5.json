@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE orders SET status = 'needs_review', review_reason = left($3, 200),\n                stripe_payment_intent = coalesce($4, stripe_payment_intent)\n         WHERE id = $1 AND status = ($2::text)::order_status",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1937475bf612bdf48f82011b06ca6226162f0e746de71f3e3b775c316d2115e5"
+}
