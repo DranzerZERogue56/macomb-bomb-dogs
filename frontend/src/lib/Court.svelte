@@ -4,6 +4,7 @@
 	coming on; this is skipped when "reduce motion" is on.
 -->
 <div class="court" aria-hidden="true">
+	<div class="blur-preview"></div>
 	<div class="photo"></div>
 	<div class="shade"></div>
 </div>
@@ -14,6 +15,14 @@
 		inset: 0;
 		z-index: -1;
 		background: var(--floor);
+	}
+	/* Blurred placeholder: a 24px copy of the court (~150 bytes) inlined in the page,
+	   stretched and blurred, so the court's colours show instantly while the real photo loads. */
+	.blur-preview {
+		position: absolute;
+		inset: -40px;
+		background: url('data:image/webp;base64,UklGRpAAAABXRUJQVlA4IIQAAAAwBACdASoYAA4APu1iqU2ppaOiMAgBMB2JYwDImB6XMKJsy2axoNyPuAAA/vGaqzbIz05OIguutIZXloOK9Cp1HlhWexMSbZQiNxLQxcZMpsJv8j5qxvxKUMw/fBItM+LNeiXuxBhseChDa0BfF6uoHBICbXFUeGUeVD54wN8tA7k6AAA=') center 40% / cover no-repeat;
+		filter: blur(24px);
 	}
 	.photo {
 		position: absolute;
