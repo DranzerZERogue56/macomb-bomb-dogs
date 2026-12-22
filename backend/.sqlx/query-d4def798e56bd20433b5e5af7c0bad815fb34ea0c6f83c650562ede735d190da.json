@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH r AS (SELECT program_id, person_id FROM registrations\n                    WHERE id = $3 AND status = 'confirmed' AND person_id IS NOT NULL),\n              o AS (INSERT INTO team_offers (id, program_id, team_id, person_id, jersey_number, position, note, offered_by)\n                    SELECT $1, r.program_id, $2, r.person_id, $4, ($5::text)::player_position, $6, $7 FROM r\n                    RETURNING program_id, person_id)\n         SELECT p.email, p.full_name, pr.name AS program_name\n         FROM o JOIN people p ON p.id = o.person_id JOIN programs pr ON pr.id = o.program_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "full_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "program_name",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Int2",
+        "Text",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "d4def798e56bd20433b5e5af7c0bad815fb34ea0c6f83c650562ede735d190da"
+}

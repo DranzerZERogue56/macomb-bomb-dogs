@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE team_offers SET status = 'withdrawn', answered_at = now()\n         WHERE id = $1 AND status = 'pending' RETURNING team_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "team_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0ef6d318d4f053ea5476ddc5bb3ed9dbf96f871933755e0b82f229a876c64faa"
+}

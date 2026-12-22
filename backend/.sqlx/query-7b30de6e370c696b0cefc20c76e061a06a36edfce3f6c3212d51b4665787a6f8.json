@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT r.id, p.id AS person_id, p.full_name, p.email, p.phone, r.jersey_number,\n                r.position::text AS \"position?\"\n         FROM roster_entries r JOIN people p ON p.id = r.person_id\n         WHERE r.team_id = $1 AND r.program_id = $2\n         ORDER BY r.jersey_number NULLS LAST, p.full_name\n         LIMIT 200",
+  "query": "SELECT r.id, p.id AS person_id, p.full_name, p.email, p.phone, r.jersey_number,\n                r.position::text AS \"position?\", p.height_in, p.weight_lb\n         FROM roster_entries r JOIN people p ON p.id = r.person_id\n         WHERE r.team_id = $1 AND r.program_id = $2\n         ORDER BY r.jersey_number NULLS LAST, p.full_name\n         LIMIT 200",
   "describe": {
     "columns": [
       {
@@ -37,6 +37,16 @@
         "ordinal": 6,
         "name": "position?",
         "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "height_in",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 8,
+        "name": "weight_lb",
+        "type_info": "Int2"
       }
     ],
     "parameters": {
@@ -52,8 +62,10 @@
       false,
       false,
       true,
-      null
+      null,
+      true,
+      true
     ]
   },
-  "hash": "1a45176a24ba3567735073667ece04f9d299034caf5795475acd585305864734"
+  "hash": "7b30de6e370c696b0cefc20c76e061a06a36edfce3f6c3212d51b4665787a6f8"
 }

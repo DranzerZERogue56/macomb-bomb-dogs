@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT o.id, p.full_name, o.jersey_number, o.position::text AS \"position?\", o.note,\n                o.status::text AS \"status!\", o.created_at\n         FROM team_offers o JOIN people p ON p.id = o.person_id\n         WHERE o.team_id = $1 AND o.program_id = $2\n         ORDER BY (o.status = 'pending') DESC, o.created_at DESC\n         LIMIT 200",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "full_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "jersey_number",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 3,
+        "name": "position?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "note",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      null,
+      true,
+      null,
+      false
+    ]
+  },
+  "hash": "7ff1bce7dc6378fd74252a5e21edb14164a08e7260efebd06ed49cebb104616a"
+}

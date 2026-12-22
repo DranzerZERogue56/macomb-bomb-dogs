@@ -1,12 +1,25 @@
 <script lang="ts">
-	// Rosters: confirmed players only. Contact details show for your own team.
+	// Rosters. Players join only by accepting an offer: pick someone from the
+	// free agent pool, send an offer, and they say yes or no on their account
+	// page. Contact details show once they're on your team.
 	import { api, type ApiError } from '#lib/http.ts';
 	import { explain, type Overview } from './shared.svelte.ts';
 	import { untrack } from 'svelte';
 
 	let { overview }: { overview: Overview } = $props();
 
-	type Player = { id: string; full_name: string; email: string; phone: string; jersey_number: number | null; position: string | null };
+	type Player = {
+		id: string;
+		full_name: string;
+		email: string;
+		phone: string;
+		jersey_number: number | null;
+		position: string | null;
+		height_in: number | null;
+		weight_lb: number | null;
+	};
+	type Agent = { registration_id: string; full_name: string; is_minor: boolean; height_in: number | null; weight_lb: number | null; offered: boolean };
+	type Offer = { id: string; full_name: string; jersey_number: number | null; position: string | null; note: string | null; status: string; created_at: string };
 	const positions: [string, string][] = [
 		['', 'No position'],
 		['point_guard', 'Point guard'],
@@ -15,15 +28,30 @@
 		['power_forward', 'Power forward'],
 		['center', 'Center']
 	];
-	let pos = $state<Record<string, string>>({});
-	let editNum = $state<Record<string, string>>({});
-	type Candidate = { registration_id: string; full_name: string; is_minor: boolean };
+	const positionName = (v: string | null) => positions.find(([k]) => k === v)?.[1] ?? '';
+	const statusName: Record<string, string> = { pending: 'Waiting for an answer', accepted: 'Said yes', declined: 'Said no', withdrawn: 'Taken back' };
+
+	/** 74 → "6' 2"" */
+	function heightLabel(inches: number | null): string {
+		return inches === null ? '' : `${Math.floor(inches / 12)}' ${inches % 12}"`;
+	}
+	function sizeLabel(h: number | null, w: number | null): string {
+		return [heightLabel(h), w === null ? '' : `${w} lb`].filter(Boolean).join(', ');
+	}
+
+	// Edits for players on the team.
+	type Edit = { num: string; pos: string; ft: string; inch: string; lb: string };
+	let edit = $state<Record<string, Edit>>({});
+	// Offer drafts for free agents.
+	type Draft = { num: string; pos: string; note: string };
+	let draft = $state<Record<string, Draft>>({});
+	let open = $state<string | null>(null);
 
 	let teamId = $state(untrack(() => overview.teams[0]?.id ?? ''));
 	let programId = $state(untrack(() => overview.programs[0]?.id ?? ''));
 	let players = $state<Player[]>([]);
-	let candidates = $state<Candidate[]>([]);
-	let jersey = $state<Record<string, string>>({});
+	let agents = $state<Agent[]>([]);
+	let offers = $state<Offer[]>([]);
 	let loading = $state(false);
 	let message = $state('');
 	let error = $state<ApiError | null>(null);
@@ -31,14 +59,26 @@
 	async function load() {
 		if (!teamId || !programId) return;
 		loading = true;
+		const q = `program_id=${programId}`;
 		try {
-			const r = await api<{ players: Player[]; candidates: Candidate[] }>('GET', `/api/v1/admin/teams/${teamId}/roster?program_id=${programId}`);
+			const [r, f, o] = await Promise.all([
+				api<{ players: Player[] }>('GET', `/api/v1/admin/teams/${teamId}/roster?${q}`),
+				api<{ free_agents: Agent[] }>('GET', `/api/v1/admin/teams/${teamId}/free-agents?${q}`),
+				api<{ offers: Offer[] }>('GET', `/api/v1/admin/teams/${teamId}/offers?${q}`)
+			]);
 			players = r.players;
-			candidates = r.candidates;
+			agents = f.free_agents;
+			offers = o.offers;
 			for (const p of players) {
-				editNum[p.id] = p.jersey_number?.toString() ?? '';
-				pos[p.id] = p.position ?? '';
+				edit[p.id] = {
+					num: p.jersey_number?.toString() ?? '',
+					pos: p.position ?? '',
+					ft: p.height_in === null ? '' : String(Math.floor(p.height_in / 12)),
+					inch: p.height_in === null ? '' : String(p.height_in % 12),
+					lb: p.weight_lb?.toString() ?? ''
+				};
 			}
+			for (const a of agents) draft[a.registration_id] ??= { num: '', pos: '', note: '' };
 		} catch (e) {
 			error = explain(e);
 		}
@@ -50,31 +90,25 @@
 		load();
 	});
 
-	async function addPlayer(c: Candidate) {
-		error = null;
-		const n = jersey[c.registration_id]?.trim();
-		try {
-			await api('POST', `/api/v1/admin/teams/${teamId}/roster`, {
-				registration_id: c.registration_id,
-				jersey_number: n ? Number(n) : null,
-				position: pos[c.registration_id] || null
-			});
-			message = `${c.full_name} added.`;
-			await load();
-		} catch (e) {
-			error = explain(e);
-		}
+	function inches(e: Edit): number | null {
+		if (!e.ft.trim() && !e.inch.trim()) return null;
+		return Number(e.ft || 0) * 12 + Number(e.inch || 0);
 	}
 
 	async function saveDetails(p: Player) {
 		error = null;
-		const n = editNum[p.id]?.trim();
+		const e = edit[p.id];
 		try {
-			await api('PUT', `/api/v1/admin/roster/${p.id}`, { jersey_number: n ? Number(n) : null, position: pos[p.id] || null });
+			await api('PUT', `/api/v1/admin/roster/${p.id}`, {
+				jersey_number: e.num.trim() ? Number(e.num) : null,
+				position: e.pos || null,
+				height_in: inches(e),
+				weight_lb: e.lb.trim() ? Number(e.lb) : null
+			});
 			message = `${p.full_name} saved.`;
 			await load();
-		} catch (e) {
-			error = explain(e);
+		} catch (err) {
+			error = explain(err);
 		}
 	}
 
@@ -83,8 +117,38 @@
 		error = null;
 		try {
 			await api('DELETE', `/api/v1/admin/roster/${p.id}`);
-			message = `${p.full_name} removed.`;
+			message = `${p.full_name} removed. They're back in the free agent pool.`;
 			await load();
+		} catch (e) {
+			error = explain(e);
+		}
+	}
+
+	async function sendOffer(a: Agent) {
+		error = null;
+		const d = draft[a.registration_id];
+		try {
+			await api('POST', `/api/v1/admin/teams/${teamId}/offers`, {
+				registration_id: a.registration_id,
+				jersey_number: d.num.trim() ? Number(d.num) : null,
+				position: d.pos || null,
+				note: d.note.trim() || null
+			});
+			open = null;
+			await load();
+			message = `Offer sent to ${a.full_name}. They'll join once they say yes.`;
+		} catch (e) {
+			error = explain(e);
+		}
+	}
+
+	async function withdraw(o: Offer) {
+		if (!confirm(`Take back the offer to ${o.full_name}?`)) return;
+		error = null;
+		try {
+			await api('POST', `/api/v1/admin/offers/${o.id}/withdraw`, {});
+			await load();
+			message = `Offer to ${o.full_name} taken back.`;
 		} catch (e) {
 			error = explain(e);
 		}
@@ -103,48 +167,125 @@
 {#if message}<p class="notice good" role="status">{message}</p>{/if}
 {#if error}<p class="notice bad" role="alert">{error.fields[0]?.message ?? error.message}</p>{/if}
 
-{#if loading}
+{#if loading && !players.length && !agents.length}
 	<div class="skeleton" style="height: 5rem"></div>
 {:else}
 	<h3>On the team ({players.length})</h3>
-	{#if !players.length}<p>No players yet.</p>{/if}
+	{#if !players.length}<p>No players yet. Send an offer to someone in the free agent pool below.</p>{/if}
 	<ul class="rows">
 		{#each players as p (p.id)}
-			<li class="row">
-				<div>
-					<strong>{p.jersey_number !== null ? `#${p.jersey_number} ` : ''}{p.full_name}</strong>
-					<span class="sub"><a href="mailto:{p.email}">{p.email}</a>, <a href="tel:{p.phone}">{p.phone}</a></span>
-				</div>
-				<label class="jersey">Jersey <input inputmode="numeric" maxlength="2" bind:value={editNum[p.id]} aria-label="Jersey number for {p.full_name}" /></label>
-				<label class="jersey">Position
-					<select bind:value={pos[p.id]} aria-label="Position for {p.full_name}">
-						{#each positions as [v, label] (v)}<option value={v}>{label}</option>{/each}
-					</select>
-				</label>
-				<button class="btn btn-gold small" onclick={() => saveDetails(p)}>Save</button>
-				<button class="btn btn-quiet small" onclick={() => remove(p)}>Remove</button>
-			</li>
+			{@render playerRow(p, edit[p.id])}
 		{/each}
 	</ul>
-	<h3>Signed up, not on a team ({candidates.length})</h3>
-	{#if !candidates.length}<p>Everyone who finished signing up is on a team.</p>{/if}
+
+	{#if offers.length}
+		<h3>Offers you've sent</h3>
+		<ul class="rows">
+			{#each offers as o (o.id)}
+				<li class="row">
+					<div>
+						<strong>{o.full_name}</strong>
+						<span class="sub">
+							{statusName[o.status] ?? o.status}{o.jersey_number !== null ? `, #${o.jersey_number}` : ''}{o.position ? `, ${positionName(o.position)}` : ''}
+						</span>
+					</div>
+					{#if o.status === 'pending'}<button class="btn btn-quiet small" onclick={() => withdraw(o)}>Take back</button>{/if}
+				</li>
+			{/each}
+		</ul>
+	{/if}
+
+	<h3>Free agent pool ({agents.length})</h3>
+	<p class="sub">Everyone signed up for this season who isn't on a team. They join once they accept your offer.</p>
+	{#if !agents.length}<p>Everyone who finished signing up is on a team.</p>{/if}
 	<ul class="rows">
-		{#each candidates as c (c.registration_id)}
-			<li class="row">
-				<div><strong>{c.full_name}</strong>{#if c.is_minor}<span class="sub">Under 18: parent or guardian consented</span>{/if}</div>
-				<label class="jersey">Jersey <input inputmode="numeric" maxlength="2" bind:value={jersey[c.registration_id]} aria-label="Jersey number for {c.full_name}" /></label>
-				<label class="jersey">Position
-					<select bind:value={pos[c.registration_id]} aria-label="Position for {c.full_name}">
-						{#each positions as [v, label] (v)}<option value={v}>{label}</option>{/each}
-					</select>
-				</label>
-				<button class="btn btn-action small" onclick={() => addPlayer(c)}>Add</button>
+		{#each agents as a (a.registration_id)}
+			<li class="row agent">
+				<div>
+					<strong>{a.full_name}</strong>
+					<span class="sub">
+						{[sizeLabel(a.height_in, a.weight_lb), a.is_minor ? 'Under 18: parent or guardian consented' : ''].filter(Boolean).join('. ')}
+					</span>
+				</div>
+				{#if a.offered}
+					<span class="tag">Offer sent</span>
+				{:else if open === a.registration_id}
+					{@render offerForm(a, draft[a.registration_id])}
+				{:else}
+					<button class="btn btn-gold small" onclick={() => (open = a.registration_id)}>Make an offer</button>
+				{/if}
 			</li>
 		{/each}
 	</ul>
 {/if}
 
+{#snippet offerForm(a: Agent, d: Draft)}
+	<form class="offer" onsubmit={(e) => { e.preventDefault(); sendOffer(a); }}>
+		<label class="jersey">Jersey <input inputmode="numeric" maxlength="2" bind:value={d.num} aria-label="Jersey number to offer {a.full_name}" /></label>
+		<label class="jersey">Position
+			<select bind:value={d.pos} aria-label="Position to offer {a.full_name}">
+				{#each positions as [v, label] (v)}<option value={v}>{label}</option>{/each}
+			</select>
+		</label>
+		<label class="field note">A short note (optional)
+			<input maxlength="300" bind:value={d.note} placeholder="We'd love you at guard." />
+		</label>
+		<div class="buttons">
+			<button class="btn btn-action small" type="submit">Send offer</button>
+			<button class="btn btn-quiet small" type="button" onclick={() => (open = null)}>Cancel</button>
+		</div>
+	</form>
+{/snippet}
+
+{#snippet playerRow(p: Player, e: Edit)}
+	<li class="row player">
+		<div>
+			<strong>{p.jersey_number !== null ? `#${p.jersey_number} ` : ''}{p.full_name}</strong>
+			<span class="sub"><a href="mailto:{p.email}">{p.email}</a>, <a href="tel:{p.phone}">{p.phone}</a></span>
+			{#if p.height_in !== null || p.weight_lb !== null}<span class="sub">{sizeLabel(p.height_in, p.weight_lb)}</span>{/if}
+		</div>
+		<div class="edits">
+			<label class="jersey">Jersey <input inputmode="numeric" maxlength="2" bind:value={e.num} aria-label="Jersey number for {p.full_name}" /></label>
+			<label class="jersey">Position
+				<select bind:value={e.pos} aria-label="Position for {p.full_name}">
+					{#each positions as [v, label] (v)}<option value={v}>{label}</option>{/each}
+				</select>
+			</label>
+			<span class="jersey" role="group" aria-label="Height for {p.full_name}">Height
+				<input inputmode="numeric" maxlength="1" bind:value={e.ft} aria-label="Feet" /> ft
+				<input inputmode="numeric" maxlength="2" bind:value={e.inch} aria-label="Inches" /> in
+			</span>
+			<label class="jersey">Weight <input inputmode="numeric" maxlength="3" bind:value={e.lb} aria-label="Weight in pounds for {p.full_name}" /> lb</label>
+		</div>
+		<div class="buttons">
+			<button class="btn btn-gold small" onclick={() => saveDetails(p)}>Save</button>
+			<button class="btn btn-quiet small" onclick={() => remove(p)}>Remove</button>
+		</div>
+	</li>
+{/snippet}
+
 <style>
+	.player,
+	.agent {
+		flex-wrap: wrap;
+	}
+	.edits,
+	.offer {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-3);
+		align-items: center;
+	}
+	.offer {
+		flex-basis: 100%;
+	}
+	.note {
+		flex: 1 1 16rem;
+	}
+	.buttons {
+		display: flex;
+		gap: var(--space-2);
+	}
 	.jersey {
 		display: flex;
 		gap: var(--space-2);
@@ -157,5 +298,9 @@
 	}
 	.jersey select {
 		min-height: 44px;
+	}
+	.tag {
+		font-size: var(--step--1);
+		font-weight: 700;
 	}
 </style>

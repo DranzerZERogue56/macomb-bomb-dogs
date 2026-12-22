@@ -24,6 +24,9 @@
 	} = $props();
 
 	let total = $derived(lines.reduce((n, l) => n + l.points, 0) + teamPoints);
+	// Height and weight columns on season sheets, when any adult player has them.
+	let sizes = $derived(games !== null && lines.some((l) => l.height || l.weight_lb));
+	let cols = $derived(7 + (games !== null ? 1 : 0) + (sizes ? 2 : 0));
 </script>
 
 <div class="wrap" role="region" aria-label={caption} tabindex="-1">
@@ -35,6 +38,7 @@
 				<th scope="col" class="player">Player</th>
 				<th scope="col"><abbr title="Points">PTS</abbr></th>
 				<th scope="col"><abbr title="Position">Pos</abbr></th>
+				{#if sizes}<th scope="col"><abbr title="Height">Ht</abbr></th><th scope="col"><abbr title="Weight in pounds">Wt</abbr></th>{/if}
 				{#if games !== null}<th scope="col"><abbr title="Points per game">PPG</abbr></th>{/if}
 				<th scope="col"><abbr title="Free throws made">FT</abbr></th>
 				<th scope="col"><abbr title="2-point baskets">2PT</abbr></th>
@@ -50,13 +54,14 @@
 					</th>
 					<td class="tabular pts">{l.points}</td>
 					<td>{#if l.position}<abbr title={positionName[l.position]}>{l.position}</abbr>{/if}</td>
+					{#if sizes}<td class="tabular">{l.height ?? ''}</td><td class="tabular">{l.weight_lb ?? ''}</td>{/if}
 					{#if games !== null}<td class="tabular">{perGame(l.points, games)}</td>{/if}
 					<td class="tabular">{l.ftm}</td>
 					<td class="tabular">{l.fg2}</td>
 					<td class="tabular last">{l.fg3}</td>
 				</tr>
 			{:else}
-				<tr><td colspan="8" class="empty">No players on the roster yet.</td></tr>
+				<tr><td colspan={cols} class="empty">No players on the roster yet.</td></tr>
 			{/each}
 		</tbody>
 		{#if games === null}

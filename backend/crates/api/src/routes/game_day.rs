@@ -27,6 +27,7 @@ use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use db::game_day::{GameDetail, StatLine};
 use domain::Email;
+use domain::body::{Height, Weight};
 use domain::game::{Availability, ClockAction, Period, Points, Position};
 use domain::kinds::GameStatus;
 use serde::{Deserialize, Serialize};
@@ -112,6 +113,9 @@ struct LineOut {
     name: String,
     number: Option<i16>,
     position: Option<&'static str>,
+    /// `6' 2"`, adults only.
+    height: Option<String>,
+    weight_lb: Option<i16>,
     ftm: i64,
     fg2: i64,
     fg3: i64,
@@ -125,6 +129,11 @@ impl From<&StatLine> for LineOut {
             name: l.public_name.clone(),
             number: l.jersey_number,
             position: position_short(l.position.as_deref()),
+            height: l
+                .height_in
+                .and_then(|h| Height::new(i64::from(h)).ok())
+                .map(Height::label),
+            weight_lb: l.weight_lb,
             ftm: l.ftm,
             fg2: l.fg2,
             fg3: l.fg3,
@@ -823,6 +832,31 @@ pub async fn delete_note(
 pub struct RosterDetailsIn {
     jersey_number: Option<i16>,
     position: Option<Position>,
+    /// Leave out to keep what's saved; `null` clears it.
+    #[serde(default, deserialize_with = "some_or_null")]
+    height_in: Option<Option<i64>>,
+    #[serde(default, deserialize_with = "some_or_null")]
+    weight_lb: Option<Option<i64>>,
+}
+
+/// Tells "left out" (None) apart from "null" (Some(None)).
+fn some_or_null<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Option<i64>>, D::Error> {
+    Option::<i64>::deserialize(d).map(Some)
+}
+
+/// Checks a height and weight pair the way `PUT /me/body` and the roster do.
+pub(super) fn check_body(
+    c: &mut Checker,
+    height: Option<i64>,
+    weight: Option<i64>,
+) -> (Option<i16>, Option<i16>) {
+    let h = height
+        .and_then(|n| c.check("height_in", Height::new(n)))
+        .map(Height::inches);
+    let w = weight
+        .and_then(|n| c.check("weight_lb", Weight::new(n)))
+        .map(Weight::pounds);
+    (h, w)
 }
 
 /// `PUT /api/v1/admin/roster/{id}`: jersey number and position.
@@ -841,6 +875,7 @@ pub async fn update_roster_entry(
             in_range(n, 0, 99, "Jersey numbers go from 0 to 99."),
         );
     }
+    let (height, weight) = check_body(&mut c, input.height_in.flatten(), input.weight_lb.flatten());
     c.finish()?;
     let mut tx = db::admin::begin(&state.pools.write, &admin.scope()).await?;
     let saved = db::game_day::update_roster_entry(
@@ -861,13 +896,22 @@ pub async fn update_roster_entry(
         Err(e) => return Err(e.into()),
     };
     admin.require_team(team)?;
+    if input.height_in.is_some() || input.weight_lb.is_some() {
+        db::offers::set_body_for_entry(
+            &mut tx,
+            entry,
+            input.height_in.map(|_| height),
+            input.weight_lb.map(|_| weight),
+        )
+        .await?;
+    }
     db::audit::record(
         &mut tx,
         &admin.actor(),
         "roster.updated",
         "roster_entry",
         entry,
-        &["jersey_number", "position"],
+        &["jersey_number", "position", "height_in", "weight_lb"],
         &rid(),
     )
     .await?;
