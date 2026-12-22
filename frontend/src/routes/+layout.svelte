@@ -68,6 +68,10 @@
 </div>
 
 <style>
+	/* The court is positioned from the top of the page */
+	:global(body) {
+		position: relative;
+	}
 	.skip {
 		position: absolute;
 		left: calc(1rem + var(--safe-left));
