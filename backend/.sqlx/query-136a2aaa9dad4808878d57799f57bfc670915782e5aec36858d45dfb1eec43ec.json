@@ -1,0 +1,110 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, r.game_id, r.team_id, t.name AS team, h.name AS home_team, a.name AS \"away_team?\",\n                  g.starts_at, g.venue, g.status::text AS \"game_status!\", r.kind::text AS \"kind!\",\n                  r.new_starts_at, r.new_venue, r.note, r.status::text AS \"status!\", r.answer, r.created_at\n           FROM schedule_requests r\n           JOIN teams t ON t.id = r.team_id\n           JOIN games g ON g.id = r.game_id\n           JOIN teams h ON h.id = g.home_team_id\n           LEFT JOIN teams a ON a.id = g.away_team_id\n           ORDER BY (r.status = 'pending') DESC, r.created_at DESC\n           LIMIT 200",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "game_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "team",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "home_team",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "away_team?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "starts_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "venue",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "game_status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "kind!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "new_starts_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 11,
+        "name": "new_venue",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "note",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 13,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 14,
+        "name": "answer",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 15,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      true,
+      true,
+      false,
+      null,
+      true,
+      false
+    ]
+  },
+  "hash": "136a2aaa9dad4808878d57799f57bfc670915782e5aec36858d45dfb1eec43ec"
+}

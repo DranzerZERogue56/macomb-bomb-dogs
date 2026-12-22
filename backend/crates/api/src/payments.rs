@@ -169,6 +169,21 @@ impl Payments {
         payment_intent: &str,
         idempotency_key: &str,
     ) -> Result<(), PayError> {
+        self.refund_cents(payment_intent, None, idempotency_key)
+            .await
+    }
+
+    /// Refunds part of a payment (or all of it, with `None`). Asking again with
+    /// the same key and amount refunds only once (Stripe's idempotency keys).
+    pub async fn refund_cents(
+        &self,
+        payment_intent: &str,
+        amount_cents: Option<i64>,
+        idempotency_key: &str,
+    ) -> Result<(), PayError> {
+        if amount_cents.is_some_and(|c| !(1..=99_999_999).contains(&c)) {
+            return Err(PayError("refund amount out of range".into()));
+        }
         match self {
             Payments::Fake => Ok(()),
             Payments::Stripe { secret_key, client } => {
@@ -179,7 +194,7 @@ impl Payments {
                     .post(format!("{STRIPE_API}/refunds"))
                     .basic_auth(secret_key, Some(""))
                     .header("Idempotency-Key", idempotency_key)
-                    .form(&[("payment_intent", payment_intent)])
+                    .form(&refund_form(payment_intent, amount_cents))
                     .send()
                     .await
                     .map_err(|e| PayError(e.to_string()))?;
@@ -191,6 +206,15 @@ impl Payments {
             }
         }
     }
+}
+
+/// The form Stripe's "refund" call takes.
+fn refund_form(payment_intent: &str, amount_cents: Option<i64>) -> Vec<(&'static str, String)> {
+    let mut f = vec![("payment_intent", payment_intent.to_owned())];
+    if let Some(c) = amount_cents {
+        f.push(("amount", c.to_string()));
+    }
+    f
 }
 
 /// Stripe IDs are a known prefix then letters, digits and underscores.

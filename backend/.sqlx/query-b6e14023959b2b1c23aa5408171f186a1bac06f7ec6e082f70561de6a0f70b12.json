@@ -1,0 +1,82 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.id, s.team_id, r.id AS \"roster_id?\", p.full_name AS \"player?\", r.jersey_number AS \"jersey_number?\",\n                  s.points, s.period, c.email AS created_by, s.created_at,\n                  v.email AS \"voided_by?\", s.voided_at\n           FROM score_events s\n           JOIN games g ON g.id = s.game_id\n           JOIN accounts c ON c.id = s.created_by\n           LEFT JOIN accounts v ON v.id = s.voided_by\n           LEFT JOIN people p ON p.id = s.person_id\n           LEFT JOIN roster_entries r ON r.person_id = s.person_id AND r.team_id = s.team_id AND r.program_id = g.program_id\n           WHERE s.game_id = $1\n           ORDER BY s.created_at, s.id\n           LIMIT 1000",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "roster_id?",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "player?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "jersey_number?",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 5,
+        "name": "points",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 6,
+        "name": "period",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 7,
+        "name": "created_by",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 9,
+        "name": "voided_by?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "voided_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "b6e14023959b2b1c23aa5408171f186a1bac06f7ec6e082f70561de6a0f70b12"
+}

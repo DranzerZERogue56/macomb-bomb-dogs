@@ -133,8 +133,9 @@ impl ClockAction {
         }
     }
 
-    /// Only team or league admins may reopen a finished game.
-    pub fn admins_only(self) -> bool {
+    /// Only league admins may reopen a finished game (Ben's rule: fixing a
+    /// final score is league work).
+    pub fn league_only(self) -> bool {
         self == ClockAction::Reopen
     }
 }
@@ -188,7 +189,7 @@ mod tests {
         assert!(ClockAction::End.allowed(Live, Some(4)));
         assert!(!ClockAction::End.allowed(Scheduled, None));
         assert!(ClockAction::Reopen.allowed(Final, Some(4)));
-        assert!(ClockAction::Reopen.admins_only() && !ClockAction::End.admins_only());
+        assert!(ClockAction::Reopen.league_only() && !ClockAction::End.league_only());
     }
 
     proptest! {

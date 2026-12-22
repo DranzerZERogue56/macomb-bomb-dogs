@@ -3,8 +3,11 @@
 use crate::mailer::{Mailer, OutgoingEmail};
 use api::tokens::new_token;
 use domain::ids::{ProgramId, RegistrationId};
+use domain::schedule::Change;
 use domain::status::RegistrationStatus;
 use std::time::Duration;
+use time::OffsetDateTime;
+use time::format_description::well_known::Rfc3339;
 use uuid::Uuid;
 
 const CONFIRM_LINK_SECS: i32 = 24 * 3600;
@@ -29,6 +32,14 @@ fn registration_id(payload: &serde_json::Value) -> Result<RegistrationId, String
         .and_then(|s| Uuid::parse_str(s).ok())
         .map(RegistrationId::from_uuid)
         .ok_or_else(|| "payload has no registration_id".to_owned())
+}
+
+fn game_id(payload: &serde_json::Value) -> Result<Uuid, String> {
+    payload
+        .get("game_id")
+        .and_then(|v| v.as_str())
+        .and_then(|s| Uuid::parse_str(s).ok())
+        .ok_or_else(|| "payload has no game_id".to_owned())
 }
 
 fn order_id(payload: &serde_json::Value) -> Result<Uuid, String> {
@@ -60,6 +71,8 @@ impl Worker {
                 db::jobs::SEND_RECEIPT => self.send_receipt(&job.payload).await,
                 db::jobs::NOTIFY_LEAGUE => self.notify_league(&job.payload).await,
                 db::jobs::REFUND_ORDER => self.refund_order(&job.payload).await,
+                db::jobs::NOTIFY_GAME_CHANGE => self.notify_game_change(&job.payload).await,
+                db::jobs::REFUND_GAME_TICKETS => self.refund_game_tickets(&job.payload).await,
                 other => Err(format!("unknown job kind {other}")),
             };
             match result {
@@ -361,6 +374,137 @@ impl Worker {
             .refund(intent, &format!("refund:{id}"))
             .await
             .map_err(|e| e.0)
+    }
+
+    /// A game was moved, postponed or cancelled: email both teams' players,
+    /// the guardians of players under 18, and everyone with tickets.
+    async fn notify_game_change(&self, payload: &serde_json::Value) -> Result<(), String> {
+        let id = game_id(payload)?;
+        let change = payload
+            .get("change")
+            .and_then(|v| v.as_str())
+            .and_then(Change::parse)
+            .ok_or("payload has no change")?;
+        let pool = &self.pools.write;
+        let e = |e: sqlx::Error| e.to_string();
+        let Some(g) = db::game_day::game(pool, id).await.map_err(e)? else {
+            return Ok(());
+        };
+        let was_at = payload
+            .get("was_starts_at")
+            .and_then(|v| v.as_str())
+            .and_then(|s| OffsetDateTime::parse(s, &Rfc3339).ok())
+            .unwrap_or(g.starts_at);
+        let was_venue = payload
+            .get("was_venue")
+            .and_then(|v| v.as_str())
+            .unwrap_or(&g.venue)
+            .to_owned();
+        let was = db::schedule::local_label(pool, was_at).await.map_err(e)?;
+        let now = db::schedule::local_label(pool, g.starts_at)
+            .await
+            .map_err(e)?;
+        let matchup = format!(
+            "{} vs {}",
+            g.home_team,
+            g.away_team.as_deref().unwrap_or("TBA")
+        );
+        let (subject, what) = match change {
+            Change::Moved => (
+                format!("Game moved: {matchup}"),
+                format!(
+                    "The {matchup} game on {was} at {was_venue} has moved.\n\nNew time: {now}\nPlace: {}",
+                    g.venue
+                ),
+            ),
+            Change::Postponed => (
+                format!("Game postponed: {matchup}"),
+                format!(
+                    "The {matchup} game on {was} at {was_venue} has been postponed. We'll email you when it has a new date."
+                ),
+            ),
+            Change::Cancelled => (
+                format!("Game cancelled: {matchup}"),
+                format!("The {matchup} game on {was} at {was_venue} has been cancelled."),
+            ),
+        };
+        let tickets = match change {
+            Change::Cancelled => {
+                "Your tickets for this game are being refunded to the card you paid with. It can take 5 to 10 days to show up."
+            }
+            _ => "Your tickets are still good. Bring them to the new date.",
+        };
+        let team = db::schedule::team_emails(pool, id).await.map_err(e)?;
+        let buyers = db::schedule::ticket_buyer_emails(pool, id)
+            .await
+            .map_err(e)?;
+        let mut everyone: Vec<&String> = team.iter().chain(buyers.iter()).collect();
+        everyone.sort();
+        everyone.dedup();
+        for to in everyone {
+            let mut body = what.clone();
+            if buyers.contains(to) {
+                body.push_str("\n\n");
+                body.push_str(tickets);
+            }
+            body.push_str(&format!(
+                "\n\nGame page: {}/game?id={id}\n\nLiberty Basketball Association",
+                self.site_url
+            ));
+            self.mailer
+                .send(OutgoingEmail {
+                    to: to.clone(),
+                    subject: subject.clone(),
+                    body,
+                })
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// A cancelled game: refund each order's tickets for it through Stripe.
+    /// The amount is saved before Stripe is asked, so a retry asks for the very
+    /// same refund and Stripe refunds it once. The ledger is written when
+    /// Stripe confirms the refund (Stripe is the source of truth).
+    async fn refund_game_tickets(&self, payload: &serde_json::Value) -> Result<(), String> {
+        let id = game_id(payload)?;
+        let pool = &self.pools.write;
+        let e = |e: sqlx::Error| e.to_string();
+        let owed = db::schedule::ticket_refunds(pool, id).await.map_err(e)?;
+        let fixed = db::schedule::fixed_refunds(pool, id).await.map_err(e)?;
+        for o in owed {
+            let amount = match fixed.iter().find(|(order, _)| *order == o.order_id) {
+                Some((_, cents)) => *cents,
+                None => {
+                    let room = o.paid_cents.saturating_sub(o.refunded_cents);
+                    let cents = o.ticket_cents.min(room);
+                    if cents < 1 {
+                        continue;
+                    }
+                    let mut conn = pool.acquire().await.map_err(e)?;
+                    db::schedule::fix_refund(&mut conn, id, o.order_id, cents)
+                        .await
+                        .map_err(e)?
+                }
+            };
+            let key = format!("game-refund:{id}:{}", o.order_id);
+            if self.payments.is_fake() {
+                // No Stripe account yet: the stand-in confirms at once.
+                let mut conn = pool.acquire().await.map_err(e)?;
+                db::orders::add_ledger(&mut conn, o.order_id, "refund", amount, &key)
+                    .await
+                    .map_err(e)?;
+                continue;
+            }
+            let Some(intent) = o.payment_intent.as_deref() else {
+                return Err(format!("order {} has no Stripe payment", o.order_id));
+            };
+            self.payments
+                .refund_cents(intent, Some(amount), &key)
+                .await
+                .map_err(|e| e.0)?;
+        }
+        Ok(())
     }
 
     /// Runs until `stop` turns true: jobs every second, housekeeping every minute.

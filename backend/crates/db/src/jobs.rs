@@ -11,6 +11,8 @@ pub const SEND_ACCOUNT_LINK: &str = "send_account_link";
 pub const SEND_RECEIPT: &str = "send_receipt";
 pub const NOTIFY_LEAGUE: &str = "notify_league";
 pub const REFUND_ORDER: &str = "refund_order";
+pub const NOTIFY_GAME_CHANGE: &str = "notify_game_change";
+pub const REFUND_GAME_TICKETS: &str = "refund_game_tickets";
 
 /// Adds a job inside the caller's transaction, so the job exists only if the
 /// work that needs it was saved.

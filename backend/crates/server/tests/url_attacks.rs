@@ -86,7 +86,10 @@ async fn idor_other_teams_things_cant_be_touched() {
         coach.send_with(reqwest::Method::POST, &format!("/api/v1/admin/teams/{hoopers}/photos?alt_text=x"), Some(png()), "image/png", &[]).await.status,
         coach.post("/api/v1/admin/games", &json!({ "program_id": PROGRAM, "home_team_id": hoopers, "away_team_id": null, "starts_at": "2027-05-02T23:00:00Z", "venue": "x" })).await.status,
     ];
-    assert!(attempts.iter().all(|s| *s == 404), "{attempts:?}");
+    // Game changes are league-only for every team admin now, so those two say 403.
+    assert_eq!(attempts[0], 403, "{attempts:?}");
+    assert_eq!(attempts[8], 403, "{attempts:?}");
+    assert!(attempts[1..8].iter().all(|s| *s == 404), "{attempts:?}");
     // Nothing changed.
     assert_eq!(
         db.count("SELECT count(*) FROM games WHERE venue = 'Hoopers Gym' AND status = 'scheduled'")

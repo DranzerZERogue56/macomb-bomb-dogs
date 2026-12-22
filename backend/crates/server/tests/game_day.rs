@@ -317,8 +317,20 @@ async fn only_scorekeepers_score_and_only_while_live() {
             .status,
         403
     );
+    // Reopening a finished game is league work (Ben's rule), not the team's.
     assert_eq!(
         coach
+            .post(&clock, &json!({ "action": "reopen" }))
+            .await
+            .status,
+        403
+    );
+    assert_eq!(coach.get(&book).await.body["can_reopen"], false);
+    db.forget_used_codes().await;
+    let mut league = admin_user(&srv, &db, "league@example.com", None).await;
+    assert_eq!(league.get(&book).await.body["can_reopen"], true);
+    assert_eq!(
+        league
             .post(&clock, &json!({ "action": "reopen" }))
             .await
             .status,
@@ -520,8 +532,10 @@ async fn the_score_is_always_the_sum_of_its_baskets() {
         );
     }
 
-    // Nobody can type a different score over a scored game.
-    let r = coach.get("/api/v1/admin/games").await;
+    // Nobody can type a different score over a scored game, not even the league.
+    db.forget_used_codes().await;
+    let mut league = admin_user(&srv, &db, "league@example.com", None).await;
+    let r = league.get("/api/v1/admin/games").await;
     let row = r.body["games"]
         .as_array()
         .unwrap()
@@ -529,7 +543,7 @@ async fn the_score_is_always_the_sum_of_its_baskets() {
         .find(|x| x["id"] == g.to_string())
         .unwrap()
         .clone();
-    let r = coach
+    let r = league
         .put(
             &format!("/api/v1/admin/games/{g}"),
             &json!({ "away_team_id": FALCONS, "starts_at": row["starts_at"], "venue": row["venue"],

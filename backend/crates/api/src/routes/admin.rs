@@ -28,7 +28,7 @@ pub(super) fn rid() -> String {
 }
 
 /// One line of text, 1..=MAX characters.
-fn one_line<const MAX: usize>(raw: &str) -> Result<String, Invalid> {
+pub(super) fn one_line<const MAX: usize>(raw: &str) -> Result<String, Invalid> {
     let t = FreeText::<MAX>::parse(raw)?;
     if t.as_str().contains(['\n', '\r', '\t']) {
         return Err(Invalid("Please keep this on one line."));
@@ -53,7 +53,7 @@ fn accent(raw: Option<&str>) -> Result<Option<String>, Invalid> {
     }
 }
 
-fn moment(raw: &str) -> Result<OffsetDateTime, Invalid> {
+pub(super) fn moment(raw: &str) -> Result<OffsetDateTime, Invalid> {
     let t = OffsetDateTime::parse(raw.trim(), &Rfc3339)
         .map_err(|_| Invalid("Please enter a date and time."))?;
     if !(2020..=2100).contains(&t.year()) {
@@ -212,15 +212,15 @@ pub struct GameIn {
     venue: String,
 }
 
-/// `POST /api/v1/admin/games`: the home team must be one the admin manages.
+/// `POST /api/v1/admin/games`: league admins only (Ben's rule: the league builds the schedule).
 pub async fn create_game(
     State(state): State<AppState>,
     admin: Admin,
     IdempotencyKey(key): IdempotencyKey,
     body: Bytes,
 ) -> Result<Response, AppError> {
+    admin.require_league()?;
     let input: GameIn = parse_json(&body)?;
-    admin.require_team(input.home_team_id)?;
     let mut c = Checker::default();
     let starts = c.check("starts_at", moment(&input.starts_at));
     let venue = c.check("venue", one_line::<120>(&input.venue));
@@ -282,13 +282,15 @@ pub struct GameUpdateIn {
     away_score: Option<i32>,
 }
 
-/// `PUT /api/v1/admin/games/{id}`: schedule, status and score.
+/// `PUT /api/v1/admin/games/{id}`: schedule, status and score. League admins
+/// only; moving, postponing or cancelling tells everyone involved.
 pub async fn update_game(
     State(state): State<AppState>,
     admin: Admin,
     Path(id): Path<Uuid>,
     body: Bytes,
 ) -> Result<Response, AppError> {
+    admin.require_league()?;
     let input: GameUpdateIn = parse_json(&body)?;
     let mut c = Checker::default();
     let starts = c.check("starts_at", moment(&input.starts_at));
@@ -316,6 +318,32 @@ pub async fn update_game(
         ));
     }
     let mut tx = db::admin::begin(&state.pools.write, &admin.scope()).await?;
+    let was = db::schedule::lock(&mut tx, id)
+        .await?
+        .ok_or(AppError::NotFound("Not found."))?;
+    let was_status =
+        GameStatus::from_db(&was.status).map_err(|e| AppError::Internal(e.0.into()))?;
+    if was_status == GameStatus::Cancelled && status != GameStatus::Cancelled {
+        return Err(AppError::Conflict(
+            "A cancelled game stays cancelled. Add a new game instead.",
+        ));
+    }
+    let change = domain::schedule::change_kind(
+        domain::schedule::Slot {
+            status: was_status,
+            starts: was.starts_at,
+            venue: &was.venue,
+        },
+        domain::schedule::Slot {
+            status,
+            starts,
+            venue: &venue,
+        },
+    );
+    if change == Some(domain::schedule::Change::Cancelled) {
+        // Cancelling refunds tickets, so it needs a recent two-step code.
+        admin.require_fresh()?;
+    }
     let update = db::admin::GameUpdate {
         away_team_id: input.away_team_id,
         starts_at: starts,
@@ -327,6 +355,9 @@ pub async fn update_game(
     // The database only lets this through for the admin's own games.
     if !db::admin::update_game(&mut tx, GameId::from_uuid(id), &update).await? {
         return Err(AppError::NotFound("Not found."));
+    }
+    if let Some(change) = change {
+        super::schedule::tell(&mut tx, id, change, was.starts_at, &was.venue).await?;
     }
     db::audit::record(
         &mut tx,

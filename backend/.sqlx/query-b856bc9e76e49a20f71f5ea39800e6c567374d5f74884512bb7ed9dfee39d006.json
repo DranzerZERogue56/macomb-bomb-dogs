@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT to_char($1 AT TIME ZONE 'America/Detroit', 'Dy, Mon FMDD \"at\" FMHH12:MI AM') AS \"label!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "label!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "b856bc9e76e49a20f71f5ea39800e6c567374d5f74884512bb7ed9dfee39d006"
+}

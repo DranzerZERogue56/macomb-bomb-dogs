@@ -1,7 +1,8 @@
 <script lang="ts">
 	// Schedule, scores and ticket caps (design P1a: each game's admins set its cap).
+	// Only league admins add or change games; team admins ask the league (§13e).
 	import { api, dollars } from '#lib/http.ts';
-	import { explain, fromCents, fromLocalInput, toCents, toLocalInput, when, type Overview } from './shared.svelte.ts';
+	import { explain, focus, fromCents, fromLocalInput, toCents, toLocalInput, when, type Overview } from './shared.svelte.ts';
 	import type { ApiError } from '#lib/http.ts';
 	import { onMount } from 'svelte';
 	import { gameHref, scoreHref } from '#lib/games.ts';
@@ -35,6 +36,39 @@
 	let message = $state('');
 	let error = $state<ApiError | null>(null);
 	let allTeams = $derived(overview.all_teams);
+	const league = $derived(overview.is_league_admin);
+	let ask = $state({ team_id: '', kind: 'move', new_starts_at: '', new_venue: '', note: '' });
+	let addForm = $state<HTMLFormElement | null>(null);
+
+	/** Starts a new game with the same teams, season and gym; only the time is left to pick. */
+	function copy(g: Game) {
+		add = { program_id: g.program_id, home_team_id: g.home_team_id, away_team_id: g.away_team_id ?? '', starts_at: '', venue: g.venue };
+		message = 'Copied. Pick the new date and time, then press Add game.';
+		addForm?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+		addForm?.querySelector<HTMLInputElement>('input[type="datetime-local"]')?.focus({ preventScroll: true });
+	}
+
+	async function sendRequest(g: Game) {
+		error = null;
+		try {
+			await api('POST', `/api/v1/admin/games/${g.id}/requests`, {
+				team_id: ask.team_id,
+				kind: ask.kind,
+				new_starts_at: ask.kind === 'move' && ask.new_starts_at ? fromLocalInput(ask.new_starts_at) : null,
+				new_venue: ask.kind === 'move' && ask.new_venue.trim() ? ask.new_venue : null,
+				note: ask.note
+			});
+			message = 'Request sent to the league. You can follow it in the Requests tab.';
+			editing = null;
+		} catch (e) {
+			error = explain(e);
+		}
+	}
+
+	function openScores(id: string) {
+		focus.game = id;
+		focus.tab = 'scores';
+	}
 	type Keeper = { account_id: string; email: string };
 	let keepers = $state<Keeper[]>([]);
 	let keeperEmail = $state('');
@@ -91,6 +125,8 @@
 			home_score: g.home_score?.toString() ?? '',
 			away_score: g.away_score?.toString() ?? ''
 		};
+		const mine = overview.teams.find((t) => t.id === g.home_team_id || t.id === g.away_team_id);
+		ask = { team_id: mine?.id ?? '', kind: 'move', new_starts_at: toLocalInput(g.starts_at), new_venue: '', note: '' };
 		tickets = {
 			capacity: g.ticket_capacity?.toString() ?? '',
 			max_per_order: g.max_per_order?.toString() ?? '8',
@@ -156,6 +192,7 @@
 </script>
 
 <h2>Schedule and tickets</h2>
+{#if !league}<p class="sub">You can set scorekeepers and ticket caps for your games. To move, postpone or cancel one, open it and ask the league.</p>{/if}
 {#if message}<p class="notice good" role="status">{message}</p>{/if}
 {#if error}<p class="notice bad" role="alert">{error.fields[0]?.message ?? error.message}</p>{/if}
 
@@ -180,28 +217,55 @@
 				</button>
 				{#if editing === g.id}
 					<div class="edit">
-						<div class="grid">
-							<label class="field">When <input type="datetime-local" bind:value={form.starts_at} /></label>
-							<label class="field">Where <input bind:value={form.venue} maxlength="120" /></label>
-							<label class="field">Opponent
-								<select bind:value={form.away_team_id}>
-									<option value="">To be announced</option>
-									{#each allTeams.filter((t) => t.id !== g.home_team_id) as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
-									{#if g.away_team_id && !allTeams.some((t) => t.id === g.away_team_id)}<option value={g.away_team_id}>{g.away_team}</option>{/if}
-								</select>
-							</label>
-							<label class="field">Status
-								<select bind:value={form.status}>
-									{#each Object.entries(statusLabel) as [s, label] (s)}<option value={s}>{label}</option>{/each}
-								</select>
-							</label>
-							<label class="field">{g.home_team} score <input inputmode="numeric" bind:value={form.home_score} /></label>
-							<label class="field">Opponent score <input inputmode="numeric" bind:value={form.away_score} /></label>
-						</div>
-						<p class="sub">Once a game is scored basket by basket in the scorebook, its score can only be fixed there.</p>
+						{#if league}
+							<div class="grid">
+								<label class="field">When <input type="datetime-local" bind:value={form.starts_at} /></label>
+								<label class="field">Where <input bind:value={form.venue} maxlength="120" /></label>
+								<label class="field">Opponent
+									<select bind:value={form.away_team_id}>
+										<option value="">To be announced</option>
+										{#each allTeams.filter((t) => t.id !== g.home_team_id) as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
+										{#if g.away_team_id && !allTeams.some((t) => t.id === g.away_team_id)}<option value={g.away_team_id}>{g.away_team}</option>{/if}
+									</select>
+								</label>
+								<label class="field">Status
+									<select bind:value={form.status} disabled={g.status === 'cancelled'}>
+										{#each Object.entries(statusLabel) as [s, label] (s)}<option value={s}>{label}</option>{/each}
+									</select>
+								</label>
+								<label class="field">{g.home_team} score <input inputmode="numeric" bind:value={form.home_score} /></label>
+								<label class="field">Opponent score <input inputmode="numeric" bind:value={form.away_score} /></label>
+							</div>
+							<p class="sub">
+								Moving, postponing or cancelling emails both teams’ players, parents of players under 18, and ticket buyers.
+								Cancelling refunds every ticket and can’t be undone. Once a game is scored basket by basket, fix its score in the Scores tab.
+							</p>
+							<div class="form-actions">
+								<button class="btn btn-action small" onclick={() => save(g.id)}>Save game</button>
+								<button class="btn btn-quiet small" onclick={() => copy(g)}>Copy to a new date</button>
+							</div>
+						{:else if g.status === 'scheduled' || g.status === 'postponed'}
+							<h3>Ask the league for a change</h3>
+							<p class="sub">Only the league moves, postpones or cancels games. Your request goes to them; their answer shows in the Requests tab.</p>
+							<div class="grid">
+								<label class="field">What you’d like
+									<select bind:value={ask.kind}>
+										<option value="move">Move it</option>
+										<option value="postpone">Postpone it</option>
+										<option value="cancel">Cancel it</option>
+									</select>
+								</label>
+								{#if ask.kind === 'move'}
+									<label class="field">New date and time <input type="datetime-local" bind:value={ask.new_starts_at} /></label>
+									<label class="field">New place (if different) <input bind:value={ask.new_venue} maxlength="120" /></label>
+								{/if}
+							</div>
+							<label class="field">Why? (required) <input bind:value={ask.note} maxlength="500" placeholder="Our gym is booked that night" /></label>
+							<div class="form-actions"><button class="btn btn-action small" disabled={ask.note.trim().length < 3} onclick={() => sendRequest(g)}>Send request</button></div>
+						{/if}
 						<div class="form-actions">
-							<button class="btn btn-action small" onclick={() => save(g.id)}>Save game</button>
 							<a class="btn btn-gold small" href={scoreHref(g.id)}>Open the scorebook</a>
+							{#if g.status === 'live' || g.status === 'final'}<button class="btn btn-quiet small" onclick={() => openScores(g.id)}>Points history</button>{/if}
 							<a class="btn btn-quiet small" href={gameHref(g.id)}>Public game page</a>
 						</div>
 						<h3>Scorekeepers</h3>
@@ -232,7 +296,8 @@
 	</ul>
 {/if}
 
-<form class="add" onsubmit={create}>
+{#if league}
+<form class="add" onsubmit={create} bind:this={addForm}>
 	<h3>Add a game</h3>
 	<div class="grid">
 		<label class="field">Season
@@ -244,7 +309,7 @@
 		<label class="field">Home team
 			<select bind:value={add.home_team_id} required>
 				<option value="" disabled>Choose</option>
-				{#each overview.teams as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
+				{#each allTeams as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
 			</select>
 		</label>
 		<label class="field">Opponent
@@ -258,3 +323,4 @@
 	</div>
 	<div class="form-actions"><button class="btn btn-action small">Add game</button></div>
 </form>
+{/if}

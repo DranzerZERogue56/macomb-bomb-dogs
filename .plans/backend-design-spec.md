@@ -607,7 +607,7 @@ Three views of the same games and teams (Ben's choices, 2026-12-22):
 | Schedule (`/schedule`) | Every game, filter by team, live scores | Same | Same, plus a link to the scorebook |
 | Game (`/game?id=`) | Scoreboard, quarter by quarter, box score; refreshes every 5 s while live | Whole names for their own team, their row marked | "Open the scorebook" |
 | Team (`/team?slug=`) | Roster: first name + last initial, number, position, small stat sheet (PTS, PPG, FT, 2PT, 3PT); games and results | Whole teammate names, "Your season", team notes, "I'm in / I'm out" for upcoming games | Who's in and out by name, post and delete notes, scorebook links |
-| Scorebook (`/score?game=`) | Not available | Not available | +1 / +2 / +3 per player (or "Team"), quarters, end game, undo; admins can reopen a final game |
+| Scorebook (`/score?game=`) | Not available | Not available | +1 / +2 / +3 per player (or "Team"), quarters, end game, undo; league admins can reopen a final game (§13e) |
 
 **Who keeps score:** a scorekeeper handed that game by an admin (needs a confirmed account), either team's admins, or league admins. Admins must have passed two-step login in this session; volunteer scorekeepers don't need it, because they can only touch that one game's score.
 
@@ -622,6 +622,33 @@ Three views of the same games and teams (Ben's choices, 2026-12-22):
 **Tests:** `crates/server/tests/game_day.rs` covers guest privacy, who can score, bad baskets, 120 random taps and undos from two scorers checked against the database's sum, retries counting once, the database refusing edits even from the app login, and notes and answers staying inside the team. `domain::game` has random-input tests (5,000 cases each).
 
 **Sample data (dev only):** `db/sample-game-day.sql`.
+
+## 13e. League schedule tools: desk, calendar, builder, requests, score fixes (built 2026-12-22)
+
+Ben's choices (2026-12-22): all four tools; **the league builds, teams request**; **only league admins fix scores after a game, with a reason**; a moved, postponed or cancelled game **emails both teams' players (and guardians of players under 18) and ticket buyers**; **cancelled games refund their tickets** through Stripe, moved or postponed games keep them.
+
+| Admin tab | League admins | Team admins |
+|---|---|---|
+| Game day | One day's games: status, score, quarter, scorekeepers; start, end, postpone | Same for their games; start and end only |
+| Calendar | Month or week; clashes flagged (a team twice in one day, one gym with two games under 90 minutes apart) | Their games only |
+| Schedule | Add, edit, copy to a new date; moving, postponing or cancelling tells everyone | Scorekeepers and ticket caps; "Ask the league for a change" |
+| Scores | Every basket (undone ones too), who and when, every fix and its reason; fix a basket's player, team, points or quarter, take one off, add a missed one | History only |
+| Requests | Approve (the change happens and people are told) or decline, with an optional answer | Their requests and the league's answers |
+| Season builder | Round robin from the teams, nights and game times; change any game, check clashes again, save all at once; postpone a whole night | Not shown |
+
+**Rules, checked twice (server, then database):**
+- Games: row security now lets only league admins add or change games (`games_add`, `games_change`). Clock moves and scoring still go through their own checked functions.
+- A cancelled game stays cancelled (trigger `games_check_status`). Cancelling needs a two-step code from the last 15 minutes, because it moves money.
+- Reopening a finished game is league-only (`lba_game_clock`, and `ClockAction::league_only`).
+- Score fixes run in one database function, `lba_correct_basket`: league admin only, live or finished games only, the wrong basket is marked void and the right one added, and the reason (3–300 characters) is saved in `score_corrections`, which can never be edited or deleted. Baskets on a finished game can't change any other way, even from the app login with the "fixing" switch set by hand.
+- Change requests: one waiting request per team per game; only the team's admins can ask, only for that team's upcoming games; only the answer can change, once. A "move" must change the time or the place.
+- Telling people: the change and its email job (`notify_game_change`) are saved in the same transaction, so emails go out exactly when a change happens. Score and quarter changes don't email anyone.
+- Refunds for a cancelled game (`refund_game_tickets`): only each order's ticket lines for that game, never more than is left unrefunded. The amount is saved in `game_refunds` before Stripe is asked, so a retry asks Stripe for the very same refund with the same key, and Stripe refunds once. The money is recorded in the ledger when Stripe confirms it (Stripe is the source of truth); the built-in test stand-in records it at once.
+- Days are counted in the league's time zone, America/Detroit, the same zone ticket names use.
+
+**Pure rules with random-input tests (`domain::schedule`):** every pair meets once a round; two rounds host every team once; no team twice a night; home and away differ by at most one; too few game times is an error, never a dropped game; copied games always clash and spread-out games never do.
+
+**Tests:** `crates/server/tests/schedule.rs`: team admins can't change games (server and database), ask instead, one request at a time, league approves and players plus a guardian are emailed, a whole night postponed; a cancelled game refunds only its $45 of tickets, once, even when the job runs again, and stays cancelled; only the league fixes points, never without a reason, never into an unplayed quarter or onto the other team's player, and the history keeps every basket and reason; the builder pairs four teams over three nights, flags a gym clash with an existing game, refuses too few times, saves all or nothing.
 
 ## 14. Decisions
 

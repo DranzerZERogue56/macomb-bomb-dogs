@@ -2,6 +2,11 @@
 	// The admin area. Every change is checked by the server and again by the
 	// database; this page only shows what the server says this admin may do.
 	import Admins from '#lib/admin/Admins.svelte';
+	import Builder from '#lib/admin/Builder.svelte';
+	import Calendar from '#lib/admin/Calendar.svelte';
+	import Desk from '#lib/admin/Desk.svelte';
+	import Requests from '#lib/admin/Requests.svelte';
+	import Scores from '#lib/admin/Scores.svelte';
 	import Forms from '#lib/admin/Forms.svelte';
 	import Games from '#lib/admin/Games.svelte';
 	import Orders from '#lib/admin/Orders.svelte';
@@ -10,20 +15,25 @@
 	import Programs from '#lib/admin/Programs.svelte';
 	import Roster from '#lib/admin/Roster.svelte';
 	import Teams from '#lib/admin/Teams.svelte';
-	import { fresh, type Overview } from '#lib/admin/shared.svelte.ts';
+	import { focus, fresh, type Overview } from '#lib/admin/shared.svelte.ts';
 	import { api, ApiError, loadMe } from '#lib/http.ts';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 
 	let overview = $state<Overview | null>(null);
 	let blocked = $state('');
-	let tab = $state('schedule');
+	let tab = $state('desk');
 	let code = $state('');
 	let codeError = $state('');
 	let codeDone = $state(false);
 
 	const tabs = $derived([
+		{ id: 'desk', label: 'Game day' },
+		{ id: 'calendar', label: 'Calendar' },
 		{ id: 'schedule', label: 'Schedule' },
+		{ id: 'scores', label: 'Scores' },
+		{ id: 'requests', label: 'Requests' },
+		...(overview?.is_league_admin ? [{ id: 'builder', label: 'Season builder' }] : []),
 		{ id: 'roster', label: 'Roster' },
 		{ id: 'teams', label: 'Teams' },
 		{ id: 'photos', label: 'Photos' },
@@ -54,6 +64,14 @@
 		await reload();
 		const fromHash = location.hash.slice(1);
 		if (fromHash) tab = fromHash;
+	});
+
+	// Another tab asked to open this one (Schedule -> Scores on a game).
+	$effect(() => {
+		if (focus.tab) {
+			pick(focus.tab);
+			focus.tab = '';
+		}
 	});
 
 	function pick(id: string) {
@@ -115,7 +133,12 @@
 
 		<div id="panel" class="panel glass" role="tabpanel" aria-labelledby="tab-{tab}">
 			{#key tab}
-				{#if tab === 'schedule'}<Games {overview} />
+				{#if tab === 'desk'}<Desk />
+				{:else if tab === 'calendar'}<Calendar />
+				{:else if tab === 'schedule'}<Games {overview} />
+				{:else if tab === 'scores'}<Scores />
+				{:else if tab === 'requests'}<Requests />
+				{:else if tab === 'builder'}<Builder {overview} />
 				{:else if tab === 'roster'}<Roster {overview} />
 				{:else if tab === 'teams'}<Teams {overview} {reload} />
 				{:else if tab === 'photos'}<Photos {overview} />
