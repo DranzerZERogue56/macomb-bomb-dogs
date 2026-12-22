@@ -314,7 +314,7 @@ async fn injection_is_harmless() {
 
     assert_eq!(
         db.count("SELECT count(*) FROM teams").await,
-        1,
+        6,
         "tables still there"
     );
 }

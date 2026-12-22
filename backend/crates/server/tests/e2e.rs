@@ -24,7 +24,14 @@ async fn health_and_public_reads() {
 
     let (r, h) = s.get("/api/v1/teams").await;
     assert_eq!(r.status, 200);
-    assert_eq!(r.body["teams"][0]["name"], "Macomb Bomb Dogs");
+    let teams = r.body["teams"].as_array().unwrap();
+    assert_eq!(teams.len(), 6);
+    assert_eq!(teams[0]["name"], "Gary Bulldogs", "teams are listed A to Z");
+    assert!(
+        teams
+            .iter()
+            .any(|t| t["slug"] == "macomb-bomb-dogs" && t["accent_hex"] == "#1E6FD9")
+    );
     assert_eq!(h["cache-control"], "public, max-age=60, s-maxage=60");
 
     let (r, _) = s.get("/api/v1/games/next").await;

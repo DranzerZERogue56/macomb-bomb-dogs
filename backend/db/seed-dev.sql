@@ -1,8 +1,13 @@
 -- Sample data for building and testing only. Never run against the live database.
 -- The form texts below are placeholders: the league's real waiver wording comes from Ben.
 
-INSERT INTO teams (id, slug, name) VALUES
-  ('01940000-0000-7000-8000-000000000001', 'macomb-bomb-dogs', 'Macomb Bomb Dogs');
+INSERT INTO teams (id, slug, name, accent_hex) VALUES
+  ('01940000-0000-7000-8000-000000000001', 'macomb-bomb-dogs', 'Macomb Bomb Dogs', '#1E6FD9'),
+  ('01940000-0000-7000-8000-000000000002', 'midwest-falcons', 'Midwest Falcons', '#1F4FD1'),
+  ('01940000-0000-7000-8000-000000000003', 'gary-bulldogs', 'Gary Bulldogs', '#D7261E'),
+  ('01940000-0000-7000-8000-000000000004', 'quad-city-showtime', 'Quad City Showtime', '#1565D8'),
+  ('01940000-0000-7000-8000-000000000005', 'remember-the-game', 'Remember The Game', '#A9ADB3'),
+  ('01940000-0000-7000-8000-000000000006', 'illinois-gold-bulls', 'Illinois Gold Bulls', '#D4A017');
 
 INSERT INTO programs (id, kind, slug, name, status, starts_on,
                       registration_opens_at, registration_closes_at, fee_cents, capacity, spots_left)
