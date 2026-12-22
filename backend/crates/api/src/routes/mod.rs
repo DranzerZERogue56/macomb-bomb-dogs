@@ -4,7 +4,7 @@ use crate::{AppError, AppState};
 use axum::error_handling::HandleErrorLayer;
 use axum::extract::DefaultBodyLimit;
 use axum::http::{HeaderName, HeaderValue, Method, header};
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post, put};
 use axum::{Router, middleware};
 use tower::ServiceBuilder;
 use tower_http::cors::{AllowOrigin, CorsLayer};
@@ -12,6 +12,8 @@ use tower_http::limit::RequestBodyLimitLayer;
 use tower_http::set_header::SetResponseHeaderLayer;
 use tower_http::trace::TraceLayer;
 
+mod accounts;
+mod admin;
 mod contact;
 mod guardian;
 mod health;
@@ -22,8 +24,10 @@ mod shared;
 pub fn router(state: AppState) -> Router {
     let limits = state.config.limits.clone();
 
-    let api = Router::new()
+    // JSON routes: 32 KB bodies at most.
+    let json_routes = Router::new()
         .route("/teams", get(public::teams))
+        .route("/teams/{slug}/photos", get(admin::team_photos))
         .route("/games", get(public::games))
         .route("/games/next", get(public::next_game))
         .route("/programs", get(public::programs))
@@ -33,6 +37,69 @@ pub fn router(state: AppState) -> Router {
         .route("/guardian/view", post(guardian::view))
         .route("/guardian/consent", post(guardian::consent))
         .route("/contact", post(contact::create))
+        // accounts and logins
+        .route("/accounts", post(accounts::create))
+        .route("/accounts/verify", post(accounts::verify))
+        .route("/accounts/password-reset", post(accounts::reset_request))
+        .route(
+            "/accounts/password-reset/confirm",
+            post(accounts::reset_confirm),
+        )
+        .route("/session", post(accounts::login))
+        .route("/session/end", post(accounts::logout))
+        .route("/session/two-step", post(accounts::two_step))
+        .route("/me", get(accounts::me))
+        .route("/me/two-step/setup", post(accounts::setup))
+        .route("/me/two-step/enable", post(accounts::enable))
+        .route(
+            "/me/two-step/recovery-codes",
+            post(accounts::new_recovery_codes),
+        )
+        // admin area
+        .route("/admin/overview", get(admin::overview))
+        .route("/admin/teams", post(admin::create_team))
+        .route("/admin/teams/{id}", put(admin::update_team))
+        .route(
+            "/admin/teams/{id}/roster",
+            get(admin::roster).post(admin::add_player),
+        )
+        .route("/admin/roster/{id}", delete(admin::remove_player))
+        .route("/admin/games", get(admin::games).post(admin::create_game))
+        .route("/admin/games/{id}", put(admin::update_game))
+        .route("/admin/games/{id}/tickets", put(admin::set_tickets))
+        .route(
+            "/admin/products",
+            get(admin::products).post(admin::create_product),
+        )
+        .route("/admin/products/{id}", put(admin::update_product))
+        .route(
+            "/admin/programs",
+            get(admin::programs).post(admin::create_program),
+        )
+        .route("/admin/programs/{id}", put(admin::update_program))
+        .route(
+            "/admin/programs/{id}/documents",
+            put(admin::set_required_documents),
+        )
+        .route(
+            "/admin/documents",
+            get(admin::documents).post(admin::publish_document),
+        )
+        .route("/admin/admins", get(admin::admins).post(admin::grant))
+        .route("/admin/admins/{id}", delete(admin::revoke))
+        .route("/admin/photos/{id}", delete(admin::delete_photo))
+        .layer(DefaultBodyLimit::max(limits.body_limit_bytes))
+        .layer(RequestBodyLimitLayer::new(limits.body_limit_bytes));
+
+    // The photo upload: the only route with a large body.
+    let photo_limit = limits.photo_max_bytes;
+    let upload_routes = Router::new()
+        .route("/admin/teams/{id}/photos", post(admin::upload_photo))
+        .layer(DefaultBodyLimit::max(photo_limit))
+        .layer(RequestBodyLimitLayer::new(photo_limit));
+
+    let api = json_routes
+        .merge(upload_routes)
         .fallback(|| async { AppError::NotFound("Not found.") })
         .layer(middleware::from_fn_with_state(state.clone(), mw::ip_limit))
         .layer(middleware::from_fn_with_state(
@@ -48,11 +115,14 @@ pub fn router(state: AppState) -> Router {
         .collect();
     let cors = CorsLayer::new()
         .allow_origin(AllowOrigin::list(origins))
-        .allow_methods([Method::GET, Method::POST])
+        .allow_methods([Method::GET, Method::POST, Method::PUT, Method::DELETE])
         .allow_headers([
             header::CONTENT_TYPE,
             HeaderName::from_static("idempotency-key"),
+            HeaderName::from_static("x-csrf-token"),
         ])
+        // Lets our own pages send the login cookie (only to the listed sites).
+        .allow_credentials(true)
         .expose_headers([HeaderName::from_static("x-request-id")])
         .max_age(std::time::Duration::from_secs(600));
 
@@ -93,10 +163,10 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/healthz", get(health::alive))
         .route("/readyz", get(health::ready))
+        .route("/media/{key}", get(admin::media_file))
         .nest("/api/v1", api)
         .fallback(|| async { AppError::NotFound("Not found.") })
         .layer(DefaultBodyLimit::max(limits.body_limit_bytes))
-        .layer(RequestBodyLimitLayer::new(limits.body_limit_bytes))
         .layer(middleware::from_fn(mw::json_errors))
         .layer(cors)
         .layer(headers)

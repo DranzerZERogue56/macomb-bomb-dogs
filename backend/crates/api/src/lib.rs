@@ -3,11 +3,14 @@
 //! protection, CORS, security headers, cross-site check, rate limit, exact
 //! request shape, checked types, permission check, one transaction, reply shape.
 pub mod config;
+pub mod crypto;
 pub mod error;
 pub mod extract;
 pub mod idempotent;
+pub mod media;
 pub mod middleware;
 pub mod routes;
+pub mod session;
 pub mod state;
 pub mod tokens;
 pub mod turnstile;

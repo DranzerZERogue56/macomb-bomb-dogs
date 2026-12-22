@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO ticket_inventory (game_id, capacity, available, max_per_order, price_cents)\n         VALUES ($1, $2, $2, $3, $4)\n         ON CONFLICT (game_id) DO UPDATE\n           SET capacity = EXCLUDED.capacity,\n               available = ticket_inventory.available + (EXCLUDED.capacity - ticket_inventory.capacity),\n               max_per_order = EXCLUDED.max_per_order,\n               price_cents = EXCLUDED.price_cents\n           WHERE ticket_inventory.capacity - ticket_inventory.available <= EXCLUDED.capacity\n         RETURNING capacity, available",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "capacity",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "available",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Int4",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "ac57e563f2add09728da88fe1906e421d62ef4deee76268855828eebabc15cc1"
+}

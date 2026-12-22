@@ -13,6 +13,13 @@ pub struct AppState {
     pub config: Arc<Config>,
     pub turnstile: Turnstile,
     pub ip_limiter: Arc<DefaultKeyedRateLimiter<IpAddr>>,
+    /// At most 4 password checks at once per server: each uses 19 MiB and
+    /// ~50 ms of a CPU core, so this caps memory and keeps the server
+    /// responsive during a login flood (design C1).
+    pub password_slots: Arc<tokio::sync::Semaphore>,
+    /// At most 2 photo decodes at once per server (each can use up to 256 MiB).
+    pub image_slots: Arc<tokio::sync::Semaphore>,
+    pub media: crate::media::MediaStore,
 }
 
 impl AppState {
@@ -22,11 +29,15 @@ impl AppState {
         let per_sec = NonZeroU32::new(config.limits.per_ip_per_second).unwrap_or(NonZeroU32::MIN);
         let burst = NonZeroU32::new(config.limits.per_ip_burst).unwrap_or(NonZeroU32::MIN);
         let limiter = RateLimiter::keyed(Quota::per_second(per_sec).allow_burst(burst));
+        let media = crate::media::MediaStore::Local(config.media_dir.clone());
         Self {
             pools,
             config: Arc::new(config),
             turnstile,
             ip_limiter: Arc::new(limiter),
+            password_slots: Arc::new(tokio::sync::Semaphore::new(4)),
+            image_slots: Arc::new(tokio::sync::Semaphore::new(2)),
+            media,
         }
     }
 }

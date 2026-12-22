@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO programs (id, kind, slug, name, status, starts_on, registration_opens_at, registration_closes_at,\n                               fee_cents, capacity, spots_left)\n         VALUES ($1, ($2::text)::program_kind, $3, $4, ($5::text)::program_status, $6, $7, $8, $9, $10, $10)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Date",
+        "Timestamptz",
+        "Timestamptz",
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "47f06b7c9fa5a1b3300ae160276679bbfce709fb10a16d24eadcb66ac8bdadb5"
+}

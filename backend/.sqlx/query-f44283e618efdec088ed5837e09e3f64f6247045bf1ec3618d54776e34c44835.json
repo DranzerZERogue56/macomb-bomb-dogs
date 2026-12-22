@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO roster_entries (id, team_id, program_id, person_id, jersey_number)\n         SELECT $1, $2, r.program_id, r.person_id, $4\n         FROM registrations r\n         WHERE r.id = $3 AND r.status = 'confirmed' AND r.person_id IS NOT NULL\n         RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Int2"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f44283e618efdec088ed5837e09e3f64f6247045bf1ec3618d54776e34c44835"
+}

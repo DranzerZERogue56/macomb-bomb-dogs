@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE mfa_totp SET last_used_step = $2,\n                enabled_at = CASE WHEN $3 THEN coalesce(enabled_at, now()) ELSE enabled_at END\n         WHERE account_id = $1 AND last_used_step < $2 AND (enabled_at IS NOT NULL OR $3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1cdbe24f2a9c98cf0d4fb81b7a14b0d0cad2f45f81c3e83003160ac0cd50b733"
+}

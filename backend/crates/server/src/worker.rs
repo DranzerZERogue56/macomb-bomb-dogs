@@ -9,6 +9,8 @@ use uuid::Uuid;
 
 const CONFIRM_LINK_SECS: i32 = 24 * 3600;
 const GUARDIAN_LINK_SECS: i32 = 7 * 24 * 3600;
+const VERIFY_ACCOUNT_SECS: i32 = 24 * 3600;
+const RESET_PASSWORD_SECS: i32 = 3600;
 
 #[derive(Clone)]
 pub struct Worker {
@@ -37,6 +39,7 @@ impl Worker {
                 db::jobs::SEND_CONFIRM_LINK => self.send_confirm_link(&job.payload).await,
                 db::jobs::SEND_GUARDIAN_LINK => self.send_guardian_link(&job.payload).await,
                 db::jobs::NOTIFY_CONTACT => self.notify_contact(&job.payload).await,
+                db::jobs::SEND_ACCOUNT_LINK => self.send_account_link(&job.payload).await,
                 other => Err(format!("unknown job kind {other}")),
             };
             match result {
@@ -75,6 +78,7 @@ impl Worker {
         db::jobs::requeue_stale(&self.pools.write).await?;
         db::idempotency::delete_old(&self.pools.write).await?;
         db::rate_limit::delete_old(&self.pools.write).await?;
+        db::accounts::delete_expired_sessions(&self.pools.write).await?;
         Ok(())
     }
 
@@ -151,6 +155,79 @@ impl Worker {
                     "Hi {},\n\n{} has signed up for {} and listed you as their parent or guardian. Players under 18 need your consent and signature:\n\n{}/guardian#{}\n\nThis link works once and expires in 7 days.\n\nLiberty Basketball Association",
                     guardian.full_name, reg.full_name, reg.program_name, self.site_url, token
                 ),
+            })
+            .await
+    }
+
+    /// Account emails: confirm email, reset password, or "you already have an
+    /// account" (sent instead of a second confirm, so sign-up never reveals
+    /// whether an email is registered).
+    async fn send_account_link(&self, payload: &serde_json::Value) -> Result<(), String> {
+        let account = payload
+            .get("account_id")
+            .and_then(|v| v.as_str())
+            .and_then(|s| Uuid::parse_str(s).ok())
+            .map(domain::ids::AccountId::from_uuid)
+            .ok_or("payload has no account_id")?;
+        let purpose = payload
+            .get("purpose")
+            .and_then(|v| v.as_str())
+            .ok_or("payload has no purpose")?;
+        let (link_purpose, secs, path) = match purpose {
+            "verify_account" => (
+                db::accounts::VERIFY_ACCOUNT,
+                VERIFY_ACCOUNT_SECS,
+                "account/verify",
+            ),
+            "reset_password" | "already_registered" => (
+                db::accounts::RESET_PASSWORD,
+                RESET_PASSWORD_SECS,
+                "account/reset",
+            ),
+            other => return Err(format!("unknown account email {other}")),
+        };
+        let mut tx = self.pools.write.begin().await.map_err(|e| e.to_string())?;
+        let Some(email) = db::accounts::email_of(&mut *tx, account)
+            .await
+            .map_err(|e| e.to_string())?
+        else {
+            return Ok(());
+        };
+        // Only the newest link of each kind works.
+        db::accounts::retire_links(&mut tx, account, link_purpose)
+            .await
+            .map_err(|e| e.to_string())?;
+        let (token, hash) = new_token();
+        db::accounts::create_link(&mut tx, link_purpose, account, &hash, secs)
+            .await
+            .map_err(|e| e.to_string())?;
+        tx.commit().await.map_err(|e| e.to_string())?;
+        let link = format!("{}/{path}#{token}", self.site_url);
+        let (subject, body) = match purpose {
+            "verify_account" => (
+                "Confirm your LBA account".to_owned(),
+                format!(
+                    "Hi,\n\nPlease confirm your email to finish creating your LBA account:\n\n{link}\n\nThis link works once and expires in 24 hours. If you didn't create an account, you can ignore this email.\n\nLiberty Basketball Association"
+                ),
+            ),
+            "already_registered" => (
+                "You already have an LBA account".to_owned(),
+                format!(
+                    "Hi,\n\nSomeone tried to create an LBA account with this email, but you already have one. If it was you and you've forgotten your password, you can set a new one here:\n\n{link}\n\nThis link works once and expires in 1 hour. If it wasn't you, you can ignore this email; your account is unchanged.\n\nLiberty Basketball Association"
+                ),
+            ),
+            _ => (
+                "Reset your LBA password".to_owned(),
+                format!(
+                    "Hi,\n\nUse this link to set a new password:\n\n{link}\n\nThis link works once and expires in 1 hour. Setting a new password logs you out everywhere. If you didn't ask for this, you can ignore this email.\n\nLiberty Basketball Association"
+                ),
+            ),
+        };
+        self.mailer
+            .send(OutgoingEmail {
+                to: email,
+                subject,
+                body,
             })
             .await
     }

@@ -1,8 +1,10 @@
 //! Reads every setting from environment variables (design S2) and refuses
 //! unsafe combinations before the server starts.
 use crate::mailer::Mailer;
+use api::config::SecretKey;
 use api::turnstile::Turnstile;
 use api::{Config, Environment, Limits};
+use base64::Engine;
 
 #[derive(Debug, Clone)]
 pub struct Settings {
@@ -25,6 +27,30 @@ fn var(name: &str) -> Option<String> {
 
 fn need(name: &str) -> Result<String, String> {
     var(name).ok_or_else(|| format!("setting {name} is missing"))
+}
+
+/// Used only when APP_ENV=dev and no key is set. Production refuses it.
+const DEV_MFA_KEY: [u8; 32] = *b"dev-only-mfa-key-not-for-real-01";
+
+fn mfa_key(environment: Environment) -> Result<SecretKey, String> {
+    match var("MFA_ENCRYPTION_KEY") {
+        Some(v) => {
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(v.trim())
+                .map_err(|_| "MFA_ENCRYPTION_KEY must be base64".to_owned())?;
+            let key: [u8; 32] = bytes.try_into().map_err(|_| {
+                "MFA_ENCRYPTION_KEY must be 32 bytes (44 base64 characters)".to_owned()
+            })?;
+            if key == DEV_MFA_KEY && environment == Environment::Production {
+                return Err("production can't use the development MFA key".into());
+            }
+            Ok(SecretKey(key))
+        }
+        None if environment == Environment::Production => Err(
+            "production needs MFA_ENCRYPTION_KEY (make one with: openssl rand -base64 32)".into(),
+        ),
+        None => Ok(SecretKey(DEV_MFA_KEY)),
+    }
 }
 
 fn number<T: std::str::FromStr>(name: &str, default: T) -> Result<T, String> {
@@ -68,6 +94,8 @@ impl Settings {
                 allowed_origins,
                 public_site_url: need("PUBLIC_SITE_URL")?,
                 trust_cf_connecting_ip: var("TRUST_CF_CONNECTING_IP").as_deref() == Some("true"),
+                mfa_key: mfa_key(environment)?,
+                media_dir: var("MEDIA_DIR").unwrap_or_else(|| "./media".into()).into(),
                 limits: if var("RELAXED_LIMITS").as_deref() == Some("true") {
                     relaxed()
                 } else {
@@ -131,6 +159,11 @@ fn relaxed() -> Limits {
         contact_per_email_per_hour: 100_000,
         contact_per_ip_per_hour: 100_000,
         link_per_ip_per_hour: 100_000,
+        account_create_per_ip_per_hour: 100_000,
+        reset_per_email_per_hour: 100_000,
+        login_per_account_per_15_min: 100_000,
+        login_per_ip_per_15_min: 100_000,
+        two_step_per_account_per_15_min: 100_000,
         ..Limits::default()
     }
 }

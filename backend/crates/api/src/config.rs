@@ -19,6 +19,12 @@ pub struct Limits {
     pub contact_per_email_per_hour: i32,
     pub contact_per_ip_per_hour: i32,
     pub link_per_ip_per_hour: i32,
+    pub account_create_per_ip_per_hour: i32,
+    pub reset_per_email_per_hour: i32,
+    pub login_per_account_per_15_min: i32,
+    pub login_per_ip_per_15_min: i32,
+    pub two_step_per_account_per_15_min: i32,
+    pub photo_max_bytes: usize,
     pub max_in_flight: usize,
     pub request_timeout: Duration,
     pub body_limit_bytes: usize,
@@ -34,6 +40,12 @@ impl Default for Limits {
             contact_per_email_per_hour: 3,
             contact_per_ip_per_hour: 20,
             link_per_ip_per_hour: 60,
+            account_create_per_ip_per_hour: 20,
+            reset_per_email_per_hour: 3,
+            login_per_account_per_15_min: 10,
+            login_per_ip_per_15_min: 30,
+            two_step_per_account_per_15_min: 6,
+            photo_max_bytes: 10 * 1024 * 1024,
             max_in_flight: 512,
             request_timeout: Duration::from_secs(10),
             body_limit_bytes: 32 * 1024,
@@ -53,4 +65,18 @@ pub struct Config {
     /// Trust Cloudflare's visitor-IP header. Only true behind Cloudflare (design U10).
     pub trust_cf_connecting_ip: bool,
     pub limits: Limits,
+    /// Key that encrypts authenticator-app secrets (design §9). Server-only.
+    pub mfa_key: SecretKey,
+    /// Where uploaded photos are kept until Cloudflare R2 (Phase 5).
+    pub media_dir: std::path::PathBuf,
+}
+
+/// A 32-byte key that never shows up in logs or debug output.
+#[derive(Clone)]
+pub struct SecretKey(pub [u8; 32]);
+
+impl std::fmt::Debug for SecretKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SecretKey(***)")
+    }
 }

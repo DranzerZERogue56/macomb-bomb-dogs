@@ -107,6 +107,11 @@ pub fn loose_limits() -> Limits {
         contact_per_email_per_hour: 100_000,
         contact_per_ip_per_hour: 100_000,
         link_per_ip_per_hour: 100_000,
+        account_create_per_ip_per_hour: 100_000,
+        reset_per_email_per_hour: 100_000,
+        login_per_account_per_15_min: 100_000,
+        login_per_ip_per_15_min: 100_000,
+        two_step_per_account_per_15_min: 100_000,
         ..Limits::default()
     }
 }
@@ -136,6 +141,8 @@ pub async fn server_with(
         public_site_url: ORIGIN.into(),
         trust_cf_connecting_ip: false,
         limits,
+        mfa_key: api::config::SecretKey([7u8; 32]),
+        media_dir: std::env::temp_dir().join(format!("lba-media-{}", uuid::Uuid::now_v7())),
     };
     let state = server::state(pools.clone(), config, turnstile);
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -252,4 +259,208 @@ pub fn minor(email: &str, guardian_email: &str) -> Value {
 
 pub fn key() -> Uuid {
     Uuid::now_v7()
+}
+
+// ---------- logins ----------
+
+pub const PASSWORD: &str = "Bomb Dogs win at home!";
+pub const BOMB_DOGS: &str = "01940000-0000-7000-8000-000000000001";
+
+/// A logged-in browser: its session cookie and form token.
+pub struct User<'a> {
+    pub srv: &'a TestServer,
+    pub cookie: String,
+    pub csrf: String,
+    /// The authenticator secret, once two-step login is on.
+    pub totp_secret: Option<Vec<u8>>,
+}
+
+fn session_cookie(headers: &reqwest::header::HeaderMap) -> Option<String> {
+    headers
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .find(|v| v.starts_with("__Host-lba_session=") && !v.contains("Max-Age=0"))
+        .and_then(|v| v.split(';').next())
+        .map(str::to_owned)
+}
+
+impl TestServer {
+    /// Creates an account and confirms its email.
+    pub async fn verified_account(&self, email: &str) {
+        let r = self
+            .post(
+                "/api/v1/accounts",
+                &json!({ "email": email, "password": PASSWORD, "turnstile_token": "t" }),
+                key(),
+            )
+            .await;
+        assert_eq!(r.status, 202, "{}", r.body);
+        self.drain_jobs().await;
+        let token = self.token_for(email, "/account/verify#");
+        let r = self
+            .post("/api/v1/accounts/verify", &json!({ "token": token }), key())
+            .await;
+        assert_eq!(r.status, 200, "{}", r.body);
+    }
+
+    pub async fn login(&self, email: &str, password: &str) -> (Reply, Option<User<'_>>) {
+        let r = self
+            .client
+            .post(format!("{}/api/v1/session", self.base))
+            .header("origin", ORIGIN)
+            .json(&json!({ "email": email, "password": password }))
+            .send()
+            .await
+            .unwrap();
+        let cookie = session_cookie(r.headers());
+        let status = r.status().as_u16();
+        let body: Value = r.json().await.unwrap_or(Value::Null);
+        let user = cookie.map(|cookie| User {
+            srv: self,
+            cookie,
+            csrf: body["csrf_token"].as_str().unwrap_or("").to_owned(),
+            totp_secret: None,
+        });
+        (Reply { status, body }, user)
+    }
+}
+
+impl User<'_> {
+    pub async fn send(
+        &mut self,
+        method: reqwest::Method,
+        path: &str,
+        body: Option<&Value>,
+    ) -> Reply {
+        self.send_with(
+            method,
+            path,
+            body.map(|b| b.to_string().into_bytes()),
+            "application/json",
+            &[],
+        )
+        .await
+    }
+
+    pub async fn send_with(
+        &mut self,
+        method: reqwest::Method,
+        path: &str,
+        body: Option<Vec<u8>>,
+        content_type: &str,
+        extra: &[(&str, &str)],
+    ) -> Reply {
+        let idem = key().to_string();
+        for _ in 0..20 {
+            let mut req = self
+                .srv
+                .client
+                .request(method.clone(), format!("{}{}", self.srv.base, path))
+                .header("origin", ORIGIN)
+                .header("cookie", &self.cookie)
+                .header("x-csrf-token", &self.csrf)
+                .header("idempotency-key", &idem);
+            for (k, v) in extra {
+                req = req.header(*k, *v);
+            }
+            if let Some(b) = &body {
+                req = req.header("content-type", content_type).body(b.clone());
+            }
+            let r = req.send().await.unwrap();
+            if let Some(c) = session_cookie(r.headers()) {
+                self.cookie = c;
+            }
+            let status = r.status().as_u16();
+            let body: Value = r.json().await.unwrap_or(Value::Null);
+            if let Some(t) = body["csrf_token"].as_str() {
+                self.csrf = t.to_owned();
+            }
+            if status != 503 {
+                return Reply { status, body };
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        panic!("still busy after 20 tries");
+    }
+
+    pub async fn get(&mut self, path: &str) -> Reply {
+        self.send(reqwest::Method::GET, path, None).await
+    }
+    pub async fn post(&mut self, path: &str, body: &Value) -> Reply {
+        self.send(reqwest::Method::POST, path, Some(body)).await
+    }
+    pub async fn put(&mut self, path: &str, body: &Value) -> Reply {
+        self.send(reqwest::Method::PUT, path, Some(body)).await
+    }
+    pub async fn delete(&mut self, path: &str) -> Reply {
+        self.send(reqwest::Method::DELETE, path, Some(&json!({})))
+            .await
+    }
+
+    /// The current code from the authenticator app, `ahead` steps ahead
+    /// (the server accepts one step of clock drift).
+    pub fn code(&self, ahead: u64) -> String {
+        let secret = self.totp_secret.as_ref().expect("two-step is on");
+        let now = u64::try_from(time::OffsetDateTime::now_utc().unix_timestamp()).unwrap() / 30;
+        format!(
+            "{:06}",
+            api::crypto::totp_at_step(secret, now + ahead).unwrap()
+        )
+    }
+
+    /// Turns on two-step login; returns the recovery codes.
+    pub async fn enable_two_step(&mut self) -> Vec<String> {
+        let r = self.post("/api/v1/me/two-step/setup", &json!({})).await;
+        assert_eq!(r.status, 200, "{}", r.body);
+        assert!(r.body["qr_svg"].as_str().unwrap().contains("<svg"));
+        let secret = data_encoding::BASE32_NOPAD
+            .decode(r.body["secret"].as_str().unwrap().as_bytes())
+            .unwrap();
+        self.totp_secret = Some(secret);
+        let code = self.code(0);
+        let r = self
+            .post("/api/v1/me/two-step/enable", &json!({ "code": code }))
+            .await;
+        assert_eq!(r.status, 200, "{}", r.body);
+        r.body["recovery_codes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c.as_str().unwrap().to_owned())
+            .collect()
+    }
+}
+
+impl TestDb {
+    /// Lets a test use another code straight away (codes normally work once per 30 seconds).
+    pub async fn forget_used_codes(&self) {
+        sqlx::query("UPDATE mfa_totp SET last_used_step = 0")
+            .execute(&self.owner)
+            .await
+            .unwrap();
+    }
+
+    pub async fn grant(&self, email: &str, team_slug: Option<&str>) {
+        db::admin::bootstrap_grant(&self.owner, email, team_slug)
+            .await
+            .unwrap()
+            .expect("account exists");
+    }
+}
+
+/// A new account with an admin role and two-step login on, logged in.
+pub async fn admin_user<'a>(
+    srv: &'a TestServer,
+    db: &TestDb,
+    email: &str,
+    team_slug: Option<&str>,
+) -> User<'a> {
+    srv.verified_account(email).await;
+    db.grant(email, team_slug).await;
+    let (r, user) = srv.login(email, PASSWORD).await;
+    assert_eq!(r.body["two_step"], "setup_required", "{}", r.body);
+    let mut user = user.unwrap();
+    user.enable_two_step().await;
+    user
 }

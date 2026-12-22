@@ -7,6 +7,7 @@ use uuid::Uuid;
 pub const SEND_CONFIRM_LINK: &str = "send_confirm_link";
 pub const SEND_GUARDIAN_LINK: &str = "send_guardian_link";
 pub const NOTIFY_CONTACT: &str = "notify_contact";
+pub const SEND_ACCOUNT_LINK: &str = "send_account_link";
 
 /// Adds a job inside the caller's transaction, so the job exists only if the
 /// work that needs it was saved.
