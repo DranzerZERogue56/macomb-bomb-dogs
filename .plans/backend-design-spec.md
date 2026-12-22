@@ -1,6 +1,6 @@
 # LBA backend design: Rust server + Postgres
 
-_Draft for Ben's review, 2026-12-21. This covers what Phase 2 builds, and is designed so Phases 3–5 (logins, Stripe, going live) fit without a rewrite._
+_Draft for Ben's review, 2026-12-21 (Ben's decisions folded in, see §14). This covers what Phase 2 builds, and is designed so Phases 3–5 (logins, Stripe, going live) fit without a rewrite._
 
 **How to read this.** Each section opens with a short **In plain words** summary. The numbered rules under it are exact instructions for whoever writes the code (people or agents). A rule marked **[CI]** is checked automatically, so code that breaks it can't be merged.
 
@@ -8,7 +8,7 @@ _Draft for Ben's review, 2026-12-21. This covers what Phase 2 builds, and is des
 
 ## 0. What matters, in order
 
-1. **Correct.** Never lose a sign-up, never charge twice, never sell more than we have, and never let one person see or change someone else's data.
+1. **Correct.** Never lose a sign-up, never charge twice, never let someone buy negative items to get given money, never sell more than we have, and never let one person see, steal, or change someone else's data.
 2. **Safe from tampering.** Nothing a visitor sends is trusted.
 3. **Scales.** Thousands of users across the US, plus sudden rushes such as registration opening or game-night tickets.
 4. **Simple to run** for a small group of admins.
@@ -75,9 +75,10 @@ Costs for each stage get priced and approved by Ben before anything is signed up
 - **S1. Servers remember nothing between requests.** Sessions, carts, holds, login-attempt counters and the job list all live in Postgres. Any server can answer any request, and servers can be added or removed at any time.
 - **S2. Every server is identical.** They're built from one Docker image, and settings come only from environment variables. No server is special.
 - **S3. Health checks.** `GET /healthz` answers "I'm alive". `GET /readyz` answers "I can reach the database". The host only sends traffic to ready servers.
-- **S4. Graceful shutdown.** On a stop signal, a server takes no new requests, finishes the ones in progress (up to 25 s), then closes its database connections. Updates go out with zero downtime.
+- **S4. Graceful shutdown.** On a stop signal, a server takes no new requests, finishes the ones in progress (up to 25 s), then closes its database connections. With one server, the host starts the new copy and waits for `/readyz` before stopping the old one, so updates have no downtime there either.
 - **S5. Region aware.** Each server knows its `REGION` and the `PRIMARY_REGION`. In Stage 3, a server outside the main region forwards any save to the main region, and never saves locally.
 - **S6. Host neutral.** Nothing in the code depends on one hosting company. Moving hosts means changing settings, not code.
+- **S7. Table changes are never made at server start.** Migrations run as their own deploy step under an advisory lock (§15).
 
 ---
 
@@ -289,9 +290,12 @@ Versions are the latest stable at the start of the build, locked in `Cargo.lock`
 `POST /api/v1/registrations`
 
 1. Middleware (§2), then the idempotency key (C10), then the bot check (I6) and rate limits (§10).
-2. The request shape: `season_id`, `player { name, email, phone, date_of_birth }`, `emergency_contact { name, phone }`, `waiver_accepted`, `waiver_version`.
-   - `waiver_accepted` must be `true`, and `waiver_version` must equal the current waiver.
-   - Age must be 18 or older on the season start date. The age rule is Ben's to confirm.
+2. The request shape: `season_id`, `player { name, email, phone, date_of_birth }`, `emergency_contact { name, phone }`, `signature { typed_full_name, agreed: true, document_ids[] }`.
+   - Every form the season requires (waiver, code of conduct…) must be signed (§6a). A missing or out-of-date form: 422.
+   - **Age is worked out on the season's start date:**
+     - **18 or older:** signs their own forms. The normal flow below applies.
+     - **13 to 17:** allowed only with a parent or guardian's consent and the guardian's signature (§6b). The registration waits as `awaiting_guardian`.
+     - **Under 13:** can't sign up online. The page says to contact the league. This keeps us clear of the US children's online privacy law (COPPA), which needs a heavier kind of parental check for under-13s. _Ben can change this floor._
 3. **No logins yet (Phase 2), so nothing typed in can change saved data.** If the email already belongs to a person, their saved details are **not** updated from this request. Changing details needs a login (Phase 3) or an admin.
 4. **One transaction** on the main database:
    1. The season must be `open` and inside its sign-up dates. If not: 409 "Registration is closed".
@@ -304,13 +308,59 @@ Versions are the latest stable at the start of the build, locked in `Cargo.lock`
 6. **The email link** (single use, 24 hours) moves the registration to `confirmed` if the fee is $0, or to `pending_payment`.
 7. **If there's a fee (Phase 4):** the fee becomes an **order** linked to the registration (§7), so a paid order moves its registration to `confirmed` in the same transaction (P4).
 
+### 6a. Signed forms
+
+**In plain words.** Every form someone signs is saved exactly as it read when they signed it, with their typed name, the time and the device. If the waiver wording changes later, we can still prove what each person agreed to.
+
+- **F1. Forms are stored as documents that never change.** The `documents` table holds `(id, kind, version, title, body_text, body_sha256, published_at)` and is add-only (D2). A new wording means a new version; old versions stay forever.
+- **F2. A signature records everything needed as proof** under the US e-signature law (ESIGN):
+  - who signed: their typed full name, which must match the registration name (case and spaces ignored), and the person ID
+  - what they signed: the document ID, version and SHA-256 fingerprint
+  - when and how: the time, IP address and browser
+  - consent: the "I agree to sign electronically" box ticked
+  - the role they signed as: `self` or `guardian`
+
+  Signatures are add-only too.
+- **F3. Which forms are needed** is set per season by the league admin (`season_required_documents`). The server checks that every required form is signed **at its current version** before the registration can move past `unconfirmed`.
+- **F4.** The signer gets an email copy of what they signed (a job, C11).
+
+### 6b. Players under 18
+
+**In plain words.** A 13–17-year-old can start the sign-up, but nothing is confirmed until a parent or guardian gets their own email, confirms who they are, gives consent and signs the forms themselves.
+
+1. The player's sign-up must include `guardian { name, email, phone, relationship }`. The guardian's email must differ from the player's.
+2. The registration is saved as `awaiting_guardian`, and any season spot is taken as for adults (C7). A **single-use guardian link** (U6, 7 days) is emailed to the guardian.
+3. Through the link, the guardian:
+   1. sees the player's details
+   2. gives consent
+   3. signs every required form **as guardian** (F2, role `guardian`)
+
+   All of this happens in one transaction, and only then does the registration move on (`confirmed` or `pending_payment`).
+4. If the guardian doesn't finish in 7 days, the registration expires and its spot is released (C8 rules: exactly once).
+5. Minors' personal data is the most protected class in `docs/data-inventory.md` (D9). Admins see a minor's contact details only for their own team (D11). The minor's own email is never used for marketing.
+6. Payment (Phase 4) is made by the guardian, from the guardian's link.
+
 ---
 
 ## 7. Purchases (merch, tickets, dues, donations; built in Phase 4)
 
 **In plain words.** The browser only ever says "I'd like 2 of item X". The server looks up the price itself, Stripe takes the card on Stripe's own page, and an order is only marked paid when **Stripe's signed message** says so. Card numbers never touch our servers.
 
-- **P1. The browser sends only item IDs and quantities.** For donations it sends an amount, which must fall within limits Ben sets (for example $1–$10,000). It never sends prices, totals, discounts or "paid" flags; I1 rejects them.
+- **P1. The browser sends only item IDs and quantities.** It never sends prices, totals, discounts or "paid" flags; I1 rejects them.
+  - **Donations:** the browser sends an amount. **The league sets no upper limit.**
+  - The only bounds are technical:
+    - at least $1, since Stripe won't charge below $0.50
+    - at most Stripe's per-payment ceiling, about $999,999.99
+    - a whole number of cents (`Cents`, checked maths)
+  - Donations of $1,000 or more email Ben a heads-up. They're never blocked.
+- **P1a. Ticket caps are set by the admins running each game:**
+  - **Who can set them:** the league admin or a team admin of either team in that game. It's an admin action, so it needs two-step login (§9).
+  - **What they set:** for each game, `ticket_capacity` (total for sale) and `max_per_order`. Both are whole numbers of at least 1 (`CHECK`). If no capacity is set, tickets aren't on sale.
+  - **Changing the capacity** goes through one conditional update, so it can never drop below tickets already sold or held:
+    `UPDATE ticket_inventory SET capacity = $new, available = available + ($new - capacity) WHERE game_id = $id AND available + ($new - capacity) >= 0`.
+    If no row is changed, the reply is "Can't go below the N tickets already sold or held".
+  - **Every change is audited** (D10).
+  - Buyers are checked against `max_per_order` on the server, and the stock rules (C7a) still apply.
 - **P2. Server steps:**
   1. Load the items from the main database and check each is active and on sale.
   2. Work out line and order totals with checked maths.
@@ -375,7 +425,21 @@ Versions are the latest stable at the start of the build, locked in `Cargo.lock`
 - **Login limits:** 10 failures in 15 minutes per account and per IP address, counted **in Postgres** so every server shares the count. The message is always "Email or password is wrong", never which one.
 - **Google sign-in** uses OpenID Connect with PKCE, state and nonce. Apple comes later.
 - **Roles:** `player`, `team_admin(team)` and `league_admin`, checked on the server for every request, with the database's row lock (D11) as a second check.
-- **Recommended: admins must use two-step login** (an authenticator app or passkey). This is Ben's decision.
+- **Two-step login is REQUIRED for every admin** (decided by Ben, 2026-12-21):
+  - **Ways to do it:**
+    - a **passkey** (Face ID, fingerprint or a phone's screen lock, using `webauthn-rs`)
+    - an **authenticator app** code (TOTP, RFC 6238, 6 digits, 30 s)
+
+    SMS codes are not offered, because SIM-swap attacks make them weak.
+  - **Admin powers stay switched off until it's set up.** A person given an admin role can't use any admin page until two-step login is enrolled.
+  - **The session remembers it.** Each session records `mfa_verified_at`. Every admin route checks it on the server.
+  - **Database second lock:** the database also gets `set_config('lba.mfa', 'true', true)`, and row-level security policies (D11) require it for admin writes.
+  - **Re-check for dangerous actions:** refunds, changing roles, ticket caps, deleting anything, and exporting personal data need a fresh check within the last 15 minutes.
+  - **Authenticator secrets** are encrypted in the database (AES-256-GCM, key held only in the server's secret settings). A code can't be used twice: the last used time-step is stored. Wrong codes are limited to 5 in 15 minutes.
+  - **Recovery:**
+    - 10 single-use recovery codes, of which only fingerprints are stored.
+    - A lost device is reset by **another** league admin (audited). Ben keeps his own recovery codes somewhere safe offline.
+    - _Suggestion:_ a second league admin, so Ben is never the only way back in.
 
 ---
 
@@ -458,6 +522,8 @@ Going over a limit gets a 429 with `Retry-After`.
 - Public reads: teams and schedule, with cache headers for Cloudflare.
 - Sign-up endpoint (§6). Payments are recorded as owed but not charged yet.
 - Contact form.
+- Signed forms and the under-18 guardian flow (§6a, §6b). Ticket capacity tables (P1a); the admin screens for them come in Phase 3.
+- Docker setup (§16) and the two-server test (§15), both in CI.
 - Job worker. Emails are printed to the console; no email service is signed up for.
 - All many-at-once and attack tests (T1–T3, T6).
 - The home page's "Next game" and "Teams" cards switch from placeholder to real data.
@@ -472,24 +538,91 @@ Going over a limit gets a 429 with `Retry-After`.
 
 ---
 
-## 14. Decisions for Ben
+## 14. Decisions
 
-1. **How many servers at launch.**
-   - The plan's $7/month assumed **one** always-on server.
-   - **Option A:** 1 always-on server that restarts itself if it crashes. Cheapest, and enough for a league this size, but there's a short outage if it fails or during an update.
-   - **Option B:** 2 servers, as you asked: no downtime, but roughly double the server cost.
-   - Either way, a database plan with 7-day restore costs extra, and the domain becomes required (U10). **Expect roughly $20–50/month for B**, to be priced exactly and approved before any sign-up.
-   - Things to re-check at Phase 5 (prices and limits change):
-     - Render's automatic extra servers need its paid "Professional" plan.
-     - Render's free Postgres expires after 30 days.
-     - Neon's read-only copies are in the same region only.
-     - Fly.io makes Stage 3 (multiple regions) much easier.
-   - **Recommendation:** the code works either way (S1, S6), so pick A or B at Phase 5 with real prices.
-2. **Main region.** Recommendation: the US data centre closest to Michigan (Chicago or Ohio), since most players are local.
-3. **Postgres on your PC for Phase 2.** Options are Docker Desktop or the normal Postgres installer. Recommendation: Docker, because it matches CI exactly and is easy to wipe and restart.
-4. **Two-step login for admins:** recommended yes.
-5. **League numbers:** the minimum age (18?), donation limits, the most tickets per order, and the season cap.
-6. **Domain:** needed before go-live for safe logins (U10). Choose and buy at Phase 5.
+**Made by Ben, 2026-12-21:**
+
+| Decision | Choice | Where it lives |
+|---|---|---|
+| Servers at launch | **1**, plus a ready-made plan to start a second | §15 |
+| Postgres while building | **Docker**, so it runs the same anywhere | §16 |
+| Admin two-step login | **Required** | §9 |
+| Minimum age | **18 on their own**; 13–17 need a guardian's consent and signed forms | §6, §6a, §6b |
+| Donation limit | **None** (only Stripe's technical bounds) | P1 |
+| Ticket caps | **Set by each game's admins** | P1a |
+
+**Still open:**
+
+1. **Main region.** Recommendation: the US data centre closest to Michigan (Chicago or Ohio).
+2. **Under-13 floor (§6).** Recommendation: offline only, through the league.
+3. **Domain.** Needed before go-live (U10). Choose and buy at Phase 5.
+4. **Hosting company and exact monthly price.** Priced at Phase 5; nothing is signed up for before you approve it.
+
+---
+
+## 15. Starting a second server: ready-made plan
+
+**In plain words.** We launch with one server. Everything is built so a second one can be switched on in a few minutes **with no code changes**. A test runs two servers side by side on every pull request, so this stays true as the code grows.
+
+### Already true from day one (and checked)
+
+| Requirement | How it's met |
+|---|---|
+| Servers remember nothing | S1: sessions, holds, rate-limit counts and jobs all live in Postgres |
+| Background jobs never doubled | C11: `FOR UPDATE SKIP LOCKED`, so jobs can run on both servers safely |
+| Saves never doubled | C7, C9, C10: the database referees every save |
+| Table changes run once | **S7 (new): migrations never run when a server starts.** They're a separate deploy step, guarded by a Postgres advisory lock, so two servers can't race to change tables |
+| Logins work on either server | Sessions are in Postgres; there's no sticky routing |
+| Rate limits are shared | Security limits are counted in Postgres (§10) |
+
+### Proof on every pull request [CI]
+
+- `compose.two-servers.yml` starts Postgres, **two** API servers and a small load balancer (Caddy) that sends requests to both in turn.
+- The CI job "Two-server test" runs the many-at-once tests (T3) through the load balancer. 200 buyers spread across both servers must still give exactly 5 sales, and duplicate submits sent to *different* servers must still give one row.
+- If anyone adds memory-only state that breaks this, the test fails and the PR can't merge.
+
+### When to switch it on (any one)
+
+- At a rush, the slowest 5% of requests take over 0.3 s, or the CPU stays above 70% for 10 minutes.
+- A big registration opening is coming and you want zero risk.
+- You want updates with zero downtime.
+
+### Steps (about 15 minutes)
+
+1. **Price check and your OK:** a second server roughly doubles the server cost.
+2. **Connection maths:** (per-server pool size × 2) + worker + migrations must stay under the database's connection limit. If it doesn't, lower `DB_POOL_MAX` in settings.
+3. **Turn the server count up to 2** in the host (for example, Fly: `fly scale count 2`; Render: instance count, which needs its paid plan).
+4. **Health check:** the host sends traffic only to servers whose `/readyz` passes (S3).
+5. **Confirm:** run `scripts/smoke-test`, then check the logs show requests on both server names, with no new errors for 30 minutes.
+6. **Undo if needed:** set the count back to 1. Nothing else changes, and nothing is lost.
+
+### Third server and beyond
+
+Repeat step 2's connection maths, and add the database read-only copy (Stage 2) once reads slow down.
+
+---
+
+## 16. Running anywhere: Docker
+
+**In plain words.** The database and the server both run inside Docker containers, so they behave the same on your PC, in CI and on any host. One command starts everything; one command wipes it clean.
+
+- **Postgres:** `compose.yml` runs the official `postgres` image.
+  - It uses the **same major version** as the production host. The version is pinned in the file and updated only by PR.
+  - Data is kept in a named volume.
+  - A health check waits until the database is ready.
+  - Port 5432 is open to this computer only (`127.0.0.1`), never the network.
+- **Server:** a two-step `Dockerfile` builds the Rust program, then copies it into a tiny image with no shell. It runs as a non-root user and listens on one port.
+- **Settings:** `.env.example` lists every setting with safe placeholders. The real `.env` is never committed (already blocked by `.gitignore` and the secret scan).
+- **Commands:**
+
+  | Command | What it does |
+  |---|---|
+  | `docker compose up -d` | Start the database |
+  | `cargo run` | Start the server |
+  | `docker compose down -v` | Wipe everything for a fresh start |
+
+- **Same image everywhere:** CI uses the same Postgres version as a service container. The deploy (Phase 5) ships the same server image that CI tested.
+- Docker Desktop is already installed on Ben's PC (version 29.10), so there's nothing new to install.
 
 ---
 

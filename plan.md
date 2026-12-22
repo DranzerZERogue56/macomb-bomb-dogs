@@ -36,7 +36,7 @@ _Prices are as I last knew them. I'll re-check before you sign up for anything._
 5. **Go live.** Connect Cloudflare Pages, Render and Neon to the CD pipeline. _Every sign-up and any cost asked first._ LBA domain needed (see backend design U10).
 
 ## Cost summary
-- Building: **$0**. Live: **~$7/month** for one server, or roughly **$20–50/month** for the two-server, 7-day-backup setup in the backend design (to be priced and approved at Phase 5) + **2.9% + 30¢ per Stripe sale** + domain (~$10–15 a year; needed for safe logins).
+- Building: **$0**. Live: **one server (~$7/month)** plus a database plan with 7-day backups (priced at Phase 5). A second server, ready to switch on any time, roughly doubles the server part + **2.9% + 30¢ per Stripe sale** + domain (~$10–15 a year; needed for safe logins).
 
 ## Rattle-style rules for data code (Rattle itself dropped)
 Any Rust code that takes in, checks, saves or sends out important data (sign-ups, payments, admin edits) follows these rules:
