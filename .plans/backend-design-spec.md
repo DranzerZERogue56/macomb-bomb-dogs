@@ -556,6 +556,24 @@ Going over a limit gets a 429 with `Retry-After`.
 - `programs` has no row-level security, because public sign-ups must update spots left; only league admins can change programs, checked by the server.
 - Google sign-in waits for Phase 5 (Ben's choice). Passkeys could be added later as a second option.
 
+## 13b. URL attack checklist (checked 2026-12-22)
+
+Each attack, what stops it, and the test that proves it (`backend/crates/server/tests/url_attacks.rs`).
+
+| Attack | What stops it | Test |
+|---|---|---|
+| IDOR (swap an ID) | Every admin route checks the team; the database's second lock checks again; "not yours" looks like "not found". Public links use random 256-bit tokens, never IDs. | `idor_other_teams_things_cant_be_touched` |
+| Forced browsing | Fixed route list; everything else is 404. Admin data needs a login, two-step and a role; non-admins get 404. The site build has no source maps, `.env` or backups. | `forced_browsing_finds_nothing` |
+| Path traversal | Photo names must be exactly 32 hex characters + `.jpg`, and must exist in the database. Uploaded file names are never used. | `path_traversal_is_refused` |
+| Parameter tampering | Exact request shapes (unknown fields refused); fees, ages, status and roles come from the database, never the request. | `tampered_fields_are_refused` |
+| Injection (SQL, XSS) | Fixed SQL text with separate values (checked at build); strict text rules; JSON-only replies with `default-src 'none'`; replies never repeat input; the site escapes all text. | `injection_is_harmless` |
+| Open redirect / link poisoning | No route redirects; no page reads a "next" address. Emailed links come only from `PUBLIC_SITE_URL`, never the request's Host. Tokens sit after `#`. | `emailed_links_cant_be_pointed_elsewhere` |
+| SSRF | No route takes a URL. The one outgoing call (Cloudflare bot check) is a fixed HTTPS address that never follows redirects. | `urls_are_never_fetched` |
+| Lookalike emails (homograph) | Emails must be plain ASCII. | `urls_are_never_fetched` |
+| Typosquatting, subdomain and `@` tricks | These fool people, not the server. Saves only accept our exact site address (`https://lba.org.evil.net` and `user@` tricks are refused). Once a domain is chosen (Phase 5): consider buying common misspellings, and set up SPF/DKIM/DMARC so nobody can send email as the league. | `emailed_links_cant_be_pointed_elsewhere` |
+
+**Rule for later work:** any new "next" or "return to" address must be a path starting with a single `/`; never fetch a URL someone typed.
+
 **Not in Phase 3:**
 
 | Comes in | What |

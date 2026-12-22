@@ -23,8 +23,12 @@ struct Verdict {
 
 impl Turnstile {
     pub fn cloudflare(secret: String) -> Result<Self, reqwest::Error> {
+        // Only ever talks to Cloudflare's fixed address: HTTPS only, and never
+        // follows a redirect somewhere else (SSRF guard, design U9).
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(5))
+            .https_only(true)
+            .redirect(reqwest::redirect::Policy::none())
             .build()?;
         Ok(Self::Cloudflare { secret, client })
     }
