@@ -528,6 +528,14 @@ Going over a limit gets a 429 with `Retry-After`.
 - All many-at-once and attack tests (T1–T3, T6).
 - The home page's "Next game" and "Teams" cards switch from placeholder to real data.
 
+**Built differently from the text above, on purpose (Phase 2 notes):**
+
+- Seasons, tryouts, camps and clinics share one `programs` table, so every sign-up goes through one tested path (instead of separate `seasons`, `events` and `bookings` tables).
+- Emails are stored as lowercase `text` with a `CHECK`, rather than `citext`. The rule (D8) is the same, and it avoids a type the query checker can't read.
+- The details someone types are kept on the registration itself. A person record is only created or updated after they click the confirm link, which proves the email is theirs (§6 step 3).
+- No email service is connected yet. Emails are printed on the developer's screen, and production refuses to start without a real service (Phase 5).
+- Two of sqlx's optional parts (MySQL and SQLite) carry advisories. They are never compiled; this is recorded in `backend/.cargo/audit.toml` with a review date, and CI checks it stays true.
+
 **Not in Phase 2:**
 
 | Comes in | What |

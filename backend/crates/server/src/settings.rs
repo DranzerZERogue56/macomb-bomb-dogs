@@ -1,0 +1,136 @@
+//! Reads every setting from environment variables (design S2) and refuses
+//! unsafe combinations before the server starts.
+use crate::mailer::Mailer;
+use api::turnstile::Turnstile;
+use api::{Config, Environment, Limits};
+
+#[derive(Debug, Clone)]
+pub struct Settings {
+    pub environment: Environment,
+    pub bind_addr: String,
+    pub database_url: String,
+    pub read_database_url: String,
+    pub migrate_database_url: Option<String>,
+    pub pool_max: u32,
+    pub read_pool_max: u32,
+    pub run_worker: bool,
+    pub league_email: String,
+    pub turnstile_secret: Option<String>,
+    pub config: Config,
+}
+
+fn var(name: &str) -> Option<String> {
+    std::env::var(name).ok().filter(|v| !v.trim().is_empty())
+}
+
+fn need(name: &str) -> Result<String, String> {
+    var(name).ok_or_else(|| format!("setting {name} is missing"))
+}
+
+fn number<T: std::str::FromStr>(name: &str, default: T) -> Result<T, String> {
+    match var(name) {
+        None => Ok(default),
+        Some(v) => v
+            .parse()
+            .map_err(|_| format!("setting {name} must be a number")),
+    }
+}
+
+impl Settings {
+    pub fn from_env() -> Result<Self, String> {
+        let environment = match var("APP_ENV").as_deref() {
+            Some("production") => Environment::Production,
+            Some("test") => Environment::Test,
+            Some("dev") | None => Environment::Dev,
+            Some(_) => return Err("APP_ENV must be dev, test or production".into()),
+        };
+        let database_url = need("DATABASE_URL")?;
+        let allowed_origins: Vec<String> = need("ALLOWED_ORIGINS")?
+            .split(',')
+            .map(|s| s.trim().to_owned())
+            .filter(|s| !s.is_empty())
+            .collect();
+        let s = Settings {
+            environment,
+            bind_addr: var("BIND_ADDR").unwrap_or_else(|| "0.0.0.0:8080".into()),
+            read_database_url: var("READ_DATABASE_URL").unwrap_or_else(|| database_url.clone()),
+            database_url,
+            migrate_database_url: var("MIGRATE_DATABASE_URL"),
+            pool_max: number("DB_POOL_MAX", 10)?,
+            read_pool_max: number("READ_POOL_MAX", 5)?,
+            run_worker: var("RUN_WORKER").as_deref() != Some("false"),
+            league_email: var("LEAGUE_CONTACT_EMAIL")
+                .unwrap_or_else(|| "league@example.invalid".into()),
+            turnstile_secret: var("TURNSTILE_SECRET"),
+            config: Config {
+                environment,
+                server_name: var("SERVER_NAME").unwrap_or_else(|| "server-a".into()),
+                allowed_origins,
+                public_site_url: need("PUBLIC_SITE_URL")?,
+                trust_cf_connecting_ip: var("TRUST_CF_CONNECTING_IP").as_deref() == Some("true"),
+                limits: if var("RELAXED_LIMITS").as_deref() == Some("true") {
+                    relaxed()
+                } else {
+                    Limits {
+                        max_in_flight: number("MAX_IN_FLIGHT", 512)?,
+                        ..Limits::default()
+                    }
+                },
+            },
+        };
+        s.check()?;
+        Ok(s)
+    }
+
+    /// Unsafe combinations that must never reach production.
+    pub fn check(&self) -> Result<(), String> {
+        if self.environment == Environment::Production {
+            if self.config.limits.signup_per_ip_per_hour > Limits::default().signup_per_ip_per_hour
+            {
+                return Err("RELAXED_LIMITS is for local testing only".into());
+            }
+            if self.turnstile_secret.is_none() {
+                return Err("production needs TURNSTILE_SECRET".into());
+            }
+            if self
+                .config
+                .allowed_origins
+                .iter()
+                .any(|o| !o.starts_with("https://"))
+            {
+                return Err("production origins must all be https://".into());
+            }
+            if !self.config.public_site_url.starts_with("https://") {
+                return Err("production PUBLIC_SITE_URL must be https://".into());
+            }
+            return Err("production needs a real email service, which comes in Phase 5".into());
+        }
+        Ok(())
+    }
+
+    pub fn turnstile(&self) -> Result<Turnstile, String> {
+        match &self.turnstile_secret {
+            Some(secret) => Turnstile::cloudflare(secret.clone()).map_err(|e| e.to_string()),
+            None => Ok(Turnstile::AlwaysPass),
+        }
+    }
+
+    pub fn mailer(&self) -> Mailer {
+        Mailer::Console
+    }
+}
+
+/// Very loose limits for local load tests, where every request comes from one
+/// address (the test load balancer). Refused in production.
+fn relaxed() -> Limits {
+    Limits {
+        per_ip_per_second: 100_000,
+        per_ip_burst: 100_000,
+        signup_per_email_per_hour: 100_000,
+        signup_per_ip_per_hour: 100_000,
+        contact_per_email_per_hour: 100_000,
+        contact_per_ip_per_hour: 100_000,
+        link_per_ip_per_hour: 100_000,
+        ..Limits::default()
+    }
+}

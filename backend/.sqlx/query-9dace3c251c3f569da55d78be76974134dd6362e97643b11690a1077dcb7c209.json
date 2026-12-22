@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO people (id, email, full_name, phone, date_of_birth, email_verified_at)\n         VALUES ($1, $2, $3, $4, $5, now())\n         ON CONFLICT (email) DO UPDATE SET\n           full_name = EXCLUDED.full_name, phone = EXCLUDED.phone,\n           date_of_birth = EXCLUDED.date_of_birth, email_verified_at = now()\n         RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Date"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9dace3c251c3f569da55d78be76974134dd6362e97643b11690a1077dcb7c209"
+}

@@ -3,10 +3,43 @@
 	import { brand } from '#lib/brand.ts';
 	import NextGame from '#lib/NextGame.svelte';
 	import TeamList from '#lib/TeamList.svelte';
+	import type { Game } from '#lib/NextGame.svelte';
+	import type { Team } from '#lib/TeamList.svelte';
+	import { cachedHome, loadHome, saveHome } from '#lib/api.ts';
 
-	// Placeholder content until the backend (Phase 2) supplies real games and teams.
-	// Then: show <NextGame loading /> / <TeamList loading /> until the data arrives.
-	const teams = [{ name: 'Macomb Bomb Dogs', href: '/teams/macomb-bomb-dogs' }];
+	// Shown if the backend can't be reached (and in the pre-rendered page).
+	const fallbackTeams: Team[] = [{ name: 'Macomb Bomb Dogs', href: '/teams/macomb-bomb-dogs' }];
+
+	let game: Game | null = $state(null);
+	let teams: Team[] = $state(fallbackTeams);
+	let loading = $state(false);
+
+	// Live data from the backend: last copy first, then a fresh one (stale-while-revalidate).
+	$effect(() => {
+		const cached = cachedHome();
+		if (cached) {
+			game = cached.game;
+			teams = cached.teams.length ? cached.teams : fallbackTeams;
+		} else {
+			loading = true;
+		}
+		const ctrl = new AbortController();
+		const slow = setTimeout(() => ctrl.abort(), 8000);
+		loadHome(ctrl.signal)
+			.then((data) => {
+				game = data.game;
+				teams = data.teams.length ? data.teams : fallbackTeams;
+				saveHome(data);
+			})
+			.catch(() => {
+				// Backend unreachable: keep the last copy or the placeholder.
+			})
+			.finally(() => {
+				clearTimeout(slow);
+				loading = false;
+			});
+		return () => ctrl.abort();
+	});
 	const guestLinks = [
 		{ label: 'Schedule and scores', note: 'Every game across the league', href: '/schedule', action: 'See games' },
 		{ label: 'Shop', note: 'Jerseys, shirts and gear', href: '/shop', action: 'Shop gear' },
@@ -48,8 +81,8 @@
 </a>
 
 <section id="explore" class="explore" aria-label="League">
-	<NextGame />
-	<TeamList {teams} />
+	<NextGame {game} {loading} />
+	<TeamList {teams} {loading} />
 
 	<nav class="guest" aria-label="For fans and guests">
 		{#each guestLinks as link (link.href)}

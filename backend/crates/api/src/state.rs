@@ -1,0 +1,32 @@
+use crate::config::Config;
+use crate::turnstile::Turnstile;
+use governor::DefaultKeyedRateLimiter;
+use std::net::IpAddr;
+use std::sync::Arc;
+
+/// Shared, read-only state (design C2). The per-IP limiter is the one piece of
+/// in-memory state, and it's only a coarse flood guard: every rule that
+/// matters is counted in Postgres so all servers share it.
+#[derive(Clone)]
+pub struct AppState {
+    pub pools: db::Pools,
+    pub config: Arc<Config>,
+    pub turnstile: Turnstile,
+    pub ip_limiter: Arc<DefaultKeyedRateLimiter<IpAddr>>,
+}
+
+impl AppState {
+    pub fn new(pools: db::Pools, config: Config, turnstile: Turnstile) -> Self {
+        use governor::{Quota, RateLimiter};
+        use std::num::NonZeroU32;
+        let per_sec = NonZeroU32::new(config.limits.per_ip_per_second).unwrap_or(NonZeroU32::MIN);
+        let burst = NonZeroU32::new(config.limits.per_ip_burst).unwrap_or(NonZeroU32::MIN);
+        let limiter = RateLimiter::keyed(Quota::per_second(per_sec).allow_burst(burst));
+        Self {
+            pools,
+            config: Arc::new(config),
+            turnstile,
+            ip_limiter: Arc::new(limiter),
+        }
+    }
+}

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT registration_id FROM email_links\n         WHERE token_sha256 = $1 AND purpose = ($2::text)::link_purpose\n           AND used_at IS NULL AND expires_at > now()",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "registration_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "bbfc866c16dff06d9247398b7e7ed8193ff1586303c353e7aff97c7587014a7d"
+}

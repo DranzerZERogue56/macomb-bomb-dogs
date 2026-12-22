@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE idempotency_keys SET status = 'done', response_status = $4, response_body = $5\n         WHERE owner = $1 AND route = $2 AND key = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Uuid",
+        "Int2",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "947cd4ca5ad932b3b19ef0a799a32f578c64cc741c2c0b4e65abc92f18bde0ec"
+}

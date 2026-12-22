@@ -1,0 +1,22 @@
+//! Database access. Rules (design §4):
+//! - SQL is fixed text; values always travel separately (R1).
+//! - Columns are always named; selecting every column is banned (R4).
+//! - Every list is limited (R3).
+//! - "Check then change" happens in one statement (C7).
+pub mod audit;
+pub mod contact;
+pub mod documents;
+pub mod idempotency;
+pub mod jobs;
+pub mod links;
+pub mod pool;
+pub mod programs;
+pub mod public;
+pub mod rate_limit;
+pub mod registrations;
+
+pub use pool::{Pools, connect};
+pub use sqlx::{PgConnection, PgPool, Postgres, Transaction};
+
+/// Table changes, embedded in the program. Run only by `server migrate` (design S7).
+pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("../../migrations");
