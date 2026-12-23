@@ -191,7 +191,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<section class="form-page">
+<section class="form-page wide">
 	<div class="form-panel glass">
 		<h1>Your account</h1>
 		{#if loading || !me}
@@ -216,9 +216,9 @@
 									{o.program_name}{o.jersey_number !== null ? `, #${o.jersey_number}` : ''}{o.position ? `, ${positionName[o.position] ?? ''}` : ''}
 								</span>
 								{#if o.note}<br /><span class="note">“{o.note}”</span>{/if}
+								{#if o.waiting_for_guardian}<br /><span class="sub">You said yes. Waiting for your parent or guardian to approve.</span>{/if}
 							</span>
 							{#if o.waiting_for_guardian}
-								<span class="sub">You said yes. Waiting for your parent or guardian to approve.</span>
 								<button class="btn btn-quiet" disabled={answering === o.id} onclick={() => answer(o, false)}>Decline</button>
 							{:else if o.status === 'pending'}
 								<span class="answer">
@@ -338,12 +338,13 @@
 		display: grid;
 		gap: var(--space-2);
 	}
+	/* Words on the left, the button(s) in a right-hand column, so every
+	   button lines up and never drops under the text. */
 	.list li {
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
 		gap: var(--space-3);
 		align-items: center;
-		justify-content: space-between;
 		padding: var(--space-3);
 		border: 1px solid var(--line);
 		border-radius: 12px;
@@ -352,6 +353,11 @@
 	.answer {
 		display: flex;
 		gap: var(--space-2);
+	}
+	.list li > :global(.btn),
+	.answer :global(.btn) {
+		white-space: nowrap;
+		justify-self: end;
 	}
 	.note {
 		font-style: italic;
