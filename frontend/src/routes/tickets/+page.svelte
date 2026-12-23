@@ -76,12 +76,13 @@
 					<div class="info">
 						<time datetime={g.starts_at}>{when.format(new Date(g.starts_at))}</time>
 						<h2>{title(g)}</h2>
-						<p class="sub">{g.venue}. {dollars(g.price_cents)} each, up to {g.max_per_order} per order.</p>
+						<p class="sub">{g.venue}. Up to {g.max_per_order} per order.</p>
 					</div>
 					{#if g.sold_out}
 						<p class="sold">Sold out</p>
 					{:else}
 						<div class="buy">
+							<p class="price"><strong class="tabular">{dollars(g.price_cents)}</strong> each</p>
 							<Qty bind:value={qty[g.game_id]} max={g.max_per_order} label="How many tickets for {title(g)}" />
 							<button class="btn btn-gold" onclick={() => addToCart(g)}>Add to cart</button>
 						</div>
@@ -147,7 +148,18 @@
 	.buy {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-3);
+		gap: var(--space-2) var(--space-3);
 		align-items: center;
+	}
+	/* The price sits on its own line, above the amount and Add to cart. */
+	.price {
+		flex-basis: 100%;
+		color: var(--muted);
+	}
+	.price strong {
+		font-size: var(--step-2);
+		font-weight: 800;
+		color: var(--chalk);
+		margin-right: 4px;
 	}
 </style>
