@@ -68,7 +68,7 @@
 <h2>Game day</h2>
 <div class="day-pick">
 	<button class="btn btn-quiet small" onclick={() => shift(-1)} aria-label="Day before">Day before</button>
-	<label class="field">Day <input type="date" bind:value={day} onchange={() => shift(0)} /></label>
+	<label class="field"><span class="visually-hidden">Day</span><input type="date" bind:value={day} onchange={() => shift(0)} /></label>
 	<button class="btn btn-quiet small" onclick={() => shift(1)} aria-label="Day after">Day after</button>
 </div>
 <p class="sub">{longDay(day)}. Scores update every 10 seconds while games are on.</p>
@@ -125,7 +125,7 @@
 		grid-template-columns: auto minmax(10rem, 14rem) auto;
 		justify-content: start;
 		gap: var(--space-2);
-		align-items: end;
+		align-items: center;
 	}
 	/* Phones: the date on its own row, the two buttons side by side under it. */
 	@media (max-width: 30rem) {
@@ -142,7 +142,8 @@
 		padding: 0;
 		display: grid;
 		gap: var(--space-3);
-		grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+		/* Roomy cards: one across on phones, two on most computers, three on very wide screens. */
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
 	}
 	.card {
 		display: grid;
