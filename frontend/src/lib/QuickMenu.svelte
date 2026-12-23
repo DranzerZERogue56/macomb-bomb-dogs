@@ -236,14 +236,18 @@
 		background: rgb(16 13 10); /* solid: menu text must not mix with the page behind */
 		border-left: 1px solid rgb(220 160 78 / 0.45);
 		box-shadow: -12px 0 40px rgb(0 0 0 / 0.5);
-		transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+		/* Slides right to left from two-thirds of the way in: a short, even glide, no jump. */
+		transition:
+			transform 280ms cubic-bezier(0.33, 1, 0.68, 1),
+			opacity 200ms ease-out;
 	}
 	.panel:focus {
 		outline: none; /* focus parks here on phones so the keyboard doesn't pop up */
 	}
 	@starting-style {
 		.menu[open] .panel {
-			transform: translateX(100%);
+			transform: translateX(33%);
+			opacity: 0;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
