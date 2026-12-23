@@ -24,6 +24,7 @@ mod public;
 mod registrations;
 mod schedule;
 mod shared;
+mod standings;
 
 pub fn router(state: AppState) -> Router {
     let limits = state.config.limits.clone();
@@ -34,6 +35,7 @@ pub fn router(state: AppState) -> Router {
         .route("/teams/{slug}/photos", get(admin::team_photos))
         .route("/games", get(public::games))
         .route("/games/next", get(public::next_game))
+        .route("/standings", get(standings::standings))
         .route("/games/{id}", get(game_day::game_page))
         .route("/teams/{slug}", get(game_day::team_page))
         .route("/teams/{slug}/inside", get(game_day::team_inside))

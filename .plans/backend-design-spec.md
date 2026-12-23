@@ -675,6 +675,26 @@ Ben's choices (2026-12-22): **the player always accepts**: admins send an offer 
 
 **Tests:** `crates/server/tests/offers.rs`: two teams want the same player, the coach can't touch the other team's offers, the player can't answer someone else's offer, yes withdraws the other offer, answered or taken-back offers can't be accepted, a player on a team leaves the pool, no direct add; bad numbers, notes and positions refused; height and weight limits, an account with no sign-up can't set them, the coach corrects one without wiping the other, and guests see them for an adult but not for a 16-year-old.
 
+## 13g. Teams page and standings (built 2026-12-23)
+
+- **What counts:** only games marked final with both teams and both scores, in the
+  current program (the latest non-draft program with games). Live, scheduled,
+  postponed and cancelled games never count.
+- **Order (Ben: "by number ascending", read as 1st place at the top):** best
+  winning record first (a tie counts as half a win; a team that hasn't played
+  counts as .500 so 0-0 sits above 0-3), then more wins, then bigger points
+  difference, then team name. Teams share a place only when all of those match.
+- **Rules live in `domain::standings`** with random-input tests: every team
+  once, each game counted once per team, wins equal losses, points scored equal
+  points let in, table always in order, leader never "games behind".
+- **API:** `GET /api/v1/standings` (public, read pool, cached) returns each
+  team's place, W-L, pct, games behind, points for/against, difference and next
+  game. `GET /api/v1/teams/{slug}` adds `standing` (place of how many, record).
+- **Pages:** `/teams` has the table (PF and PA hidden on phones) then a card
+  per team that opens its page; each team page shows its record and place under
+  its name with a link back to the standings. The menu's Teams list starts with
+  "All teams and standings".
+
 ## 14. Decisions
 
 **Made by Ben, 2026-12-21:**

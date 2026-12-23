@@ -20,6 +20,7 @@ pub mod public;
 pub mod rate_limit;
 pub mod registrations;
 pub mod schedule;
+pub mod standings;
 
 pub use pool::{Pools, connect};
 pub use sqlx::{PgConnection, PgPool, Postgres, Transaction};
