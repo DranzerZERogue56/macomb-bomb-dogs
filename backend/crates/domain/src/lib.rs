@@ -18,6 +18,7 @@ pub mod order;
 pub mod password;
 pub mod phone;
 pub mod schedule;
+pub mod standings;
 pub mod status;
 pub mod text;
 

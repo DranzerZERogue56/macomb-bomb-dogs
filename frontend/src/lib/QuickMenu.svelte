@@ -17,7 +17,10 @@
 		{ label: 'Home', href: '/' },
 		{ label: 'Schedule and scores', href: '/schedule', keywords: 'games results live standings' }
 	];
-	const teams: Item[] = fallbackTeams.map((t) => ({ label: t.name, href: t.href, keywords: 'team roster stats', logo: t.logo }));
+	const teams: Item[] = [
+		{ label: 'All teams and standings', href: '/teams', keywords: 'standings records table wins losses' },
+		...fallbackTeams.map((t) => ({ label: t.name, href: t.href, keywords: 'team roster stats', logo: t.logo }))
+	];
 	const after: Item[] = [
 		{ label: 'Shop', href: '/shop', keywords: 'merch jerseys shirts gear store' },
 		{ label: 'Tickets', href: '/tickets', keywords: 'games buy' },

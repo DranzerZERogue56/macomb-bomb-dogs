@@ -217,15 +217,24 @@ pub async fn team_page(
         .await?
         .ok_or_else(not_found)?;
     let program = db::game_day::team_program(pool, team.id).await?;
-    let (roster, played, games) = match &program {
+    let (roster, played, games, standing) = match &program {
         Some(p) => {
             let stats = db::game_day::season_stats(pool, team.id, p.id).await?;
             let played = db::game_day::games_played(pool, team.id, p.id).await?;
             let games =
                 db::public::games(pool, Some(&p.slug), Some(slug.as_str()), None, 100).await?;
-            (stats, played, games)
+            let table = super::standings::table_for(pool, p.id).await?;
+            let of = table.len();
+            let standing = table.into_iter().find(|r| r.slug == team.slug).map(|r| {
+                json!({
+                    "rank": r.rank, "of": of, "wins": r.wins, "losses": r.losses,
+                    "ties": r.ties, "pct": r.pct, "behind_halves": r.behind_halves,
+                    "points_for": r.points_for, "points_against": r.points_against,
+                })
+            });
+            (stats, played, games, standing)
         }
-        None => (Vec::new(), 0, Vec::new()),
+        None => (Vec::new(), 0, Vec::new(), None),
     };
     let roster: Vec<LineOut> = roster.iter().map(LineOut::from).collect();
     let games: Vec<super::public::GameOut> = games.into_iter().map(Into::into).collect();
@@ -235,6 +244,7 @@ pub async fn team_page(
             "team": { "slug": team.slug, "name": team.name, "accent_hex": team.accent_hex },
             "program": program.map(|p| json!({ "slug": p.slug, "name": p.name })),
             "games_played": played,
+            "standing": standing,
             "roster": roster,
             "games": games,
         })),

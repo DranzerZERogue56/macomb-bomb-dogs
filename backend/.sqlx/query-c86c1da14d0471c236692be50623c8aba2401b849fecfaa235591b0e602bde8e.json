@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.id, t.slug, t.name, t.accent_hex FROM teams t\n         WHERE EXISTS (SELECT 1 FROM games g WHERE g.program_id = $1\n                         AND t.id IN (g.home_team_id, g.away_team_id))\n            OR EXISTS (SELECT 1 FROM roster_entries r WHERE r.program_id = $1 AND r.team_id = t.id)\n         ORDER BY t.name, t.id\n         LIMIT 100",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "slug",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "accent_hex",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "c86c1da14d0471c236692be50623c8aba2401b849fecfaa235591b0e602bde8e"
+}

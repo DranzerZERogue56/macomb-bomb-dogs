@@ -6,12 +6,14 @@
 	import { api, ApiError, loadMe } from '#lib/http.ts';
 	import { gameHref, isSlug, param, perGame, scoreHref, shortDay, statusWord, timeOf, type Line, type ScheduleGame } from '#lib/games.ts';
 	import { logoFor } from '#lib/teams.ts';
+	import { ordinal, pctText, recordText } from '#lib/standings.ts';
 	import { onMount } from 'svelte';
 
 	type Page = {
 		team: { slug: string; name: string; accent_hex: string | null };
 		program: { slug: string; name: string } | null;
 		games_played: number;
+		standing: { rank: number; of: number; wins: number; losses: number; ties: number; pct: number | null; behind_halves: number } | null;
 		roster: Line[];
 		games: ScheduleGame[];
 	};
@@ -146,6 +148,14 @@
 			{#if logoFor(page.team.slug)}<img src={logoFor(page.team.slug)} alt="" width="96" height="96" />{/if}
 			<div>
 				<h1>{page.team.name}</h1>
+				{#if page.standing}
+					<p class="record">
+						<strong class="tabular">{recordText(page.standing)}</strong>
+						<span>{ordinal(page.standing.rank)} of {page.standing.of}</span>
+						<span class="sub tabular">{pctText(page.standing.pct)}</span>
+						<a href="/teams">Standings</a>
+					</p>
+				{/if}
 				<p class="sub">{page.program?.name ?? 'No season yet'}{page.games_played ? `, ${page.games_played} ${page.games_played === 1 ? 'game' : 'games'} played` : ''}</p>
 				{#if manager}<p class="badge">You manage this team</p>{:else if inside}<p class="badge">You play for this team</p>{/if}
 			</div>
@@ -277,6 +287,21 @@
 	}
 	.sub {
 		color: var(--muted);
+		font-size: var(--step--1);
+	}
+	.record {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-1) var(--space-3);
+		align-items: baseline;
+		margin-top: var(--space-1);
+	}
+	.record strong {
+		color: var(--chalk);
+		font-size: var(--step-2);
+		font-weight: 800;
+	}
+	.record a {
 		font-size: var(--step--1);
 	}
 	.badge {

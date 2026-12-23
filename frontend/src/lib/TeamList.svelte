@@ -32,7 +32,7 @@
 				</li>
 			{/each}
 		</ul>
-		<p class="muted">More teams join as the league grows.</p>
+		<p class="muted">More teams join as the league grows. <a href="/teams">See the standings</a>.</p>
 		<a class="chip-action cta" href="/signup">Join a team</a>
 	{/if}
 </article>
