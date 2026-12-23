@@ -2,6 +2,8 @@
 //! - Nobody joins a team until they say yes. Team and league admins send an
 //!   offer; the player accepts or declines it on their account page.
 //! - The pool is everyone with a confirmed sign-up who isn't on a team.
+//! - A parent or guardian must approve before a player under 18 joins: the
+//!   player says yes first, then the guardian on record approves or declines.
 //! - Height and weight are set by the player or their team's admins, and shown
 //!   publicly only for players 18 and over.
 use super::admin::{in_range, one_line, rid};
@@ -134,6 +136,7 @@ pub async fn add_offer(
             "full_name": made.full_name,
             "team": team_name,
             "program": made.program_name,
+            "minor": made.is_minor,
         }),
     )
     .await?;
@@ -216,13 +219,83 @@ pub async fn answer(
             }
             _ => offer_error(e),
         })?;
+    // A yes that didn't join the team is a player under 18: ask their guardian.
+    let waiting = input.accept && entry.is_none();
+    if waiting {
+        db::jobs::enqueue(
+            &mut tx,
+            db::jobs::NOTIFY_OFFER_GUARDIAN,
+            &json!({ "offer_id": id }),
+        )
+        .await?;
+    }
     db::audit::record(
         &mut tx,
         &format!("account:{account}"),
-        if input.accept {
-            "offer.accepted"
+        match (input.accept, waiting) {
+            (true, true) => "offer.player_said_yes",
+            (true, false) => "offer.accepted",
+            (false, _) => "offer.declined",
+        },
+        "team_offer",
+        id,
+        &["status"],
+        &rid(),
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(
+        Json(json!({ "id": id, "roster_entry_id": entry, "waiting_for_guardian": waiting }))
+            .into_response(),
+    )
+}
+
+/// `GET /api/v1/me/guardian-offers`: offers to the children this login is
+/// the parent or guardian on record for.
+pub async fn guardian_offers(
+    State(state): State<AppState>,
+    Session(s): Session,
+) -> Result<Response, AppError> {
+    let offers = db::offers::for_guardian(&state.pools.write, s.account().uuid()).await?;
+    Ok(Json(json!({ "offers": offers })).into_response())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ApproveIn {
+    approve: bool,
+}
+
+/// `POST /api/v1/me/guardian-offers/{id}`: `{"approve": true}` lets the
+/// player join; `false` turns the offer down. Only after the player said yes.
+pub async fn guardian_answer(
+    State(state): State<AppState>,
+    Session(s): Session,
+    Path(id): Path<Uuid>,
+    body: Bytes,
+) -> Result<Response, AppError> {
+    let input: ApproveIn = parse_json(&body)?;
+    let account = s.account().uuid();
+    let mut tx = state.pools.write.begin().await?;
+    let entry =
+        db::offers::guardian_answer(&mut tx, OfferId::from_uuid(id), account, input.approve)
+            .await
+            .map_err(|e| match &e {
+                sqlx::Error::Database(d) if d.code().as_deref() == Some("23514") => {
+                    AppError::Conflict("This offer isn't waiting for your answer.")
+                }
+                sqlx::Error::Database(d) if d.code().as_deref() == Some("23505") => {
+                    AppError::Conflict("Your player is already on a team this season.")
+                }
+                _ => offer_error(e),
+            })?;
+    db::audit::record(
+        &mut tx,
+        &format!("account:{account}"),
+        if input.approve {
+            "offer.guardian_approved"
         } else {
-            "offer.declined"
+            "offer.guardian_declined"
         },
         "team_offer",
         id,

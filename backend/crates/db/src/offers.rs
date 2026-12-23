@@ -50,6 +50,7 @@ pub struct NewOffer {
     pub email: String,
     pub full_name: String,
     pub program_name: String,
+    pub is_minor: bool,
 }
 
 /// Sends an offer to a free agent. `None` if the sign-up isn't confirmed.
@@ -66,13 +67,14 @@ pub async fn add(
 ) -> Result<Option<NewOffer>, sqlx::Error> {
     let id = OfferId::new();
     let row = sqlx::query!(
-        "WITH r AS (SELECT program_id, person_id FROM registrations
+        r#"WITH r AS (SELECT program_id, person_id FROM registrations
                     WHERE id = $3 AND status = 'confirmed' AND person_id IS NOT NULL),
               o AS (INSERT INTO team_offers (id, program_id, team_id, person_id, jersey_number, position, note, offered_by)
                     SELECT $1, r.program_id, $2, r.person_id, $4, ($5::text)::player_position, $6, $7 FROM r
                     RETURNING program_id, person_id)
-         SELECT p.email, p.full_name, pr.name AS program_name
-         FROM o JOIN people p ON p.id = o.person_id JOIN programs pr ON pr.id = o.program_id",
+         SELECT p.email, p.full_name, pr.name AS program_name,
+                p.date_of_birth > current_date - interval '18 years' AS "is_minor!"
+         FROM o JOIN people p ON p.id = o.person_id JOIN programs pr ON pr.id = o.program_id"#,
         id.uuid(),
         team.uuid(),
         registration,
@@ -88,6 +90,7 @@ pub async fn add(
         email: r.email,
         full_name: r.full_name,
         program_name: r.program_name,
+        is_minor: r.is_minor,
     }))
 }
 
@@ -152,6 +155,10 @@ pub struct MyOffer {
     pub status: String,
     #[serde(with = "time::serde::rfc3339")]
     pub created_at: OffsetDateTime,
+    /// Under 18: a parent or guardian must approve after the player says yes.
+    pub needs_guardian: bool,
+    /// The player said yes; waiting for their parent or guardian.
+    pub waiting_for_guardian: bool,
 }
 
 /// A player's own offers.
@@ -160,7 +167,8 @@ pub async fn mine(exec: impl PgExecutor<'_>, account: Uuid) -> Result<Vec<MyOffe
         MyOffer,
         r#"SELECT id AS "id!", team_id AS "team_id!", team_name AS "team_name!", team_slug AS "team_slug!",
                 program_name AS "program_name!", jersey_number, "position", note, status AS "status!",
-                created_at AS "created_at!"
+                created_at AS "created_at!", needs_guardian AS "needs_guardian!",
+                waiting_for_guardian AS "waiting_for_guardian!"
          FROM lba_my_offers($1)"#,
         account
     )
@@ -168,7 +176,8 @@ pub async fn mine(exec: impl PgExecutor<'_>, account: Uuid) -> Result<Vec<MyOffe
     .await
 }
 
-/// The player answers. `Some(entry)` when they joined the team. Raises
+/// The player answers. `Some(entry)` when they joined the team; `None` for a
+/// no, or for a yes from a player under 18 (it then waits for their guardian). Raises
 /// insufficient_privilege if it isn't their offer and check_violation if it
 /// was already answered.
 pub async fn answer(
@@ -185,6 +194,87 @@ pub async fn answer(
         RosterEntryId::new().uuid(),
     )
     .fetch_one(conn)
+    .await
+}
+
+// ---------- parents and guardians (players under 18) ----------
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct GuardianOffer {
+    pub id: Uuid,
+    pub player_name: String,
+    pub team_name: String,
+    pub team_slug: String,
+    pub program_name: String,
+    pub jersey_number: Option<i16>,
+    pub position: Option<String>,
+    pub note: Option<String>,
+    pub status: String,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+    /// The player said yes, so it's the guardian's turn.
+    pub player_said_yes: bool,
+}
+
+/// Offers to the children this login is the guardian on record for.
+pub async fn for_guardian(
+    exec: impl PgExecutor<'_>,
+    account: Uuid,
+) -> Result<Vec<GuardianOffer>, sqlx::Error> {
+    sqlx::query_as!(
+        GuardianOffer,
+        r#"SELECT id AS "id!", player_name AS "player_name!", team_name AS "team_name!", team_slug AS "team_slug!",
+                program_name AS "program_name!", jersey_number, "position", note, status AS "status!",
+                created_at AS "created_at!", player_said_yes AS "player_said_yes!"
+         FROM lba_guardian_offers($1)"#,
+        account
+    )
+    .fetch_all(exec)
+    .await
+}
+
+/// The guardian approves (`Some(entry)`: the player joins) or turns it down.
+/// Raises insufficient_privilege if they aren't the guardian on record and
+/// check_violation if the offer isn't waiting for them.
+pub async fn guardian_answer(
+    conn: &mut PgConnection,
+    offer: OfferId,
+    account: Uuid,
+    approve: bool,
+) -> Result<Option<Uuid>, sqlx::Error> {
+    sqlx::query_scalar!(
+        "SELECT lba_guardian_answer($1, $2, $3, $4)",
+        offer.uuid(),
+        account,
+        approve,
+        RosterEntryId::new().uuid(),
+    )
+    .fetch_one(conn)
+    .await
+}
+
+#[derive(Debug, Clone)]
+pub struct GuardianMail {
+    pub email: String,
+    pub guardian_name: String,
+    pub player_name: String,
+    pub team_name: String,
+    pub program_name: String,
+}
+
+/// Who to email when a player under 18 says yes.
+pub async fn offer_guardians(
+    exec: impl PgExecutor<'_>,
+    offer: Uuid,
+) -> Result<Vec<GuardianMail>, sqlx::Error> {
+    sqlx::query_as!(
+        GuardianMail,
+        r#"SELECT email AS "email!", guardian_name AS "guardian_name!", player_name AS "player_name!",
+                team_name AS "team_name!", program_name AS "program_name!"
+         FROM lba_offer_guardians($1)"#,
+        offer
+    )
+    .fetch_all(exec)
     .await
 }
 

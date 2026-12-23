@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT email AS \"email!\", guardian_name AS \"guardian_name!\", player_name AS \"player_name!\",\n                team_name AS \"team_name!\", program_name AS \"program_name!\"\n         FROM lba_offer_guardians($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "guardian_name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "player_name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "team_name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "program_name!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "8abaf074ab936cad7bdb0388b43226f6627d5d5ea80b579470b9368a22a2f86b"
+}

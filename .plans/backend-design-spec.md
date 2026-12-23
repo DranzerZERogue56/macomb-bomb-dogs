@@ -667,6 +667,10 @@ Ben's choices (2026-12-22): **the player always accepts**: admins send an offer 
 - The offer and its email job (`notify_offer`) are saved together. The email says the player isn't on the team until they say yes.
 - Height 4 ft to 8 ft (48–96 inches), weight 60–450 lb, in `domain::body` (random-input tests) and in table checks. The `public_roster` view blanks both for anyone under 18.
 
+**Players under 18 (Ben, 2026-12-23): a parent or guardian must approve.** The player says yes first; the offer then waits (`team_offers.player_ok_at`) and the guardian on record for that season's sign-up gets an email (`notify_offer_guardian`). They log in with that email and approve or decline under "Approve team offers" on their account page (`lba_guardian_answer`). Approving puts the player on the team; declining closes the offer and the player stays in the pool. The player can still decline while it waits. Nobody else can approve: not the player, not a coach, not another parent (migration `0007_guardian_offers.sql`).
+
+**Sample data:** `db/sample-game-day.sql` adds three free agents: Riley Moss and Jamie Fox (adults) and Taylor Reed (under 18, parent on record `parent@example.com`).
+
 **Home page:** tapping anywhere on the "Next game" card opens that game; "Get tickets" still goes to tickets.
 
 **Tests:** `crates/server/tests/offers.rs`: two teams want the same player, the coach can't touch the other team's offers, the player can't answer someone else's offer, yes withdraws the other offer, answered or taken-back offers can't be accepted, a player on a team leaves the pool, no direct add; bad numbers, notes and positions refused; height and weight limits, an account with no sign-up can't set them, the coach corrects one without wiping the other, and guests see them for an adult but not for a 16-year-old.

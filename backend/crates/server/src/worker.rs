@@ -74,6 +74,7 @@ impl Worker {
                 db::jobs::NOTIFY_GAME_CHANGE => self.notify_game_change(&job.payload).await,
                 db::jobs::REFUND_GAME_TICKETS => self.refund_game_tickets(&job.payload).await,
                 db::jobs::NOTIFY_OFFER => self.notify_offer(&job.payload).await,
+                db::jobs::NOTIFY_OFFER_GUARDIAN => self.notify_offer_guardian(&job.payload).await,
                 other => Err(format!("unknown job kind {other}")),
             };
             match result {
@@ -394,9 +395,18 @@ impl Worker {
             text("team")?,
             text("program")?,
         );
+        let minor = payload
+            .get("minor")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        let guardian = if minor {
+            " Because you're under 18, your parent or guardian will be asked to approve after you say yes."
+        } else {
+            ""
+        };
         let body = format!(
             "Hi {name},\n\nThe {team} would like you on their team for {program}.\n\n\
-             You're not on the team until you say yes. Accept or decline on your account page:\n\
+             You're not on the team until you say yes.{guardian} Accept or decline on your account page:\n\
              {}/account\n\nLiberty Basketball Association",
             self.site_url
         );
@@ -407,6 +417,38 @@ impl Worker {
                 body,
             })
             .await
+    }
+
+    /// A player under 18 said yes to a team: ask their parent or guardian to approve.
+    async fn notify_offer_guardian(&self, payload: &serde_json::Value) -> Result<(), String> {
+        let offer = payload
+            .get("offer_id")
+            .and_then(|v| v.as_str())
+            .and_then(|s| Uuid::parse_str(s).ok())
+            .ok_or("payload has no offer_id")?;
+        let to = db::offers::offer_guardians(&self.pools.write, offer)
+            .await
+            .map_err(|e| e.to_string())?;
+        for g in to {
+            let body = format!(
+                "Hi {},\n\n{} has said yes to joining the {} for {}. Because they're under 18, \
+                 they join only once you approve.\n\n\
+                 Log in with this email address to approve or decline:\n{}/account\n\n\
+                 Liberty Basketball Association",
+                g.guardian_name, g.player_name, g.team_name, g.program_name, self.site_url
+            );
+            self.mailer
+                .send(OutgoingEmail {
+                    to: g.email,
+                    subject: format!(
+                        "Please approve: {} wants to join the {}",
+                        g.player_name, g.team_name
+                    ),
+                    body,
+                })
+                .await?;
+        }
+        Ok(())
     }
 
     async fn notify_game_change(&self, payload: &serde_json::Value) -> Result<(), String> {
