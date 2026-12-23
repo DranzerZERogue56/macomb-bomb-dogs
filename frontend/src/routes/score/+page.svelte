@@ -14,7 +14,6 @@
 	let id = $state('');
 	let book = $state<Book | null>(null);
 	let missing = $state(false);
-	let side = $state<'home' | 'away'>('home');
 	let busy = $state(false);
 	let error = $state('');
 	let failed = $state<Pending | null>(null);
@@ -22,7 +21,7 @@
 
 	let g = $derived(book?.game);
 	let live = $derived(g?.status === 'live');
-	let roster = $derived(side === 'home' ? (book?.home_roster ?? []) : (book?.away_roster ?? []));
+	const rosterOf = (s: 'home' | 'away') => (s === 'home' ? (book?.home_roster ?? []) : (book?.away_roster ?? []));
 	let teamName = (s: 'home' | 'away') => (s === 'home' ? g?.home.name : g?.away?.name) ?? '';
 
 	async function load() {
@@ -62,7 +61,7 @@
 		busy = false;
 	}
 
-	function tap(player: Line | null, points: number) {
+	function tap(side: 'home' | 'away', player: Line | null, points: number) {
 		if (busy || !live) return;
 		const label = player ? `${player.number !== null ? `#${player.number} ` : ''}${player.name}` : `${teamName(side)} (team)`;
 		send({ body: { side, roster_id: player?.roster_id ?? null, points }, key: newKey(), label });
@@ -132,26 +131,10 @@
 		{/if}
 
 		{#if live || g.status === 'final'}
-			<div class="tabs" role="tablist" aria-label="Team">
-				<button role="tab" aria-selected={side === 'home'} class={[side === 'home' && 'on']} onclick={() => (side = 'home')}>{g.home.name}</button>
-				{#if g.away}<button role="tab" aria-selected={side === 'away'} class={[side === 'away' && 'on']} onclick={() => (side = 'away')}>{g.away.name}</button>{/if}
+			<div class="sides">
+				{@render column('home')}
+				{#if g.away}{@render column('away')}{/if}
 			</div>
-
-			<ul class="players" aria-label="Players on {teamName(side)}">
-				{#each [...roster, null] as p (p?.roster_id ?? 'team')}
-					<li class="player">
-						<span class="who">
-							{#if p}<span class="num tabular">{p.number ?? '–'}</span>{p.name}<span class="sub">{p.points} pts</span>
-							{:else}<span class="num">T</span>Team<span class="sub">not one player</span>{/if}
-						</span>
-						<span class="taps">
-							{#each [1, 2, 3] as n (n)}
-								<button class="tap" disabled={busy || !live} onclick={() => tap(p, n)} aria-label="Add {n} {n === 1 ? 'point' : 'points'} for {p ? p.name : `${teamName(side)} (team)`}">+{n}</button>
-							{/each}
-						</span>
-					</li>
-				{/each}
-			</ul>
 
 			<div class="clock">
 				{#if live}
@@ -181,6 +164,28 @@
 		<p><a href={gameHref(g.id)}>See the public game page</a></p>
 	{/if}
 </section>
+
+{#snippet column(side: 'home' | 'away')}
+	<section class="side" aria-label="Players on {teamName(side)}">
+		<h2 class="side-name">{teamName(side)}</h2>
+		<ul class="players">
+			{#each [...rosterOf(side), null] as p (p?.roster_id ?? 'team')}
+				<li class="player">
+					<span class="num tabular">{p ? (p.number ?? '–') : 'T'}</span>
+					<span class="who">
+						<span class="pname">{p ? p.name : 'Team'}</span>
+						<span class="sub">{p ? `${p.points} pts` : 'not one player'}</span>
+					</span>
+					<span class="taps">
+						{#each [1, 2, 3] as n (n)}
+							<button class="tap" disabled={busy || !live} onclick={() => tap(side, p, n)} aria-label="Add {n} {n === 1 ? 'point' : 'points'} for {p ? p.name : `${teamName(side)} (team)`}">+{n}</button>
+						{/each}
+					</span>
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/snippet}
 
 <style>
 	.page {
@@ -239,78 +244,103 @@
 		min-height: 64px;
 		font-size: var(--step-1);
 	}
-	.tabs {
+	/* One column per team, side by side on every screen. */
+	.sides {
 		display: grid;
-		grid-auto-flow: column;
-		grid-auto-columns: 1fr;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: var(--space-2);
+		align-items: start;
+		/* Wide screens: keep boxes tight so the buttons sit next to the name. */
+		max-width: 50rem;
+		width: 100%;
+		margin-inline: auto;
 	}
-	.tabs button {
-		min-height: 48px;
-		border-radius: var(--radius-btn);
-		border: 1px solid var(--line);
-		background: var(--panel-solid);
-		color: var(--chalk);
-		font: inherit;
-		font-weight: 700;
-		cursor: pointer;
+	.side {
+		container-type: inline-size;
+		display: grid;
+		gap: var(--space-2);
+		min-width: 0;
 	}
-	.tabs button.on {
-		background: var(--gold-surface);
-		color: var(--ink);
-		border-color: transparent;
+	.side-name {
+		font-size: var(--step-0);
+		color: var(--gold);
+		margin: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.players {
 		list-style: none;
 		padding: 0;
 		display: grid;
-		gap: var(--space-2);
+		gap: 6px;
 	}
+	/* Narrow column (phones): number and name on top, the three buttons below.
+	   Wide column: everything on one line, buttons right after the name. */
 	.player {
-		display: flex;
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		grid-template-areas: 'num who' 'taps taps';
 		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-2);
-		padding: var(--space-2) var(--space-3);
+		gap: 6px var(--space-2);
+		padding: 6px var(--space-2);
 		border-radius: var(--radius-btn);
 		background: var(--panel);
 		border: 1px solid var(--line);
 	}
-	.who {
-		display: flex;
-		align-items: baseline;
-		gap: var(--space-2);
-		flex-wrap: wrap;
-		font-weight: 700;
-		min-width: 0;
+	@container (min-width: 22rem) {
+		.player {
+			grid-template-columns: auto minmax(0, 1fr) auto;
+			grid-template-areas: 'num who taps';
+		}
 	}
 	.num {
+		grid-area: num;
 		display: inline-grid;
 		place-items: center;
-		min-width: 2.25rem;
-		height: 2.25rem;
+		min-width: 2rem;
+		height: 2rem;
 		border-radius: 8px;
 		background: rgb(220 160 78 / 0.16);
 		color: var(--gold);
 		font-weight: 800;
 	}
+	.who {
+		grid-area: who;
+		display: grid;
+		min-width: 0;
+		line-height: 1.2;
+	}
+	.pname {
+		font-weight: 700;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.who .sub {
+		font-size: 0.8rem;
+	}
 	.taps {
-		display: flex;
-		gap: var(--space-2);
-		flex: none;
+		grid-area: taps;
+		display: grid;
+		grid-template-columns: repeat(3, minmax(44px, 1fr));
+		gap: 6px;
 	}
 	.tap {
-		width: 52px;
-		height: 52px;
-		border-radius: 12px;
+		height: 44px;
+		border-radius: 10px;
 		border: 1px solid var(--gold);
 		background: rgb(220 160 78 / 0.12);
 		color: var(--chalk);
 		font: inherit;
-		font-size: var(--step-1);
 		font-weight: 800;
 		cursor: pointer;
 		touch-action: manipulation;
+	}
+	@container (min-width: 22rem) {
+		.taps {
+			grid-template-columns: repeat(3, 48px);
+		}
 	}
 	.tap:active:not(:disabled) {
 		background: var(--gold);
