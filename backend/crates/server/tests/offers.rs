@@ -329,3 +329,166 @@ async fn height_and_weight_are_public_for_adults_only() {
     assert!(line["height"].is_null(), "{}", r.body);
     assert!(line["weight_lb"].is_null(), "{}", r.body);
 }
+
+/// Signs up a player under 18 with Pat as guardian, all the way to confirmed.
+async fn minor_free_agent(srv: &TestServer, db: &TestDb, email: &str, guardian: &str) -> Uuid {
+    let r = srv
+        .post("/api/v1/registrations", &minor(email, guardian), key())
+        .await;
+    assert_eq!(r.status, 202, "{}", r.body);
+    srv.drain_jobs().await;
+    let t = srv.token_for(email, "/confirm#");
+    srv.post(
+        "/api/v1/registrations/confirm",
+        &json!({ "token": t }),
+        key(),
+    )
+    .await;
+    srv.drain_jobs().await;
+    let g = srv.token_for(guardian, "/guardian#");
+    let good = json!({ "token": g, "consent": true,
+        "signature": { "typed_name": "Pat Lane", "consent_to_esign": true, "document_ids": [WAIVER, CONDUCT, CONSENT] } });
+    let r = srv.post("/api/v1/guardian/consent", &good, key()).await;
+    assert_eq!(r.body["status"], "confirmed", "{}", r.body);
+    sqlx::query_scalar("SELECT id FROM registrations WHERE email = $1")
+        .bind(email)
+        .fetch_one(&db.owner)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn a_guardian_approves_before_a_minor_joins() {
+    let db = TestDb::new().await;
+    let srv = server(&db, "a").await;
+    let mut coach = admin_user(&srv, &db, "coach@example.com", Some("macomb-bomb-dogs")).await;
+    let casey = minor_free_agent(&srv, &db, "casey@example.com", "pat@example.com").await;
+    let ask = format!("/api/v1/admin/teams/{BOMB_DOGS}/offers");
+    let r = coach
+        .post(
+            &ask,
+            &json!({ "registration_id": casey, "jersey_number": 7 }),
+        )
+        .await;
+    assert_eq!(r.status, 201, "{}", r.body);
+    let offer = r.body["id"].as_str().unwrap().to_owned();
+    srv.drain_jobs().await;
+    let mail = srv.token_mail("casey@example.com", "would like you on their team");
+    assert!(mail.contains("parent or guardian will be asked"), "{mail}");
+
+    let mut pat = player(&srv, "pat@example.com").await;
+    // Pat can't approve before Casey says yes.
+    let approve = format!("/api/v1/me/guardian-offers/{offer}");
+    assert_eq!(
+        pat.post(&approve, &json!({ "approve": true })).await.status,
+        409
+    );
+
+    // Casey says yes: not on the team yet, waiting for Pat, who gets an email.
+    let mut me = player(&srv, "casey@example.com").await;
+    let r = me
+        .post(
+            &format!("/api/v1/me/offers/{offer}"),
+            &json!({ "accept": true }),
+        )
+        .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(r.body["waiting_for_guardian"], true);
+    assert_eq!(db.count("SELECT count(*) FROM roster_entries").await, 0);
+    let r = me.get("/api/v1/me/offers").await;
+    assert_eq!(
+        r.body["offers"][0]["waiting_for_guardian"], true,
+        "{}",
+        r.body
+    );
+    let r = me
+        .post(
+            &format!("/api/v1/me/offers/{offer}"),
+            &json!({ "accept": true }),
+        )
+        .await;
+    assert_eq!(r.status, 409, "can't say yes twice");
+    srv.drain_jobs().await;
+    let mail = srv.token_mail("pat@example.com", "join only once you approve");
+    assert!(mail.contains("Casey Lane"), "{mail}");
+
+    // Casey can't approve for themselves, and a stranger can't either.
+    assert_eq!(
+        me.post(&approve, &json!({ "approve": true })).await.status,
+        404
+    );
+    let mut stranger = player(&srv, "stranger@example.com").await;
+    assert_eq!(
+        stranger
+            .post(&approve, &json!({ "approve": true }))
+            .await
+            .status,
+        404
+    );
+    assert!(
+        stranger.get("/api/v1/me/guardian-offers").await.body["offers"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+
+    // Pat sees it and approves: Casey joins with #7.
+    let r = pat.get("/api/v1/me/guardian-offers").await;
+    assert_eq!(r.body["offers"][0]["player_said_yes"], true, "{}", r.body);
+    let r = pat.post(&approve, &json!({ "approve": true })).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(
+        db.count("SELECT count(*) FROM roster_entries WHERE jersey_number = 7")
+            .await,
+        1
+    );
+    assert_eq!(
+        pat.post(&approve, &json!({ "approve": false }))
+            .await
+            .status,
+        409
+    );
+}
+
+#[tokio::test]
+async fn a_guardian_can_say_no() {
+    let db = TestDb::new().await;
+    let srv = server(&db, "a").await;
+    let mut coach = admin_user(&srv, &db, "coach@example.com", Some("macomb-bomb-dogs")).await;
+    let casey = minor_free_agent(&srv, &db, "casey@example.com", "pat@example.com").await;
+    let r = coach
+        .post(
+            &format!("/api/v1/admin/teams/{BOMB_DOGS}/offers"),
+            &json!({ "registration_id": casey }),
+        )
+        .await;
+    let offer = r.body["id"].as_str().unwrap().to_owned();
+    let mut me = player(&srv, "casey@example.com").await;
+    me.post(
+        &format!("/api/v1/me/offers/{offer}"),
+        &json!({ "accept": true }),
+    )
+    .await;
+    let mut pat = player(&srv, "pat@example.com").await;
+    let r = pat
+        .post(
+            &format!("/api/v1/me/guardian-offers/{offer}"),
+            &json!({ "approve": false }),
+        )
+        .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(db.count("SELECT count(*) FROM roster_entries").await, 0);
+    assert_eq!(
+        db.count("SELECT count(*) FROM team_offers WHERE status = 'declined'")
+            .await,
+        1
+    );
+    // Casey is still a free agent; the team may ask again.
+    let r = coach
+        .post(
+            &format!("/api/v1/admin/teams/{BOMB_DOGS}/offers"),
+            &json!({ "registration_id": casey }),
+        )
+        .await;
+    assert_eq!(r.status, 201, "{}", r.body);
+}

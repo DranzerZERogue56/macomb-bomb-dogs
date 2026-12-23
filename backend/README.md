@@ -84,7 +84,9 @@ Settings: `STRIPE_SECRET_KEY` (test keys only until Phase 5) and `STRIPE_WEBHOOK
 | GET/POST | `/api/v1/admin/teams/{id}/offers` | A team's offers; send one (players join only by accepting) |
 | POST | `/api/v1/admin/offers/{id}/withdraw` | Take back an open offer |
 | GET | `/api/v1/me/offers` | Your team offers |
-| POST | `/api/v1/me/offers/{id}` | `{"accept": true}` joins the team; `false` declines |
+| POST | `/api/v1/me/offers/{id}` | `{"accept": true}` joins the team (under 18: waits for a parent or guardian); `false` declines |
+| GET | `/api/v1/me/guardian-offers` | Offers to the players you're the parent or guardian for |
+| POST | `/api/v1/me/guardian-offers/{id}` | `{"approve": true}` lets them join; `false` turns it down |
 | GET/PUT | `/api/v1/me/body` | Your height and weight |
 
 League schedule tools (design §13e; game changes are league-only, teams ask):

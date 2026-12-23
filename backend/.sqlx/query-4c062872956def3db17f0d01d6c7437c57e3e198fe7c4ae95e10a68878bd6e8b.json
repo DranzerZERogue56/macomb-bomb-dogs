@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id AS \"id!\", team_id AS \"team_id!\", team_name AS \"team_name!\", team_slug AS \"team_slug!\",\n                program_name AS \"program_name!\", jersey_number, \"position\", note, status AS \"status!\",\n                created_at AS \"created_at!\"\n         FROM lba_my_offers($1)",
+  "query": "SELECT id AS \"id!\", player_name AS \"player_name!\", team_name AS \"team_name!\", team_slug AS \"team_slug!\",\n                program_name AS \"program_name!\", jersey_number, \"position\", note, status AS \"status!\",\n                created_at AS \"created_at!\", player_said_yes AS \"player_said_yes!\"\n         FROM lba_guardian_offers($1)",
   "describe": {
     "columns": [
       {
@@ -10,8 +10,8 @@
       },
       {
         "ordinal": 1,
-        "name": "team_id!",
-        "type_info": "Uuid"
+        "name": "player_name!",
+        "type_info": "Text"
       },
       {
         "ordinal": 2,
@@ -52,6 +52,11 @@
         "ordinal": 9,
         "name": "created_at!",
         "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 10,
+        "name": "player_said_yes!",
+        "type_info": "Bool"
       }
     ],
     "parameters": {
@@ -69,8 +74,9 @@
       null,
       null,
       null,
+      null,
       null
     ]
   },
-  "hash": "74f7323ff214aac0f6cff280968e866fab70c8f3d643bdf9a10b13a18d523677"
+  "hash": "4c062872956def3db17f0d01d6c7437c57e3e198fe7c4ae95e10a68878bd6e8b"
 }

@@ -77,6 +77,8 @@ pub fn router(state: AppState) -> Router {
         .route("/me", get(accounts::me))
         .route("/me/offers", get(offers::my_offers))
         .route("/me/offers/{id}", post(offers::answer))
+        .route("/me/guardian-offers", get(offers::guardian_offers))
+        .route("/me/guardian-offers/{id}", post(offers::guardian_answer))
         .route("/me/body", get(offers::my_body).put(offers::set_my_body))
         .route("/me/two-step/setup", post(accounts::setup))
         .route("/me/two-step/enable", post(accounts::enable))

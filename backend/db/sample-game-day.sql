@@ -75,3 +75,29 @@ INSERT INTO team_notes (id, team_id, game_id, body, created_by)
 SELECT gen_random_uuid(), '01940000-0000-7000-8000-000000000001', '01940000-0000-7000-8000-0000000000a3',
        'Arrive 30 minutes early for warm-ups. Wear the black home jerseys.', '01940000-0000-7000-8000-0000000000f0'
 WHERE NOT EXISTS (SELECT 1 FROM team_notes);
+
+-- Free agents: signed up and confirmed for the season, on no team yet. Teams send
+-- them offers from the Roster tab. Riley and Jamie are adults; Taylor is under 18,
+-- so after Taylor says yes, the parent on record (parent@example.com) must approve.
+CREATE TEMP TABLE sample_free_agents (reg uuid, email text, full_name text, phone text, dob date, height smallint, weight smallint);
+INSERT INTO sample_free_agents VALUES
+  ('01940000-0000-7000-8000-0000000000e1', 'riley.moss@example.com',  'Riley Moss',  '+13095550141', '1999-08-14', 77,   215),
+  ('01940000-0000-7000-8000-0000000000e2', 'jamie.fox@example.com',   'Jamie Fox',   '+13095550143', '2002-04-09', NULL, NULL),
+  ('01940000-0000-7000-8000-0000000000e3', 'taylor.reed@example.com', 'Taylor Reed', '+13095550142', '2010-02-02', 70,   150);
+
+INSERT INTO people (id, email, full_name, phone, date_of_birth, email_verified_at, height_in, weight_lb)
+SELECT gen_random_uuid(), email, full_name, phone, dob, now(), height, weight FROM sample_free_agents
+ON CONFLICT (email) DO NOTHING;
+
+INSERT INTO registrations (id, program_id, person_id, status, email, full_name, phone, date_of_birth, is_minor,
+                           emergency_name, emergency_phone, fee_cents)
+SELECT s.reg, '01940000-0000-7000-8000-000000000010', p.id, 'confirmed', s.email, s.full_name, s.phone, s.dob,
+       s.dob > current_date - interval '18 years', 'Pat Reed', '+13095550199', 0
+FROM sample_free_agents s JOIN people p ON p.email = s.email
+WHERE NOT EXISTS (SELECT 1 FROM registrations r WHERE r.person_id = p.id AND r.program_id = '01940000-0000-7000-8000-000000000010')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO registration_guardians (registration_id, full_name, email, phone, relationship, consented_at)
+SELECT r.id, 'Pat Reed', 'parent@example.com', '+13095550199', 'parent', now()
+FROM registrations r WHERE r.email = 'taylor.reed@example.com' AND r.program_id = '01940000-0000-7000-8000-000000000010'
+ON CONFLICT (registration_id) DO NOTHING;
