@@ -1,59 +1,64 @@
 <!--
-	Quick menu: one menu, two shapes.
-	- Keyboard + mouse: a command menu (Ctrl K / ⌘ K). Type to filter, arrows to move, Enter to go.
-	- Phones/tablets: a bottom sheet. Swipe it down to close; the back gesture/button also closes it
-	  (predictive back: opening pushes a history entry, so "back" closes the menu instead of leaving).
-	Drag and close animations are interruptible: grab the sheet mid-animation and it follows your finger
-	from where it is.
+	Menu: a side panel that slides in from the right, under the Menu button.
+	- "Teams" opens a second list with each team (open already when you're on a team page).
+	- Typing in "Find a page" shows every matching page, teams included.
+	- Ctrl K / ⌘ K opens it. Clicking or tapping anywhere outside the panel, Esc,
+	  the close button and the phone's back gesture all close it (opening pushes
+	  a history entry, so "back" closes the menu instead of leaving the page).
 -->
 <script lang="ts">
 	import { goto, pushState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { tick } from 'svelte';
+	import { fallbackTeams } from './teams.ts';
 
-	type Item = { label: string; href: string; hint?: string; keywords?: string };
-	const items: Item[] = [
+	type Item = { label: string; href: string; keywords?: string; logo?: string };
+	const before: Item[] = [
 		{ label: 'Home', href: '/' },
-		{ label: 'Schedule and scores', href: '/schedule', keywords: 'games results live standings' },
-		{ label: 'Macomb Bomb Dogs', href: '/team?slug=macomb-bomb-dogs', hint: 'Team', keywords: 'bomb dogs roster stats' },
-		{ label: 'Midwest Falcons', href: '/team?slug=midwest-falcons', hint: 'Team', keywords: 'roster stats' },
-		{ label: 'Gary Bulldogs', href: '/team?slug=gary-bulldogs', hint: 'Team', keywords: 'roster stats' },
-		{ label: 'Quad City Showtime', href: '/team?slug=quad-city-showtime', hint: 'Team', keywords: 'roster stats' },
-		{ label: 'Remember The Game', href: '/team?slug=remember-the-game', hint: 'Team', keywords: 'roster stats' },
-		{ label: 'Illinois Gold Bulls', href: '/team?slug=illinois-gold-bulls', hint: 'Team', keywords: 'roster stats' },
+		{ label: 'Schedule and scores', href: '/schedule', keywords: 'games results live standings' }
+	];
+	const teams: Item[] = fallbackTeams.map((t) => ({ label: t.name, href: t.href, keywords: 'team roster stats', logo: t.logo }));
+	const after: Item[] = [
 		{ label: 'Shop', href: '/shop', keywords: 'merch jerseys shirts gear store' },
 		{ label: 'Tickets', href: '/tickets', keywords: 'games buy' },
 		{ label: 'Donate', href: '/donate', keywords: 'give support' },
 		{ label: 'Your cart', href: '/cart', keywords: 'basket checkout pay' },
-		{ label: 'Your account and orders', href: '/account', keywords: 'receipts fees pay' },
-		{ label: 'Contact', href: '/contact', keywords: 'email phone help' },
+		{ label: 'Your account and orders', href: '/account', keywords: 'receipts fees pay offers' },
+		{ label: 'Contact', href: '/contact', keywords: 'email phone help' }
+	];
+	const account: Item[] = [
 		{ label: 'Player log-in', href: '/login', keywords: 'sign in account' },
 		{ label: 'Create a player account', href: '/signup', keywords: 'register sign up join' }
 	];
+	const all = [...before, ...teams, ...after, ...account];
 
 	let dialog: HTMLDialogElement | undefined = $state();
-	let sheet: HTMLDivElement | undefined = $state();
+	let panel: HTMLElement | undefined = $state();
 	let input: HTMLInputElement | undefined = $state();
 	let query = $state('');
-	let active = $state(0);
+	let teamsOpen = $state(false);
 	let isMac = $state(false);
 
 	const open = $derived(page.state.menuOpen === true);
 	const results = $derived.by(() => {
 		const q = query.trim().toLowerCase();
-		if (!q) return items;
-		return items.filter((i) => `${i.label} ${i.keywords ?? ''}`.toLowerCase().includes(q));
+		return q ? all.filter((i) => `${i.label} ${i.keywords ?? ''}`.toLowerCase().includes(q)) : [];
 	});
+	// The page you're on, read when the menu opens (pages are pre-built, so not before).
+	let current = $state('');
+	const here = (href: string) => current === href;
 
 	// Keep the dialog in step with history, so Back (and predictive back) closes it.
 	$effect(() => {
 		if (!dialog) return;
 		if (open && !dialog.open) {
 			query = '';
-			active = 0;
+			current = `${location.pathname}${location.search}`;
+			teamsOpen = location.pathname === '/team';
 			dialog.showModal();
 			tick().then(() => {
 				if (matchMedia('(hover: hover) and (pointer: fine)').matches) input?.focus();
+				else panel?.focus();
 			});
 		} else if (!open && dialog.open) {
 			dialog.close();
@@ -70,86 +75,38 @@
 	function hide() {
 		if (open) history.back();
 	}
-	function choose(item: Item) {
+	function go(href: string) {
 		// Replace the menu's history entry with the new page, so Back goes to
 		// where they were before opening the menu, not back into the menu.
-		// Pages not built yet aren't in the app's route list: load them normally.
-		goto(item.href, { replaceState: true }).catch(() => location.replace(item.href));
+		goto(href, { replaceState: true }).catch(() => location.replace(href));
 	}
 
 	function onGlobalKey(e: KeyboardEvent) {
 		if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
 			e.preventDefault();
-			open ? hide() : show();
+			if (open) hide();
+			else show();
 		}
 	}
-	function onListKey(e: KeyboardEvent) {
-		if (e.key === 'ArrowDown') {
+	function onSearchKey(e: KeyboardEvent) {
+		// One Esc closes the menu (a search box would otherwise just clear itself first).
+		if (e.key === 'Escape') {
 			e.preventDefault();
-			active = (active + 1) % Math.max(results.length, 1);
-		} else if (e.key === 'ArrowUp') {
+			hide();
+		} else if (e.key === 'Enter' && results[0]) {
 			e.preventDefault();
-			active = (active - 1 + results.length) % Math.max(results.length, 1);
-		} else if (e.key === 'Enter' && results[active]) {
-			e.preventDefault();
-			choose(results[active]);
+			go(results[0].href);
 		}
 	}
-
-	// ---- Swipe-to-dismiss (interruptible) ----
-	let startY = 0;
-	let startOffset = 0;
-	let lastY = 0;
-	let lastT = 0;
-	let velocity = 0;
-	let dragging = $state(false);
-	let offset = $state(0);
-
-	function currentOffset(): number {
-		if (!sheet) return 0;
-		const m = new DOMMatrixReadOnly(getComputedStyle(sheet).transform);
-		return m.m42; // where the sheet is right now, even mid-animation
-	}
-	function onPointerDown(e: PointerEvent) {
-		if (!sheet || e.button !== 0) return;
-		startOffset = currentOffset();
-		offset = startOffset;
-		dragging = true;
-		startY = lastY = e.clientY;
-		lastT = e.timeStamp;
-		velocity = 0;
-		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-	}
-	function onPointerMove(e: PointerEvent) {
-		if (!dragging) return;
-		const dy = e.clientY - startY;
-		// Pulling up past the top meets resistance; pulling down follows the finger.
-		const next = startOffset + dy;
-		offset = next < 0 ? next / 4 : next;
-		const dt = e.timeStamp - lastT || 1;
-		velocity = (e.clientY - lastY) / dt;
-		lastY = e.clientY;
-		lastT = e.timeStamp;
-	}
-	function onPointerUp() {
-		if (!dragging || !sheet) return;
-		dragging = false;
-		const h = sheet.getBoundingClientRect().height;
-		if (offset > h * 0.3 || velocity > 0.6) {
-			offset = h; // animate off-screen, then close
-			setTimeout(() => {
-				hide();
-				offset = 0;
-			}, 200);
-		} else {
-			offset = 0; // spring back
-		}
+	// Anything outside the panel (the dimmed page, the header) closes the menu.
+	function onDialogClick(e: MouseEvent) {
+		if (panel && !panel.contains(e.target as Node)) hide();
 	}
 </script>
 
 <svelte:window onkeydown={onGlobalKey} />
 
-<button class="trigger" type="button" onclick={show} aria-haspopup="dialog" aria-expanded={open}>
+<button class="trigger" type="button" onclick={() => (open ? hide() : show())} aria-haspopup="dialog" aria-expanded={open}>
 	<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
 		<path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
 	</svg>
@@ -157,81 +114,79 @@
 	<span class="shortcut-hint"><kbd>{isMac ? '⌘' : 'Ctrl'}</kbd> <kbd>K</kbd></span>
 </button>
 
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <dialog
 	bind:this={dialog}
 	class="menu"
-	aria-label="Quick menu"
+	aria-label="Menu"
 	oncancel={(e) => {
 		e.preventDefault();
 		hide();
 	}}
-	onclick={(e) => {
-		if (e.target === dialog) hide();
-	}}
+	onclick={onDialogClick}
 >
-	<div
-		bind:this={sheet}
-		class={['sheet', 'glass', { dragging }]}
-		tabindex="-1"
-		autofocus
-		style:transform={offset ? `translateY(${offset}px)` : undefined}
-	>
-		<div
-			class="grab"
-			onpointerdown={onPointerDown}
-			onpointermove={onPointerMove}
-			onpointerup={onPointerUp}
-			onpointercancel={onPointerUp}
-			aria-hidden="true"
-		>
-			<span class="handle"></span>
+	<nav bind:this={panel} class="panel" aria-label="All pages" tabindex="-1">
+		<div class="head">
+			<span class="title">Menu</span>
+			<button class="close" type="button" onclick={hide} aria-label="Close the menu">
+				<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+					<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+				</svg>
+			</button>
 		</div>
 
 		<label class="search">
 			<span class="visually-hidden">Find a page</span>
-			<input
-				bind:this={input}
-				bind:value={query}
-				oninput={() => (active = 0)}
-				onkeydown={onListKey}
-				type="search"
-				placeholder="Find a page…"
-				autocomplete="off"
-				role="combobox"
-				aria-expanded="true"
-				aria-controls="quick-menu-list"
-				aria-activedescendant={results[active] ? `qm-${active}` : undefined}
-			/>
+			<input bind:this={input} bind:value={query} onkeydown={onSearchKey} type="search" placeholder="Find a page…" autocomplete="off" />
 		</label>
 
-		<ul id="quick-menu-list" role="listbox" aria-label="Pages">
-			{#each results as item, i (item.href)}
-				<li id="qm-{i}" role="option" aria-selected={i === active}>
-					<a
-						href={item.href}
-						class={{ active: i === active }}
-						onmouseenter={() => (active = i)}
-						onclick={(e) => {
-							e.preventDefault();
-							choose(item);
-						}}
-					>
-						<span class="clamp" style:--lines="1" title={item.label}>{item.label}</span>
-						{#if item.hint}<span class="hint">{item.hint}</span>{/if}
-					</a>
+		{#if query.trim()}
+			<ul class="list" aria-label="Matching pages">
+				{#each results as item (item.href)}
+					<li>{@render link(item)}</li>
+				{:else}
+					<li class="empty">No page matches “{query}”. Try “schedule” or “shop”.</li>
+				{/each}
+			</ul>
+		{:else}
+			<ul class="list">
+				{#each before as item (item.href)}<li>{@render link(item)}</li>{/each}
+				<li>
+					<button class="group" type="button" aria-expanded={teamsOpen} aria-controls="menu-teams" onclick={() => (teamsOpen = !teamsOpen)}>
+						<span>Teams</span>
+						<svg class="chev" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+							<path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+						</svg>
+					</button>
+					<div class={['drawer', teamsOpen && 'shown']} id="menu-teams">
+						<ul class="teams" inert={!teamsOpen}>
+							{#each teams as item (item.href)}<li>{@render link(item)}</li>{/each}
+						</ul>
+					</div>
 				</li>
-			{:else}
-				<li class="empty">No page matches “{query}”. Try “schedule” or “shop”.</li>
-			{/each}
-		</ul>
-
-		<p class="foot">
-			<span><kbd>↑</kbd> <kbd>↓</kbd> move</span>
-			<span><kbd>Enter</kbd> open</span>
-			<span><kbd>Esc</kbd> close</span>
-		</p>
-	</div>
+				{#each after as item (item.href)}<li>{@render link(item)}</li>{/each}
+			</ul>
+			<ul class="list account">
+				{#each account as item (item.href)}<li>{@render link(item)}</li>{/each}
+			</ul>
+		{/if}
+	</nav>
 </dialog>
+
+{#snippet link(item: Item)}
+	<a
+		href={item.href}
+		class={[here(item.href) && 'current']}
+		aria-current={here(item.href) ? 'page' : undefined}
+		onclick={(e) => {
+			e.preventDefault();
+			go(item.href);
+		}}
+	>
+		{#if item.logo}<img src={item.logo} alt="" width="28" height="28" loading="lazy" decoding="async" />{/if}
+		<span class="clamp" style:--lines="1">{item.label}</span>
+	</a>
+{/snippet}
 
 <style>
 	.trigger {
@@ -252,6 +207,7 @@
 		border-color: var(--gold);
 	}
 
+	/* The dialog fills the screen so a click anywhere outside the panel lands on it. */
 	.menu {
 		padding: 0;
 		border: 0;
@@ -262,79 +218,62 @@
 		width: 100%;
 		height: 100%;
 		margin: 0;
-		display: grid;
-		align-items: end;
-		justify-items: center;
-		pointer-events: none;
+		display: flex;
+		justify-content: flex-end;
 	}
 	.menu:not([open]) {
 		display: none;
 	}
 	.menu::backdrop {
 		background: rgb(0 0 0 / 0.55);
-		transition: opacity 200ms ease;
 	}
-	.sheet {
-		pointer-events: auto;
-		width: 100%;
-		max-height: min(80svh, 40rem);
+	.panel {
+		width: min(22rem, 88vw);
+		height: 100%;
 		overflow: auto;
 		overscroll-behavior: contain;
-		border-radius: 20px 20px 0 0;
-		padding: 0 1rem calc(1rem + var(--safe-bottom)) 1rem;
-		padding-inline: calc(1rem + var(--safe-left)) calc(1rem + var(--safe-right));
-		background: rgb(16 13 10 / 0.95); /* nearly solid: menu text must not mix with the page behind */
-		/* transitions (not keyframes) so a new drag can interrupt them */
-		transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+		padding: calc(0.75rem + var(--safe-top, 0px)) calc(1rem + var(--safe-right, 0px)) calc(1.5rem + var(--safe-bottom, 0px)) 1rem;
+		background: rgb(16 13 10); /* solid: menu text must not mix with the page behind */
+		border-left: 1px solid rgb(220 160 78 / 0.45);
+		box-shadow: -12px 0 40px rgb(0 0 0 / 0.5);
+		transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
 	}
-	.sheet:focus {
+	.panel:focus {
 		outline: none; /* focus parks here on phones so the keyboard doesn't pop up */
 	}
-	.sheet.dragging {
-		transition: none;
-	}
 	@starting-style {
-		.menu[open] .sheet {
-			transform: translateY(100%);
+		.menu[open] .panel {
+			transform: translateX(100%);
 		}
 	}
-	.grab {
-		display: grid;
-		place-items: center;
-		height: 28px;
-		touch-action: none;
-		cursor: grab;
-	}
-	.handle {
-		width: 44px;
-		height: 5px;
-		border-radius: 99px;
-		background: rgb(242 236 225 / 0.4);
+	@media (prefers-reduced-motion: reduce) {
+		.panel {
+			transition: none;
+		}
 	}
 
-	/* Keyboard + mouse: centred command menu instead of a sheet */
-	@media (hover: hover) and (pointer: fine) and (min-width: 40rem) {
-		.menu {
-			align-items: start;
-			padding-top: 12vh;
-		}
-		.sheet {
-			width: min(36rem, 92vw);
-			border-radius: 16px;
-			padding: 0.75rem;
-		}
-		.grab {
-			display: none;
-		}
-		.foot {
-			display: flex;
-		}
-		@starting-style {
-			.menu[open] .sheet {
-				transform: translateY(-8px);
-				opacity: 0;
-			}
-		}
+	.head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		min-height: 48px;
+		margin-bottom: 0.5rem;
+	}
+	.title {
+		font-weight: 800;
+		font-size: var(--step-1);
+		color: var(--gold);
+	}
+	.close {
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		border-radius: 10px;
+		border: 1px solid rgb(220 160 78 / 0.45);
+		background: transparent;
+		color: var(--chalk);
+		cursor: pointer;
 	}
 
 	.search input {
@@ -351,42 +290,89 @@
 	.search input::placeholder {
 		color: var(--muted);
 	}
+
 	ul {
 		list-style: none;
-		margin: 0.5rem 0 0;
+		margin: 0;
 		padding: 0;
 	}
-	li a {
+	.list {
+		margin-top: 0.75rem;
+	}
+	.account {
+		margin-top: 0.75rem;
+		padding-top: 0.75rem;
+		border-top: 1px solid var(--line);
+	}
+	a,
+	.group {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: 1rem;
+		gap: 0.75rem;
+		width: 100%;
 		min-height: 48px;
 		padding: 0 0.875rem;
 		border-radius: 10px;
-		text-decoration: none;
+		border: 0;
+		background: transparent;
+		color: var(--chalk);
+		font: inherit;
 		font-weight: 600;
+		text-decoration: none;
+		text-align: left;
+		cursor: pointer;
 	}
-	li a.active {
-		background: rgb(220 160 78 / 0.16);
+	a:hover,
+	.group:hover {
+		background: rgb(220 160 78 / 0.12);
+	}
+	a.current {
 		color: var(--gold);
+		background: rgb(220 160 78 / 0.16);
 	}
-	.hint {
-		color: var(--muted);
-		font-size: var(--step--1);
+	.group {
+		justify-content: space-between;
+	}
+	.chev {
+		transition: transform 200ms ease;
+	}
+	.group[aria-expanded='true'] .chev {
+		transform: rotate(180deg);
+	}
+
+	/* The team list opens and closes smoothly (grid rows grow to its real height). */
+	.drawer {
+		display: grid;
+		grid-template-rows: 0fr;
+		transition: grid-template-rows 220ms ease;
+	}
+	.drawer.shown {
+		grid-template-rows: 1fr;
+	}
+	.drawer > .teams {
+		overflow: hidden;
+		min-height: 0;
+		margin-left: 0.875rem;
+		padding-left: 0.5rem;
+		border-left: 2px solid rgb(220 160 78 / 0.35);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.drawer,
+		.chev {
+			transition: none;
+		}
+	}
+	.teams a {
 		font-weight: 500;
+	}
+	.teams img {
+		width: 28px;
+		height: 28px;
+		object-fit: contain;
+		flex: none;
 	}
 	.empty {
 		padding: 1rem 0.875rem;
 		color: var(--muted);
-	}
-	.foot {
-		display: none; /* keyboard hints: only for keyboard + mouse (see media query) */
-		gap: 1.25rem;
-		margin-top: 0.5rem;
-		padding: 0.5rem 0.875rem 0.25rem;
-		color: var(--muted);
-		font-size: var(--step--1);
-		border-top: 1px solid var(--line);
 	}
 </style>
