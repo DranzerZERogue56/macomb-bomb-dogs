@@ -63,11 +63,11 @@ They switch on in Phase 2, when real data comes from the server. Preview at `/pr
 | Pre-rendering | Pages are built ahead of time as ready-made files, so they arrive complete and fast. Links also start loading when you hover over them. | ✅ Every page is pre-built. |
 | Blurhash placeholders | A tiny blurred preview of an image shows instantly while the real one loads. | ✅ Court background and logo. I used inlined 24px blurred images (150 and 450 bytes) instead of the Blurhash library: same effect, no extra code to download. |
 | View transitions | A quick, smooth cross-fade between pages instead of a hard flash, while the header stays put. | ✅ Browsers that support it; skipped when "reduce motion" is on. |
-| Swipe-to-dismiss sheets | On phones, the menu slides up from the bottom and you swipe it down to close. | ✅ A short slow drag springs back, a longer drag or a flick closes it. Tested. |
-| Interruptible animations | If you grab something mid-animation, it follows your finger from where it is instead of jumping. | ✅ The menu sheet uses transitions that can be reversed. Grabbing reads its live position. |
-| Predictive back | The phone's back gesture or button closes an open menu instead of leaving the page. | ✅ Tested: Back closes the sheet and stays on home. |
+| Side menu | The menu slides in from the right, under the Menu button. "Teams" opens a second list of every team. | ✅ Clicking or tapping anywhere outside the panel closes it, as do Esc and the close button. Tested on phone and desktop (2026-12-23). |
+| Interruptible animations | If you grab something mid-animation, it follows your finger from where it is instead of jumping. | ✅ The menu and its Teams list use transitions (not one-way animations), so closing mid-slide reverses smoothly. |
+| Predictive back | The phone's back gesture or button closes an open menu instead of leaving the page. | ✅ Tested: Back closes the menu and stays on the page. |
 | Hit slop | Small links get a bigger invisible tap area (at least 44px tall) without looking bigger. | ✅ "Create a player account" goes from 15px to 45px tall. Other links and buttons are already 44px+. |
-| Safe area insets | Keeps content clear of the notch, rounded corners and the iPhone home bar. | ✅ Header, page sides, footer and the menu sheet. |
+| Safe area insets | Keeps content clear of the notch, rounded corners and the iPhone home bar. | ✅ Header, page sides, footer and the side menu. |
 | One-time code autofill | Phones offer to paste the code from a text or email in one tap. | ⏳ Phase 3, on the email-check and log-in code screens. |
 | Tabular numbers | All digits are the same width, so scores and times line up and don't wobble when they change. | ✅ Scores. A `.tabular` style is ready for schedules and standings. |
 | Balanced headlines | Headings split evenly across lines, with no single word left alone. Paragraphs avoid one-word last lines. | ✅ All headings and paragraphs. |
