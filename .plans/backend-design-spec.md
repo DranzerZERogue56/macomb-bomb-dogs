@@ -695,6 +695,19 @@ Ben's choices (2026-12-22): **the player always accepts**: admins send an offer 
   its name with a link back to the standings. The menu's Teams list starts with
   "All teams and standings".
 
+## 13h. Player profile (built 2026-12-23)
+
+- **Only the player sees it** (`/profile`, after login). Built from existing
+  endpoints: `/me/game-day` finds the team the login plays on, then the team page
+  and `/teams/{slug}/inside` give stats, games, availability and manager notes.
+- **Moved here from the account page:** team offers (now with past offers),
+  "approve team offers" for parents or guardians, height and weight. The account
+  page keeps login, two-step, fees, orders, teams and scorebook links.
+- **Home page after login:** the front box shrinks to the logo plus a "My
+  profile" button (the log-in and guest buttons are for guests only).
+- **Next (not built yet):** players asking to leave or move teams, approved by
+  managers; see the plan sent to Ben.
+
 ## 14. Decisions
 
 **Made by Ben, 2026-12-21:**

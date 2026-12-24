@@ -7,10 +7,24 @@
 	import type { Team } from '#lib/TeamList.svelte';
 	import { cachedHome, loadHome, saveHome } from '#lib/api.ts';
 	import { fallbackTeams } from '#lib/teams.ts';
+	import { loadMe } from '#lib/http.ts';
+	import { onMount } from 'svelte';
 
 	let game: Game | null = $state(null);
 	let teams: Team[] = $state(fallbackTeams);
 	let loading = $state(false);
+	// Logged in: the front box shrinks to the logo and a "My profile" button.
+	// A saved hint shows the right box at once; the server check follows.
+	let signedIn = $state(false);
+	onMount(() => {
+		signedIn = localStorage.getItem('lba:signed-in') === '1';
+		loadMe()
+			.then((me) => {
+				signedIn = !!me && !me.two_step_needed;
+				localStorage.setItem('lba:signed-in', signedIn ? '1' : '0');
+			})
+			.catch(() => undefined);
+	});
 
 	// Live data from the backend: last copy first, then a fresh one (stale-while-revalidate).
 	$effect(() => {
@@ -54,7 +68,7 @@
 	/>
 </svelte:head>
 
-<section class="board glass glass-hero" aria-labelledby="league-name">
+<section class={['board', 'glass', 'glass-hero', signedIn && 'compact']} aria-labelledby="league-name">
 	<h1 id="league-name">
 		{#if brand.logo}
 			<Logo size="hero" />
@@ -63,13 +77,17 @@
 			<span class="full">{brand.name}</span>
 		{/if}
 	</h1>
-	<p class="lede">Adult basketball. Sign up for the season, follow every game and back your team.</p>
+	{#if signedIn}
+		<a class="btn btn-gold profile-btn" href="/profile">My profile</a>
+	{:else}
+		<p class="lede">Adult basketball. Sign up for the season, follow every game and back your team.</p>
 
-	<div class="doors">
-		<a class="btn btn-action" href="/login">Player log-in</a>
-		<a class="btn btn-gold" href="#explore">Continue as guest</a>
-	</div>
-	<p class="new">New to the league? <a class="hit-slop" href="/signup">Create a player account</a></p>
+		<div class="doors">
+			<a class="btn btn-action" href="/login">Player log-in</a>
+			<a class="btn btn-gold" href="#explore">Continue as guest</a>
+		</div>
+		<p class="new">New to the league? <a class="hit-slop" href="/signup">Create a player account</a></p>
+	{/if}
 </section>
 
 <!-- Tablets and computers: the season sign-up call to action -->
@@ -112,6 +130,20 @@
 			margin-top: var(--space-7);
 			padding: var(--space-7);
 		}
+	}
+	/* Logged in: just the logo and one button, in a smaller box. */
+	.board.compact {
+		max-width: 26rem;
+		padding: var(--space-5);
+	}
+	@media (min-width: 48rem) {
+		.board.compact {
+			padding: var(--space-5) var(--space-6);
+		}
+	}
+	.profile-btn {
+		margin-top: var(--space-4);
+		min-width: 12rem;
 	}
 	h1 {
 		display: grid;
