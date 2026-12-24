@@ -27,6 +27,10 @@ Design: [`.plans/backend-design-spec.md`](../.plans/backend-design-spec.md). Eve
 | GET | `/healthz`, `/readyz` | Alive / can reach the database |
 | GET | `/api/v1/teams` | Teams |
 | GET | `/api/v1/games`, `/api/v1/games/next` | Schedule (paged) / next game |
+| GET, POST | `/api/v1/me/moves` | A player's requests to leave or move teams / ask (`to_team` slug or null) |
+| POST | `/api/v1/me/moves/{id}/cancel` | Player cancels an open request |
+| GET, POST | `/api/v1/me/guardian-moves`, `/api/v1/me/guardian-moves/{id}` | Guardian sees / approves a child's request |
+| GET, POST | `/api/v1/admin/teams/{id}/moves`, `/api/v1/admin/teams/{id}/moves/{move_id}` | Managers see / answer for their team |
 | GET | `/api/v1/standings` | Standings for the current program, best first, with each team's next game |
 | GET | `/api/v1/programs`, `/api/v1/programs/{id}/documents` | Open sign-ups / forms to sign |
 | POST | `/api/v1/registrations` | Sign up (always replies "check your email") |

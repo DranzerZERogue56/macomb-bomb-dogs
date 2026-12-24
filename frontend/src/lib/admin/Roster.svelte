@@ -52,6 +52,23 @@
 	let players = $state<Player[]>([]);
 	let agents = $state<Agent[]>([]);
 	let offers = $state<Offer[]>([]);
+	// Players asking to leave this team or join it from another (design §13i).
+	type Move = {
+		id: string;
+		player_name: string;
+		from_team: string;
+		to_team: string | null;
+		note: string | null;
+		status: string;
+		leaving: boolean;
+		needs_guardian: boolean;
+		from_ok: boolean;
+		to_ok: boolean;
+		guardian_ok: boolean;
+		declined_by: string | null;
+		created_at: string;
+	};
+	let moves = $state<Move[]>([]);
 	let loading = $state(false);
 	let message = $state('');
 	let error = $state<ApiError | null>(null);
@@ -61,11 +78,13 @@
 		loading = true;
 		const q = `program_id=${programId}`;
 		try {
-			const [r, f, o] = await Promise.all([
+			const [r, f, o, m] = await Promise.all([
 				api<{ players: Player[] }>('GET', `/api/v1/admin/teams/${teamId}/roster?${q}`),
 				api<{ free_agents: Agent[] }>('GET', `/api/v1/admin/teams/${teamId}/free-agents?${q}`),
-				api<{ offers: Offer[] }>('GET', `/api/v1/admin/teams/${teamId}/offers?${q}`)
+				api<{ offers: Offer[] }>('GET', `/api/v1/admin/teams/${teamId}/offers?${q}`),
+				api<{ moves: Move[] }>('GET', `/api/v1/admin/teams/${teamId}/moves`).catch(() => ({ moves: [] }))
 			]);
+			moves = m.moves;
 			players = r.players;
 			agents = f.free_agents;
 			offers = o.offers;
@@ -142,6 +161,38 @@
 		}
 	}
 
+	/** What this request asks, in words. */
+	const moveWhat = (m: Move) => (m.to_team ? `move from the ${m.from_team} to the ${m.to_team}` : `leave the ${m.from_team}`);
+	/** Has this team already answered? */
+	const ours = (m: Move) => (m.leaving ? m.from_ok : m.to_ok);
+	/** Who is still to approve, in words. */
+	function stillWaiting(m: Move): string {
+		const left: string[] = [];
+		if (!m.from_ok) left.push(m.from_team);
+		if (m.to_team && !m.to_ok) left.push(m.to_team);
+		if (m.needs_guardian && !m.guardian_ok) left.push('their parent or guardian');
+		return left.length ? `Waiting for ${left.join(' and ')}.` : '';
+	}
+	const moveDone: Record<string, string> = { approved: 'Approved', declined: 'Turned down', cancelled: 'Cancelled by the player' };
+
+	async function answerMove(m: Move, approve: boolean) {
+		const ask = approve ? `Approve ${m.player_name}'s request to ${moveWhat(m)}?` : `Turn down ${m.player_name}'s request to ${moveWhat(m)}?`;
+		if (!confirm(ask)) return;
+		error = null;
+		try {
+			const r = await api<{ result: string }>('POST', `/api/v1/admin/teams/${teamId}/moves/${m.id}`, { approve });
+			await load();
+			message =
+				r.result === 'approved'
+					? `${m.player_name} has been moved.`
+					: r.result === 'declined'
+						? `You turned down ${m.player_name}'s request.`
+						: `Approved for your team. ${stillWaiting(moves.find((x) => x.id === m.id) ?? m)}`;
+		} catch (e) {
+			error = explain(e);
+		}
+	}
+
 	async function withdraw(o: Offer) {
 		if (!confirm(`Take back the offer to ${o.full_name}?`)) return;
 		error = null;
@@ -177,6 +228,30 @@
 			{@render playerRow(p, edit[p.id])}
 		{/each}
 	</ul>
+
+	{#if moves.length}
+		<h3>Move requests</h3>
+		<p class="sub">Players asking to leave this team or join it. They move once every team (and a parent or guardian for players under 18) approves.</p>
+		<ul class="rows">
+			{#each moves as m (m.id)}
+				<li class="row">
+					<div>
+						<strong>{m.player_name} wants to {moveWhat(m)}</strong>
+						{#if m.note}<span class="sub">“{m.note}”</span>{/if}
+						<span class="sub">
+							{#if m.status === 'pending'}{ours(m) ? 'You approved. ' : ''}{stillWaiting(m)}{:else}{moveDone[m.status] ?? m.status}{/if}
+						</span>
+					</div>
+					{#if m.status === 'pending' && !ours(m)}
+						<div class="buttons">
+							<button class="btn btn-gold small" onclick={() => answerMove(m, true)}>Approve</button>
+							<button class="btn btn-quiet small" onclick={() => answerMove(m, false)}>Turn down</button>
+						</div>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	{/if}
 
 	{#if offers.length}
 		<h3>Offers you've sent</h3>

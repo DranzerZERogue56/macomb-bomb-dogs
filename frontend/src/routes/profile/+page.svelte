@@ -46,6 +46,24 @@
 		player_said_yes: boolean;
 	};
 	type BodyReply = { player: boolean; height_in: number | null; weight_lb: number | null };
+	// Asking to leave the team or move to another one (design §13i).
+	type Move = {
+		id: string;
+		from_team: string;
+		from_slug: string;
+		to_team: string | null;
+		to_slug: string | null;
+		program_name: string;
+		note: string | null;
+		status: string;
+		needs_guardian: boolean;
+		from_ok: boolean;
+		to_ok: boolean;
+		guardian_ok: boolean;
+		declined_by: string | null;
+		created_at: string;
+	};
+	type KidMove = { id: string; player_name: string; from_team: string; to_team: string | null; note: string | null; status: string; guardian_ok: boolean; created_at: string };
 
 	let loading = $state(true);
 	let page = $state<TeamPage | null>(null);
@@ -64,6 +82,19 @@
 	let bodyMsg = $state('');
 	let bodyError = $state('');
 
+	let moves = $state<Move[]>([]);
+	let kidMoves = $state<KidMove[]>([]);
+	let allTeams = $state<{ slug: string; name: string }[]>([]);
+	let moveTo = $state('');
+	let moveNote = $state('');
+	let openMove = $derived(moves.find((m) => m.status === 'pending') ?? null);
+	let pastMoves = $derived(moves.filter((m) => m.status !== 'pending'));
+	let otherTeams = $derived(allTeams.filter((t) => t.slug !== page?.team.slug));
+	const moveWhat = (m: { from_team: string; to_team: string | null }) => (m.to_team ? `Move from the ${m.from_team} to the ${m.to_team}` : `Leave the ${m.from_team}`);
+	const declinedWho: Record<string, string> = { from_team: 'your team', to_team: 'the new team', guardian: 'your parent or guardian' };
+	const moveDone = (m: Move) =>
+		m.status === 'approved' ? 'Approved' : m.status === 'cancelled' ? 'You cancelled it' : `Turned down by ${declinedWho[m.declined_by ?? ''] ?? 'a manager'}`;
+
 	let mine = $derived(page?.roster.find((l) => l.roster_id === inside?.me) ?? null);
 	let fullName = $derived(inside?.names.find((n) => n.roster_id === inside?.me)?.full_name ?? mine?.name ?? '');
 	let results = $derived((page?.games ?? []).filter((g) => g.status === 'final').reverse().slice(0, 5));
@@ -78,6 +109,70 @@
 		ft = b.height_in === null ? '' : String(Math.floor(b.height_in / 12));
 		inch = b.height_in === null ? '' : String(b.height_in % 12);
 		lb = b.weight_lb?.toString() ?? '';
+	}
+
+	async function loadMoves() {
+		const [m, k] = await Promise.all([
+			api<{ moves: Move[]; teams: { slug: string; name: string }[] }>('GET', '/api/v1/me/moves', undefined, { noCache: true }).catch(() => ({ moves: [], teams: [] })),
+			api<{ moves: KidMove[] }>('GET', '/api/v1/me/guardian-moves', undefined, { noCache: true }).catch(() => ({ moves: [] }))
+		]);
+		moves = m.moves;
+		allTeams = m.teams;
+		kidMoves = k.moves;
+	}
+
+	async function askMove(e: SubmitEvent) {
+		e.preventDefault();
+		if (!page) return;
+		const target = otherTeams.find((t) => t.slug === moveTo);
+		const ask = target
+			? `Ask to move from the ${page.team.name} to the ${target.name}? Both teams' managers need to approve.`
+			: `Ask to leave the ${page.team.name}? Your manager needs to approve. You'll go back to the free agent pool.`;
+		if (!confirm(ask)) return;
+		error = '';
+		busy = 'move';
+		try {
+			await api('POST', '/api/v1/me/moves', { to_team: moveTo || null, note: moveNote.trim() || null });
+			msg = 'Request sent. We’ve emailed the managers.';
+			moveNote = '';
+			moveTo = '';
+		} catch (err) {
+			error = (err as ApiError).fields?.[0]?.message ?? (err as ApiError).message;
+		} finally {
+			busy = '';
+			await loadMoves();
+		}
+	}
+
+	async function cancelMove(m: Move) {
+		if (!confirm('Cancel this request?')) return;
+		error = '';
+		busy = m.id;
+		try {
+			await api('POST', `/api/v1/me/moves/${m.id}/cancel`, {});
+			msg = 'Request cancelled.';
+		} catch (err) {
+			error = (err as ApiError).message;
+		} finally {
+			busy = '';
+			await loadMoves();
+		}
+	}
+
+	async function approveKidMove(m: KidMove, yes: boolean) {
+		const what = m.to_team ? `move from the ${m.from_team} to the ${m.to_team}` : `leave the ${m.from_team}`;
+		if (!confirm(`${yes ? 'Approve' : 'Turn down'} ${m.player_name}'s request to ${what}?`)) return;
+		error = '';
+		busy = m.id;
+		try {
+			const r = await api<{ result: string }>('POST', `/api/v1/me/guardian-moves/${m.id}`, { approve: yes });
+			msg = r.result === 'approved' ? `${m.player_name} has been moved.` : r.result === 'declined' ? 'You turned it down.' : 'Approved. Still waiting for the team managers.';
+		} catch (err) {
+			error = (err as ApiError).message;
+		} finally {
+			busy = '';
+			await loadMoves();
+		}
 	}
 
 	async function loadOffers() {
@@ -110,6 +205,7 @@
 		const [b] = await Promise.all([
 			api<BodyReply>('GET', '/api/v1/me/body', undefined, { noCache: true }).catch(() => ({ player: false, height_in: null, weight_lb: null })),
 			loadOffers(),
+			loadMoves(),
 			loadTeam()
 		]);
 		showBody(b);
@@ -331,6 +427,70 @@
 			</section>
 		{/if}
 
+		{#if kidMoves.length}
+			<section class="panel glass" aria-labelledby="kid-moves">
+				<h2 id="kid-moves">Approve team changes</h2>
+				<ul class="list">
+					{#each kidMoves as m (m.id)}
+						<li>
+							<span>
+								<strong>{m.player_name}: {moveWhat(m)}</strong>
+								{#if m.note}<br /><span class="note">“{m.note}”</span>{/if}
+							</span>
+							{#if m.status === 'pending' && !m.guardian_ok}
+								<span class="answer">
+									<button class="btn btn-action" disabled={busy === m.id} onclick={() => approveKidMove(m, true)}>Approve</button>
+									<button class="btn btn-quiet" disabled={busy === m.id} onclick={() => approveKidMove(m, false)}>Decline</button>
+								</span>
+							{:else if m.status === 'pending'}
+								<span class="sub">You approved. Waiting for the managers.</span>
+							{:else}
+								<span class="sub">{m.status === 'approved' ? 'Done' : m.status === 'cancelled' ? 'Cancelled' : 'Turned down'}</span>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
+
+		{#if page || moves.length}
+			<section class="panel glass" aria-labelledby="moves">
+				<h2 id="moves">Leave or move teams</h2>
+				{#if openMove}
+					<div class="move-open">
+						<p><strong>{moveWhat(openMove)}</strong>{#if openMove.note}<br /><span class="note">“{openMove.note}”</span>{/if}</p>
+						<ul class="steps" aria-label="Who has approved">
+							<li class={[openMove.from_ok && 'done']}>{openMove.from_team}: {openMove.from_ok ? 'approved' : 'waiting'}</li>
+							{#if openMove.to_team}<li class={[openMove.to_ok && 'done']}>{openMove.to_team}: {openMove.to_ok ? 'approved' : 'waiting'}</li>{/if}
+							{#if openMove.needs_guardian}<li class={[openMove.guardian_ok && 'done']}>Your parent or guardian: {openMove.guardian_ok ? 'approved' : 'waiting'}</li>{/if}
+						</ul>
+						<button class="btn btn-quiet" disabled={busy === openMove.id} onclick={() => openMove && cancelMove(openMove)}>Cancel request</button>
+					</div>
+				{:else if page}
+					<p class="sub">Your manager approves; for a move, the new team’s manager approves too. Points you’ve already scored stay with the {page.team.name}.</p>
+					<form class="move-form" onsubmit={askMove}>
+						<label class="field">What would you like to do?
+							<select bind:value={moveTo}>
+								<option value="">Leave the {page.team.name}</option>
+								{#each otherTeams as t (t.slug)}<option value={t.slug}>Move to the {t.name}</option>{/each}
+							</select>
+						</label>
+						<label class="field">Reason (optional, your managers see this)
+							<input bind:value={moveNote} maxlength="300" />
+						</label>
+						<button class="btn btn-gold" disabled={busy === 'move'}>{busy === 'move' ? 'Sending…' : 'Send request'}</button>
+					</form>
+				{/if}
+				{#if pastMoves.length}
+					<ul class="list">
+						{#each pastMoves as m (m.id)}
+							<li><span><strong>{moveWhat(m)}</strong><br /><span class="sub">{shortDay(m.created_at)}</span></span><span class="sub">{moveDone(m)}</span></li>
+						{/each}
+					</ul>
+				{/if}
+			</section>
+		{/if}
+
 		{#if past.length}
 			<section class="panel glass" aria-labelledby="offer-history">
 				<h2 id="offer-history">Past team offers</h2>
@@ -460,6 +620,33 @@
 		font-style: italic;
 	}
 	.more {
+		justify-self: start;
+	}
+	.move-open {
+		display: grid;
+		gap: var(--space-3);
+		justify-items: start;
+	}
+	.steps {
+		list-style: none;
+		padding: 0;
+		display: grid;
+		gap: var(--space-1);
+	}
+	.steps li::before {
+		content: '○ ';
+		color: var(--muted);
+	}
+	.steps li.done::before {
+		content: '✓ ';
+		color: var(--gold);
+	}
+	.move-form {
+		display: grid;
+		gap: var(--space-3);
+		max-width: 32rem;
+	}
+	.move-form button {
 		justify-self: start;
 	}
 	.results a {

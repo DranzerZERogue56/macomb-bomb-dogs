@@ -19,6 +19,7 @@ mod contact;
 mod game_day;
 mod guardian;
 mod health;
+mod moves;
 mod offers;
 mod public;
 mod registrations;
@@ -82,6 +83,10 @@ pub fn router(state: AppState) -> Router {
         .route("/me/guardian-offers", get(offers::guardian_offers))
         .route("/me/guardian-offers/{id}", post(offers::guardian_answer))
         .route("/me/body", get(offers::my_body).put(offers::set_my_body))
+        .route("/me/moves", get(moves::my_moves).post(moves::request))
+        .route("/me/moves/{id}/cancel", post(moves::cancel))
+        .route("/me/guardian-moves", get(moves::guardian_moves))
+        .route("/me/guardian-moves/{id}", post(moves::guardian_answer))
         .route("/me/two-step/setup", post(accounts::setup))
         .route("/me/two-step/enable", post(accounts::enable))
         .route(
@@ -94,6 +99,11 @@ pub fn router(state: AppState) -> Router {
         .route("/admin/teams/{id}", put(admin::update_team))
         .route("/admin/teams/{id}/roster", get(admin::roster))
         .route("/admin/teams/{id}/free-agents", get(offers::free_agents))
+        .route("/admin/teams/{id}/moves", get(moves::team_moves))
+        .route(
+            "/admin/teams/{id}/moves/{move_id}",
+            post(moves::manager_answer),
+        )
         .route(
             "/admin/teams/{id}/offers",
             get(offers::team_offers).post(offers::add_offer),
