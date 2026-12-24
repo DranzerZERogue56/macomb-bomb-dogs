@@ -26,7 +26,8 @@
 		{ label: 'Tickets', href: '/tickets', keywords: 'games buy' },
 		{ label: 'Donate', href: '/donate', keywords: 'give support' },
 		{ label: 'Your cart', href: '/cart', keywords: 'basket checkout pay' },
-		{ label: 'Your account and orders', href: '/account', keywords: 'receipts fees pay offers' },
+		{ label: 'Your profile', href: '/profile', keywords: 'stats games offers notes messages me' },
+		{ label: 'Your account and orders', href: '/account', keywords: 'receipts fees pay two-step' },
 		{ label: 'Contact', href: '/contact', keywords: 'email phone help' }
 	];
 	const account: Item[] = [
