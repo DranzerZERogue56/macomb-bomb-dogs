@@ -12,6 +12,7 @@ pub mod game_day;
 pub mod idempotency;
 pub mod jobs;
 pub mod links;
+pub mod moves;
 pub mod offers;
 pub mod orders;
 pub mod pool;

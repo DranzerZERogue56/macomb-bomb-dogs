@@ -75,6 +75,7 @@ impl Worker {
                 db::jobs::REFUND_GAME_TICKETS => self.refund_game_tickets(&job.payload).await,
                 db::jobs::NOTIFY_OFFER => self.notify_offer(&job.payload).await,
                 db::jobs::NOTIFY_OFFER_GUARDIAN => self.notify_offer_guardian(&job.payload).await,
+                db::jobs::NOTIFY_MOVE => self.notify_move(&job.payload).await,
                 other => Err(format!("unknown job kind {other}")),
             };
             match result {
@@ -444,6 +445,64 @@ impl Worker {
                         "Please approve: {} wants to join the {}",
                         g.player_name, g.team_name
                     ),
+                    body,
+                })
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// A player asked to leave or move teams, or the request was settled:
+    /// tell the player, both teams' managers and (under 18) the guardian.
+    async fn notify_move(&self, payload: &serde_json::Value) -> Result<(), String> {
+        let id = payload
+            .get("move_id")
+            .and_then(|v| v.as_str())
+            .and_then(|s| Uuid::parse_str(s).ok())
+            .ok_or("payload has no move_id")?;
+        let event = payload
+            .get("event")
+            .and_then(|v| v.as_str())
+            .ok_or("payload has no event")?;
+        let people = db::moves::people(&self.pools.write, id)
+            .await
+            .map_err(|e| e.to_string())?;
+        for p in people {
+            let what = match &p.to_team {
+                Some(to) => format!("move from the {} to the {}", p.from_team, to),
+                None => format!("leave the {}", p.from_team),
+            };
+            let (subject, line) = match event {
+                "requested" => (
+                    format!("{} asked to {what}", p.player_name),
+                    match p.who.as_str() {
+                        "player" => "We've sent your request to the team managers. You can cancel it on your profile until it's approved.".to_owned(),
+                        "guardian" => format!("Because they're under 18, it needs your approval too. Log in to approve or decline:\n{}/profile", self.site_url),
+                        _ => format!("Approve or decline it in the admin area, on the team's roster:\n{}/admin", self.site_url),
+                    },
+                ),
+                "approved" => (
+                    format!("Approved: {} will {what}", p.player_name),
+                    "Everyone approved, and the roster has been updated. Points already scored stay with the old team.".to_owned(),
+                ),
+                "declined" => (
+                    format!("Not approved: {}'s request to {what}", p.player_name),
+                    "The request was turned down, so nothing changes.".to_owned(),
+                ),
+                "cancelled" => (
+                    format!("Cancelled: {}'s request to {what}", p.player_name),
+                    "The player took the request back, so nothing changes.".to_owned(),
+                ),
+                other => return Err(format!("unknown move event {other}")),
+            };
+            let body = format!(
+                "Hi,\n\n{} asked to {what}.\n\n{line}\n\nLiberty Basketball Association",
+                p.player_name
+            );
+            self.mailer
+                .send(OutgoingEmail {
+                    to: p.email,
+                    subject,
                     body,
                 })
                 .await?;

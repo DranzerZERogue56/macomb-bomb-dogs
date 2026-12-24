@@ -705,8 +705,30 @@ Ben's choices (2026-12-22): **the player always accepts**: admins send an offer 
   page keeps login, two-step, fees, orders, teams and scorebook links.
 - **Home page after login:** the front box shrinks to the logo plus a "My
   profile" button (the log-in and guest buttons are for guests only).
-- **Next (not built yet):** players asking to leave or move teams, approved by
-  managers; see the plan sent to Ben.
+- Players can ask to leave or move teams from here; see §13i.
+
+## 13i. Leaving or moving teams (built 2026-12-23)
+
+- **Ben's rules:** the player asks on their profile to leave their team or move
+  to a named team. Their current manager approves; for a move, the new team's
+  manager approves too; a parent or guardian approves for a player under 18.
+  When every approval is in, the player moves in one step. The player can
+  cancel while it's open. Points already scored stay with the old team (they
+  are stored by team, so nothing about them changes).
+- **Database (`0008_team_moves.sql`):** `team_moves` keeps every request
+  forever; one open request per player per season; approvals are set once;
+  answered requests are frozen. The app login can't touch the table: all reads
+  and writes go through `lba_*_move*` functions that check who is asking
+  (`lba_is_admin_for` for managers, the guardian on record for parents).
+  The move itself (`lba_finish_move`) takes the player off the old roster and
+  onto the new one, keeping number and position when the number is free.
+  Leaving puts them back in the free agent pool.
+- **Emails (`notify_move`):** when asked, approved, turned down or cancelled, to
+  the player, both teams' managers (league admins if a team has none) and the
+  guardian for players under 18.
+- **Screens:** profile "Leave or move teams" (ask, see who has approved, cancel,
+  history) and "Approve team changes" for guardians; admin roster "Move
+  requests" with Approve / Turn down.
 
 ## 14. Decisions
 

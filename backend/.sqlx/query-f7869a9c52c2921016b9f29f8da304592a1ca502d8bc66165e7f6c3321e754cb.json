@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT email AS \"email!\", who AS \"who!\", player_name AS \"player_name!\",\n                from_team AS \"from_team!\", to_team\n         FROM lba_move_people($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "who!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "player_name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "from_team!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "to_team",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "f7869a9c52c2921016b9f29f8da304592a1ca502d8bc66165e7f6c3321e754cb"
+}

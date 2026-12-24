@@ -54,4 +54,5 @@ id_type!(
     CorrectionId,
     RequestId,
     OfferId,
+    MoveId,
 );
