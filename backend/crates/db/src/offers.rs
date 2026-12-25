@@ -308,6 +308,8 @@ pub async fn set_body_for_entry(
 pub struct Body {
     pub height_in: Option<i16>,
     pub weight_lb: Option<i16>,
+    /// The phone number from their sign-up (shown only to themselves).
+    pub phone: Option<String>,
 }
 
 /// The logged-in player's own height and weight. `None` if the account has
@@ -318,7 +320,7 @@ pub async fn my_body(
 ) -> Result<Option<Body>, sqlx::Error> {
     sqlx::query_as!(
         Body,
-        "SELECT height_in, weight_lb FROM people WHERE id = lba_person_for($1)",
+        "SELECT height_in, weight_lb, phone FROM people WHERE id = lba_person_for($1)",
         account
     )
     .fetch_optional(exec)

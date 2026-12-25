@@ -264,10 +264,15 @@ async fn height_and_weight_are_public_for_adults_only() {
     assert_eq!(r.status, 200, "{}", r.body);
     let r = me.get("/api/v1/me/body").await;
     assert_eq!(r.body["height_in"], 74);
+    assert_eq!(
+        r.body["phone"], "+15865550123",
+        "their own phone, for the profile"
+    );
 
     // An account with no sign-up has nothing to set.
     let mut fan = player(&srv, "fan@example.com").await;
     assert_eq!(fan.get("/api/v1/me/body").await.body["player"], false);
+    assert!(fan.get("/api/v1/me/body").await.body["phone"].is_null());
     let r = fan
         .put(
             "/api/v1/me/body",
