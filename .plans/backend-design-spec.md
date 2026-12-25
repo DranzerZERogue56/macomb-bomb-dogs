@@ -758,6 +758,16 @@ Ben's choices (2026-12-24): coaches can add **signed-up free agents** and **walk
 - **Socials box:** beside the LBA box on the home page (below it on phones). Facebook, Instagram, YouTube, TikTok and Email from `lib/links.ts`; each says "soon" until its link is filled in.
 - **Team notes** (checked, no change needed): only the team's players, its admins and league admins can read them; only its admins and league admins can post. Test added: a player on the team can't post.
 
+## 13m. Coaches propose games and ask for score fixes; videos and game film (built 2026-12-24)
+
+Ben's choices: coaches **propose** new games (the league approves); coaches propose the **exact** score fix (the league approves and it's applied); videos are **YouTube links**; **coaches add** for their team and its games, league admins for any team.
+
+- **Game proposals** (`game_proposals`, migration 0011). A coach picks the other team, home or away, time, gym and an optional note. Only future times; not against yourself; the same game can't wait twice. The league and the other team's coaches are emailed. Both coaches can see it; only a league admin answers. Approving adds the game in the same transaction (the database checks the game matches the proposal exactly); declining adds nothing. Both coaches are told either way. Waiting proposals show any clash with games already on the schedule. Proposals are never deleted, and only the answer can change, once.
+- **Score fix requests** (`score_fix_requests`). From the Scores tab, a coach of a team in a live or finished game picks a basket and sets what it should be (player, points, quarter), asks to take it off, or reports a missed basket. Same checks as a league fix (team in the game, quarter played, player on that team). One open request per basket. The league and the other coach are emailed; both coaches can see it. Approving makes the fix through the same `lba_correct_basket` as a league fix, with the reason "Coach request: ...", and links the fix to the request. If the basket changed meanwhile, approval is refused. League admins still fix directly.
+- **Videos** (`videos`). Coaches paste a YouTube link (watch, youtu.be, shorts, embed, live). The server keeps **only the 11-character video ID** (checked in `domain::video` with random-input tests, and again by a database rule), so a pasted link can never point the page somewhere else. A clip, or game film tied to one of the team's **finished** games. The same video can't be added twice per team. Removing takes it off the site (it stays on YouTube). Coaches can only add or remove their own team's videos; the database hides other teams' rows.
+- **Pages.** Gallery has three parts: Photos, Videos (clips) and Game film (finished games with film, newest first). A game's page shows its film under the box score. Videos show only a thumbnail until tapped, then play from youtube-nocookie.com.
+- **Emails** go through one new job, `notify_admins` (the teams' coaches, plus the league when asked).
+
 ## 14. Decisions
 
 **Made by Ben, 2026-12-21:**

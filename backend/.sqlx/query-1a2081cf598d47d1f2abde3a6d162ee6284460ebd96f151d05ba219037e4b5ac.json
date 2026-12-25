@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO videos (id, team_id, game_id, kind, youtube_id, title, added_by)\n         VALUES ($1, $2, $3, ($4::text)::video_kind, $5, $6, $7)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1a2081cf598d47d1f2abde3a6d162ee6284460ebd96f151d05ba219037e4b5ac"
+}

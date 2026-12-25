@@ -7,6 +7,8 @@
 	import { dayOf, isId, param, poll, scoreHref, statusWord, teamHref, timeOf, type GameHead, type Line } from '#lib/games.ts';
 	import { logoFor } from '#lib/teams.ts';
 	import { onMount } from 'svelte';
+	import YouTube from '#lib/YouTube.svelte';
+	import { loadVideos, type Video } from '#lib/videos.ts';
 
 	type BoxSide = { players: Line[]; team_points: number };
 	type Page = {
@@ -23,6 +25,7 @@
 	let canScore = $state(false);
 	let names = $state<Record<string, string>>({});
 	let me = $state<string | null>(null);
+	let film = $state<Video[]>([]);
 
 	let live = $derived(page?.game.status === 'live');
 	let g = $derived(page?.game);
@@ -45,6 +48,9 @@
 			missing = true;
 			return;
 		}
+		loadVideos(id)
+			.then((v) => (film = v))
+			.catch(() => undefined);
 		load()
 			.then(async () => {
 				const who = await loadMe().catch(() => null);
@@ -158,10 +164,32 @@
 			<StatTable caption={g.away.name} lines={page.box.away.players} teamPoints={page.box.away.team_points} {names} {me} />
 		{/if}
 		<p class="sub">FT: free throws made. 2PT and 3PT: baskets made. {live ? 'Updates every few seconds.' : ''}</p>
+		{#if film.length}
+			<h2>Game film</h2>
+			<ul class="film">
+				{#each film as v (v.id)}
+					<li>
+						<YouTube id={v.youtube_id} title={v.title} />
+						<span><strong>{v.title}</strong> <span class="sub">from the {v.team_name}</span></span>
+					</li>
+				{/each}
+			</ul>
+		{/if}
 	{/if}
 </section>
 
 <style>
+	.film {
+		list-style: none;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+		gap: var(--space-3);
+	}
+	.film li {
+		display: grid;
+		gap: var(--space-1);
+	}
 	.page {
 		margin-top: var(--space-6);
 		display: grid;

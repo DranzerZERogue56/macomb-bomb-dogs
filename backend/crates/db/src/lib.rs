@@ -6,6 +6,7 @@
 pub mod accounts;
 pub mod admin;
 pub mod audit;
+pub mod coach_requests;
 pub mod contact;
 pub mod documents;
 pub mod game_day;
@@ -22,6 +23,7 @@ pub mod rate_limit;
 pub mod registrations;
 pub mod schedule;
 pub mod standings;
+pub mod videos;
 
 pub use pool::{Pools, connect};
 pub use sqlx::{PgConnection, PgPool, Postgres, Transaction};

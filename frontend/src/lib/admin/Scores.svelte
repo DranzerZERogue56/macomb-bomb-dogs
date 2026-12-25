@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Scores: every basket of a game, undone ones too, with who and when, and
-	// every fix with its reason. League admins fix points here; a reason is
-	// always required and every fix is kept.
+	// every fix with its reason. League admins fix points here; coaches ask the
+	// league for an exact fix (§13m). A reason is always required; every fix is kept.
 	import { api } from '#lib/http.ts';
 	import type { ApiError } from '#lib/http.ts';
 	import { explain, focus, periodLabel, timeAt, when } from './shared.svelte.ts';
@@ -29,6 +29,7 @@
 		baskets: Basket[];
 		corrections: Fix[];
 		can_fix: boolean;
+		can_ask: boolean;
 	};
 
 	let games = $state<Game[]>([]);
@@ -73,18 +74,25 @@
 	async function send(remove: boolean) {
 		if (!h) return;
 		error = null;
+		const body = {
+			basket_id: fixing === 'new' ? null : fixing,
+			remove,
+			team_id: remove ? null : form.team_id,
+			roster_id: remove || !form.roster_id ? null : form.roster_id,
+			points: remove ? null : Number(form.points),
+			period: remove ? null : Number(form.period),
+			reason: form.reason
+		};
 		try {
-			const r = await api<{ home_score: number; away_score: number }>('POST', `/api/v1/admin/games/${h.game.id}/corrections`, {
-				basket_id: fixing === 'new' ? null : fixing,
-				remove,
-				team_id: remove ? null : form.team_id,
-				roster_id: remove || !form.roster_id ? null : form.roster_id,
-				points: remove ? null : Number(form.points),
-				period: remove ? null : Number(form.period),
-				reason: form.reason
-			});
-			await pick(h.game.id);
-			message = `Fixed. The score is now ${r.home_score} to ${r.away_score}.`;
+			if (h.can_fix) {
+				const r = await api<{ home_score: number; away_score: number }>('POST', `/api/v1/admin/games/${h.game.id}/corrections`, body);
+				await pick(h.game.id);
+				message = `Fixed. The score is now ${r.home_score} to ${r.away_score}.`;
+			} else {
+				await api('POST', `/api/v1/admin/games/${h.game.id}/fix-requests`, body);
+				fixing = null;
+				message = 'Sent to the league. Nothing changes until they approve it. Follow it in the Requests tab.';
+			}
 		} catch (e) {
 			error = explain(e);
 		}
@@ -102,7 +110,7 @@
 </script>
 
 <h2>Scores and fixes</h2>
-<p class="sub">Every basket stays on record. A fix takes the wrong basket off the score and adds the right one, with your reason. Only league admins can fix scores.</p>
+<p class="sub">Every basket stays on record. A fix takes the wrong basket off the score and adds the right one, with a reason. League admins make fixes; coaches ask the league for one here.</p>
 {#if message}<p class="notice good" role="status">{message}</p>{/if}
 {#if error}<p class="notice bad" role="alert">{error.fields[0]?.message ?? error.message}</p>{/if}
 
@@ -118,8 +126,10 @@
 		<strong>{h.game.home_team} {h.game.home_score ?? 0}, {h.game.away_team ?? 'TBA'} {h.game.away_score ?? 0}</strong>
 		<span class="sub">{h.game.status === 'final' ? 'Final' : `Live, ${periodLabel(h.game.period)}`}. {live} baskets count; {h.baskets.length - live} were taken off.</span>
 	</div>
-	{#if h.can_fix}
-		<div class="form-actions"><button class="btn btn-gold small" onclick={() => startFix(null)}>Add a missed basket</button></div>
+	{#if h.can_fix || h.can_ask}
+		<div class="form-actions">
+			<button class="btn btn-gold small" onclick={() => startFix(null)}>{h.can_fix ? 'Add a missed basket' : 'Report a missed basket'}</button>
+		</div>
 	{/if}
 
 	{#snippet fixForm(remove: boolean)}
@@ -148,10 +158,13 @@
 					<select bind:value={form.period}>{#each periods as p (p)}<option value={p}>{periodLabel(p)}</option>{/each}</select>
 				</label>
 			</div>
-			<label class="field">Why are you making this fix? (required) <input bind:value={form.reason} maxlength="300" placeholder="Riley scored it, not Jordan" /></label>
+			{#if !h!.can_fix}<p class="sub">Set what the basket should be. The league sees exactly this and approves or declines it.</p>{/if}
+			<label class="field">{h!.can_fix ? 'Why are you making this fix?' : 'What went wrong?'} (required)
+				<input bind:value={form.reason} maxlength={h!.can_fix ? 300 : 280} placeholder="Riley scored it, not Jordan" />
+			</label>
 			<div class="form-actions">
-				<button class="btn btn-action small" disabled={form.reason.trim().length < 3} onclick={() => send(false)}>Save fix</button>
-				{#if remove}<button class="btn btn-quiet small" disabled={form.reason.trim().length < 3} onclick={() => send(true)}>Take this basket off</button>{/if}
+				<button class="btn btn-action small" disabled={form.reason.trim().length < 3} onclick={() => send(false)}>{h!.can_fix ? 'Save fix' : 'Ask the league for this fix'}</button>
+				{#if remove}<button class="btn btn-quiet small" disabled={form.reason.trim().length < 3} onclick={() => send(true)}>{h!.can_fix ? 'Take this basket off' : 'Ask to take it off'}</button>{/if}
 				<button class="btn btn-quiet small" onclick={() => (fixing = null)}>Cancel</button>
 			</div>
 		</div>
@@ -169,8 +182,8 @@
 					<div class="line">
 						<span class="pts">+{b.points}</span>
 						<span><strong>{who(b)}</strong>, {teamOf(b.team_id)}, {periodLabel(b.period)}</span>
-						{#if h.can_fix && !b.voided_at}
-							<button class="btn btn-quiet small" aria-expanded={fixing === b.id} onclick={() => (fixing === b.id ? (fixing = null) : startFix(b))}>Fix</button>
+						{#if (h.can_fix || h.can_ask) && !b.voided_at}
+							<button class="btn btn-quiet small" aria-expanded={fixing === b.id} onclick={() => (fixing === b.id ? (fixing = null) : startFix(b))}>{h.can_fix ? 'Fix' : 'Ask for a fix'}</button>
 						{/if}
 					</div>
 					<span class="sub">Added by {b.created_by} at {timeAt(b.created_at)}{b.voided_at ? `; taken off by ${b.voided_by} at ${timeAt(b.voided_at)}` : ''}</span>

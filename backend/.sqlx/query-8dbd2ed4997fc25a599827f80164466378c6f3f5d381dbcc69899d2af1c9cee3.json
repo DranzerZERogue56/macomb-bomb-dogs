@@ -1,0 +1,134 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, r.game_id, t.name AS team, h.name AS home_team, a.name AS \"away_team?\",\n                  g.starts_at, r.old_event, e.points AS \"old_points?\", e.period AS \"old_period?\",\n                  et.name AS \"old_team?\", ep.full_name AS \"old_player?\",\n                  r.remove, r.new_points, r.new_period, nt.name AS \"new_team?\", np.full_name AS \"new_player?\",\n                  r.reason, r.status::text AS \"status!\", r.answer, r.created_at\n           FROM score_fix_requests r\n           JOIN teams t ON t.id = r.team_id\n           JOIN games g ON g.id = r.game_id\n           JOIN teams h ON h.id = g.home_team_id\n           LEFT JOIN teams a ON a.id = g.away_team_id\n           LEFT JOIN score_events e ON e.id = r.old_event\n           LEFT JOIN teams et ON et.id = e.team_id\n           LEFT JOIN people ep ON ep.id = e.person_id\n           LEFT JOIN teams nt ON nt.id = r.new_team_id\n           LEFT JOIN people np ON np.id = r.new_person_id\n           ORDER BY (r.status = 'pending') DESC, r.created_at DESC\n           LIMIT 200",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "game_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "team",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "home_team",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "away_team?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "starts_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "old_event",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 7,
+        "name": "old_points?",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 8,
+        "name": "old_period?",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 9,
+        "name": "old_team?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "old_player?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "remove",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 12,
+        "name": "new_points",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 13,
+        "name": "new_period",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 14,
+        "name": "new_team?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 15,
+        "name": "new_player?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 16,
+        "name": "reason",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 17,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 18,
+        "name": "answer",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 19,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      null,
+      true,
+      false
+    ]
+  },
+  "hash": "8dbd2ed4997fc25a599827f80164466378c6f3f5d381dbcc69899d2af1c9cee3"
+}

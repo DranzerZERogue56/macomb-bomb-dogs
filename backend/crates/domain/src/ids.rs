@@ -55,4 +55,7 @@ id_type!(
     RequestId,
     OfferId,
     MoveId,
+    ProposalId,
+    FixRequestId,
+    VideoId,
 );

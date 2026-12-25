@@ -77,6 +77,7 @@ impl Worker {
                 db::jobs::NOTIFY_OFFER_GUARDIAN => self.notify_offer_guardian(&job.payload).await,
                 db::jobs::NOTIFY_ADDED => self.notify_added(&job.payload).await,
                 db::jobs::NOTIFY_MOVE => self.notify_move(&job.payload).await,
+                db::jobs::NOTIFY_ADMINS => self.notify_admins(&job.payload).await,
                 other => Err(format!("unknown job kind {other}")),
             };
             match result {
@@ -551,6 +552,47 @@ impl Worker {
                     to: p.email,
                     subject,
                     body,
+                })
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// A coach proposed a game or asked for a score fix, or the league
+    /// answered: tell the named teams' coaches, and the league if asked.
+    async fn notify_admins(&self, payload: &serde_json::Value) -> Result<(), String> {
+        let text = |k: &str| {
+            payload
+                .get(k)
+                .and_then(|v| v.as_str())
+                .map(str::to_owned)
+                .ok_or(format!("payload has no {k}"))
+        };
+        let (subject, body) = (text("subject")?, text("body")?);
+        let teams: Vec<Uuid> = payload
+            .get("teams")
+            .and_then(|v| v.as_array())
+            .ok_or("payload has no teams")?
+            .iter()
+            .filter_map(|v| v.as_str().and_then(|s| Uuid::parse_str(s).ok()))
+            .collect();
+        let mut to = db::coach_requests::manager_emails(&self.pools.write, &teams)
+            .await
+            .map_err(|e| e.to_string())?;
+        if payload.get("league").and_then(|v| v.as_bool()) == Some(true) {
+            to.push(self.league_email.clone());
+        }
+        to.sort();
+        to.dedup();
+        for email in to {
+            self.mailer
+                .send(OutgoingEmail {
+                    to: email,
+                    subject: subject.clone(),
+                    body: format!(
+                        "Hi,\n\n{body}\n\n{}/admin\n\nLiberty Basketball Association",
+                        self.site_url
+                    ),
                 })
                 .await?;
         }

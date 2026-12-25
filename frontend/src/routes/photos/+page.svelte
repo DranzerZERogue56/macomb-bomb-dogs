@@ -5,6 +5,7 @@
 	import { api } from '#lib/http.ts';
 	import { teamHref } from '#lib/games.ts';
 	import { logoFor } from '#lib/teams.ts';
+	import GalleryTabs from '#lib/GalleryTabs.svelte';
 	import { onMount } from 'svelte';
 
 	type Photo = { id: string; url: string; width: number; height: number; alt_text: string; team_slug: string; team_name: string; created_at: string };
@@ -52,6 +53,7 @@
 		<h1>Gallery</h1>
 		<p class="sub">Photos from every team, newest first.</p>
 	</header>
+	<GalleryTabs current="photos" />
 
 	{#if failed}
 		<p class="notice bad" role="alert">We couldn’t load the photos. Please try again in a moment.</p>
