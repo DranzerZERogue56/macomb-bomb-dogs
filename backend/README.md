@@ -33,6 +33,8 @@ Design: [`.plans/backend-design-spec.md`](../.plans/backend-design-spec.md). Eve
 | GET, POST | `/api/v1/admin/teams/{id}/moves`, `/api/v1/admin/teams/{id}/moves/{move_id}` | Managers see / answer for their team |
 | GET | `/api/v1/standings` | Standings for the current program, best first, with each team's next game |
 | GET | `/api/v1/photos` | Gallery: every team's photos, newest first (up to 200) |
+| POST | `/api/v1/admin/teams/{id}/players` | Coach adds a signed-up free agent (under 18: parent approves) |
+| POST | `/api/v1/admin/teams/{id}/walk-ons` | Coach adds a walk-on by name (18 or older) |
 | GET | `/api/v1/programs`, `/api/v1/programs/{id}/documents` | Open sign-ups / forms to sign |
 | POST | `/api/v1/registrations` | Sign up (always replies "check your email") |
 | POST | `/api/v1/registrations/confirm` | Email link clicked |

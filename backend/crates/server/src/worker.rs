@@ -75,6 +75,7 @@ impl Worker {
                 db::jobs::REFUND_GAME_TICKETS => self.refund_game_tickets(&job.payload).await,
                 db::jobs::NOTIFY_OFFER => self.notify_offer(&job.payload).await,
                 db::jobs::NOTIFY_OFFER_GUARDIAN => self.notify_offer_guardian(&job.payload).await,
+                db::jobs::NOTIFY_ADDED => self.notify_added(&job.payload).await,
                 db::jobs::NOTIFY_MOVE => self.notify_move(&job.payload).await,
                 other => Err(format!("unknown job kind {other}")),
             };
@@ -420,6 +421,36 @@ impl Worker {
             .await
     }
 
+    /// The coach added an adult player to the team: let them know.
+    async fn notify_added(&self, payload: &serde_json::Value) -> Result<(), String> {
+        let text = |k: &str| {
+            payload
+                .get(k)
+                .and_then(|v| v.as_str())
+                .map(str::to_owned)
+                .ok_or(format!("payload has no {k}"))
+        };
+        let (to, name, team, program) = (
+            text("email")?,
+            text("full_name")?,
+            text("team")?,
+            text("program")?,
+        );
+        let body = format!(
+            "Hi {name},\n\nThe coach of the {team} added you to their team for {program}.\n\n\
+             See your team and games on your profile. If this is a mistake, you can ask to leave there:\n\
+             {}/profile\n\nLiberty Basketball Association",
+            self.site_url
+        );
+        self.mailer
+            .send(OutgoingEmail {
+                to,
+                subject: format!("You're on the {team}"),
+                body,
+            })
+            .await
+    }
+
     /// A player under 18 said yes to a team: ask their parent or guardian to approve.
     async fn notify_offer_guardian(&self, payload: &serde_json::Value) -> Result<(), String> {
         let offer = payload
@@ -427,16 +458,32 @@ impl Worker {
             .and_then(|v| v.as_str())
             .and_then(|s| Uuid::parse_str(s).ok())
             .ok_or("payload has no offer_id")?;
+        // The coach added the player by hand (design §13k), rather than the player saying yes.
+        let coach_added = payload
+            .get("coach_added")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
         let to = db::offers::offer_guardians(&self.pools.write, offer)
             .await
             .map_err(|e| e.to_string())?;
         for g in to {
+            let what = if coach_added {
+                format!(
+                    "The coach of the {} would like to add {} to the team",
+                    g.team_name, g.player_name
+                )
+            } else {
+                format!(
+                    "{} has said yes to joining the {}",
+                    g.player_name, g.team_name
+                )
+            };
             let body = format!(
-                "Hi {},\n\n{} has said yes to joining the {} for {}. Because they're under 18, \
+                "Hi {},\n\n{what} for {}. Because they're under 18, \
                  they join only once you approve.\n\n\
                  Log in with this email address to approve or decline:\n{}/account\n\n\
                  Liberty Basketball Association",
-                g.guardian_name, g.player_name, g.team_name, g.program_name, self.site_url
+                g.guardian_name, g.program_name, self.site_url
             );
             self.mailer
                 .send(OutgoingEmail {

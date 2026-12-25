@@ -3,7 +3,7 @@
 	// stats, games ("are you in?" and results), the manager's team notes,
 	// team offers (with history), offers to approve for a child under 18,
 	// and height and weight.
-	import { api, ApiError, loadMe } from '#lib/http.ts';
+	import { api, ApiError, loadMe, logOut } from '#lib/http.ts';
 	import { gameHref, perGame, positionName, shortDay, teamHref, timeOf, type Line, type ScheduleGame } from '#lib/games.ts';
 	import { ordinal, recordText } from '#lib/standings.ts';
 	import { logoFor } from '#lib/teams.ts';
@@ -519,7 +519,10 @@
 			</section>
 		{/if}
 
-		<p class="sub"><a href="/account">Account settings, orders and fees</a></p>
+		<div class="leave-row">
+			<a class="sub" href="/account">Account settings, orders and fees</a>
+			<button type="button" class="btn btn-quiet" onclick={async () => { await logOut(); await goto('/'); }}>Log out</button>
+		</div>
 	{/if}
 </section>
 
@@ -704,5 +707,15 @@
 			width: 64px;
 			height: 64px;
 		}
+	}
+	.leave-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
+	}
+	.leave-row a {
+		color: var(--gold);
 	}
 </style>

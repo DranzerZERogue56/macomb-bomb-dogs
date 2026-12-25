@@ -739,6 +739,18 @@ Ben's choices (2026-12-22): **the player always accepts**: admins send an offer 
 - **Contact**: social links and gyms live in `frontend/src/lib/links.ts`. Only `https://` links are shown; empty ones say "coming soon". Maps open as links (no embedded map, so no third-party code runs on the page).
 - Dev-only sample events: `backend/db/sample-events.sql`.
 
+## 13k. Coaches add players by hand; photo form; log out (built 2026-12-24)
+
+Ben's choices (2026-12-24): coaches can add **signed-up free agents** and **walk-ons**; **a parent or guardian still approves for players under 18**. This changes §13f: an offer is no longer the only way onto a team.
+
+- **Signed-up free agent** (`POST /api/v1/admin/teams/{id}/players`, `{registration_id, jersey_number?, position?}`): `lba_coach_add` checks the coach's team, a confirmed sign-up, not already on a team, and a free number. It goes through an offer (note "Added by the coach.") so there is a record and the player's other open offers close. Adults join at once and get an email (`notify_added`) that points to their profile, where they can ask to leave. Under 18: the offer waits for the guardian on record (same approval as §13f, email `notify_offer_guardian` with coach wording).
+- **Walk-on** (`POST /api/v1/admin/teams/{id}/walk-ons`, `{program_id, full_name, adult: true, jersey_number?, position?}`): a name only, for someone who never signed up. The coach must confirm they are 18 or older (under-18s must sign up with a parent). Migration 0010 lets `people` rows marked `walk_on` have no email, phone, birth date or confirmed email; database checks make sure walk-ons have none of these and everyone else has all of them. Walk-ons get no emails, can't log in, and their height and weight are never public. The game-change email list skips them.
+- Errors: number taken → 422 on `jersey_number`; already on a team → 409; no finished sign-up → 404; another team → 404.
+- Removing works the same for everyone (Roster → Remove).
+- **Photo form** (admin Photos tab): a large "Choose a photo" area (tap or drag), a preview with file name and size, then a separate step 2 "Describe the photo". Upload stays off until both are done.
+- **Log out**: next to "My profile" on the home page, and at the bottom of the profile page.
+- Tests: `crates/server/tests/coach_adds.rs`.
+
 ## 14. Decisions
 
 **Made by Ben, 2026-12-21:**

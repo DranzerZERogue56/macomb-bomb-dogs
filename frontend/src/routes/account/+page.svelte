@@ -1,7 +1,7 @@
 <script lang="ts">
 	import OrderSummary, { statusLabel, type Order } from '#lib/OrderSummary.svelte';
 	import { pay } from '#lib/cart.svelte.ts';
-	import { api, ApiError, dollars, loadMe, newKey, type Me } from '#lib/http.ts';
+	import { api, ApiError, dollars, loadMe, logOut as endSession, newKey, type Me } from '#lib/http.ts';
 	import { goto } from '$app/navigation';
 	import { scoreHref, shortDay, teamHref, timeOf } from '#lib/games.ts';
 	import { onMount } from 'svelte';
@@ -54,8 +54,7 @@
 	}
 
 	async function logOut() {
-		await api('POST', '/api/v1/session/end').catch(() => undefined);
-		localStorage.removeItem('lba:signed-in');
+		await endSession();
 		await goto('/');
 	}
 </script>

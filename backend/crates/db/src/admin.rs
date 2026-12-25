@@ -262,8 +262,11 @@ pub struct RosterRow {
     pub id: Uuid,
     pub person_id: Uuid,
     pub full_name: String,
-    pub email: String,
-    pub phone: String,
+    /// Empty for walk-ons.
+    pub email: Option<String>,
+    /// Empty for walk-ons.
+    pub phone: Option<String>,
+    pub walk_on: bool,
     pub jersey_number: Option<i16>,
     pub position: Option<String>,
     pub height_in: Option<i16>,
@@ -279,7 +282,7 @@ pub async fn roster(
 ) -> Result<Vec<RosterRow>, sqlx::Error> {
     sqlx::query_as!(
         RosterRow,
-        r#"SELECT r.id, p.id AS person_id, p.full_name, p.email, p.phone, r.jersey_number,
+        r#"SELECT r.id, p.id AS person_id, p.full_name, p.email, p.phone, p.walk_on, r.jersey_number,
                 r.position::text AS "position?", p.height_in, p.weight_lb
          FROM roster_entries r JOIN people p ON p.id = r.person_id
          WHERE r.team_id = $1 AND r.program_id = $2

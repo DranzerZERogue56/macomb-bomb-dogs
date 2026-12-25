@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT r.id, p.id AS person_id, p.full_name, p.email, p.phone, r.jersey_number,\n                r.position::text AS \"position?\", p.height_in, p.weight_lb\n         FROM roster_entries r JOIN people p ON p.id = r.person_id\n         WHERE r.team_id = $1 AND r.program_id = $2\n         ORDER BY r.jersey_number NULLS LAST, p.full_name\n         LIMIT 200",
+  "query": "SELECT r.id, p.id AS person_id, p.full_name, p.email, p.phone, p.walk_on, r.jersey_number,\n                r.position::text AS \"position?\", p.height_in, p.weight_lb\n         FROM roster_entries r JOIN people p ON p.id = r.person_id\n         WHERE r.team_id = $1 AND r.program_id = $2\n         ORDER BY r.jersey_number NULLS LAST, p.full_name\n         LIMIT 200",
   "describe": {
     "columns": [
       {
@@ -30,21 +30,26 @@
       },
       {
         "ordinal": 5,
+        "name": "walk_on",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
         "name": "jersey_number",
         "type_info": "Int2"
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "position?",
         "type_info": "Text"
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "height_in",
         "type_info": "Int2"
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "weight_lb",
         "type_info": "Int2"
       }
@@ -59,7 +64,8 @@
       false,
       false,
       false,
-      false,
+      true,
+      true,
       false,
       true,
       null,
@@ -67,5 +73,5 @@
       true
     ]
   },
-  "hash": "7b30de6e370c696b0cefc20c76e061a06a36edfce3f6c3212d51b4665787a6f8"
+  "hash": "eb36917c99773d2474ce4f8ea0311410f2c49a5edf55965a0579904541cf42ab"
 }
