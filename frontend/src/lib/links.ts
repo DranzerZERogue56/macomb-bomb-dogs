@@ -8,7 +8,8 @@ export type Gym = { name: string; address: string; mapUrl: string };
 export const socials: Social[] = [
 	{ name: 'Facebook', url: '' },
 	{ name: 'Instagram', url: '' },
-	{ name: 'YouTube', url: '' }
+	{ name: 'YouTube', url: '' },
+	{ name: 'TikTok', url: '' }
 ];
 
 export const gyms: Gym[] = [];

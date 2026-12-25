@@ -751,6 +751,13 @@ Ben's choices (2026-12-24): coaches can add **signed-up free agents** and **walk
 - **Log out**: next to "My profile" on the home page, and at the bottom of the profile page.
 - Tests: `crates/server/tests/coach_adds.rs`.
 
+## 13l. Header profile button, footer, Socials box (built 2026-12-24)
+
+- **Header:** a button at the top right on every page: "Profile" (gold) when logged in, "Log in" when not. Phones show just the icon. One shared logged-in state (`lib/session.svelte.ts`), set by every `/me` check and by logging out.
+- **Footer:** the page is a column, so the gold band sits at the bottom of the screen even on short pages.
+- **Socials box:** beside the LBA box on the home page (below it on phones). Facebook, Instagram, YouTube, TikTok and Email from `lib/links.ts`; each says "soon" until its link is filled in.
+- **Team notes** (checked, no change needed): only the team's players, its admins and league admins can read them; only its admins and league admins can post. Test added: a player on the team can't post.
+
 ## 14. Decisions
 
 **Made by Ben, 2026-12-21:**
