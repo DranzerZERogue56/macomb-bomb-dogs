@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, kind::text AS \"kind!\", slug, name, starts_on, registration_closes_at, fee_cents, spots_left\n           FROM programs\n           WHERE status = 'open' AND now() >= registration_opens_at AND now() < registration_closes_at\n           ORDER BY starts_on, id\n           LIMIT 50",
+  "query": "SELECT id, kind::text AS \"kind!\", slug, name, starts_on, registration_closes_at, fee_cents, spots_left,\n                  venue, details\n           FROM programs\n           WHERE status = 'open' AND now() >= registration_opens_at AND now() < registration_closes_at\n           ORDER BY starts_on, id\n           LIMIT 50",
   "describe": {
     "columns": [
       {
@@ -42,6 +42,16 @@
         "ordinal": 7,
         "name": "spots_left",
         "type_info": "Int4"
+      },
+      {
+        "ordinal": 8,
+        "name": "venue",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "details",
+        "type_info": "Text"
       }
     ],
     "parameters": {
@@ -55,8 +65,10 @@
       false,
       false,
       false,
+      true,
+      true,
       true
     ]
   },
-  "hash": "8e102651d1c6f626c552fcbe15e57834b739c1b28ed9bf90022bcdb7441b07ec"
+  "hash": "3e1eab8b7b16e490826fbbdda5488cf9c0eb1c36fa2be865d2a22ba6460b4256"
 }

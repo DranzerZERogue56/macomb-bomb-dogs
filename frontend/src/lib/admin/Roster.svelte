@@ -3,7 +3,7 @@
 	// free agent pool, send an offer, and they say yes or no on their account
 	// page. Contact details show once they're on your team.
 	import { api, type ApiError } from '#lib/http.ts';
-	import { explain, type Overview } from './shared.svelte.ts';
+	import { explain, firstSeason, type Overview } from './shared.svelte.ts';
 	import { untrack } from 'svelte';
 
 	let { overview }: { overview: Overview } = $props();
@@ -48,7 +48,7 @@
 	let open = $state<string | null>(null);
 
 	let teamId = $state(untrack(() => overview.teams[0]?.id ?? ''));
-	let programId = $state(untrack(() => overview.programs[0]?.id ?? ''));
+	let programId = $state(untrack(() => firstSeason(overview.programs)));
 	let players = $state<Player[]>([]);
 	let agents = $state<Agent[]>([]);
 	let offers = $state<Offer[]>([]);

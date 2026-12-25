@@ -5,8 +5,8 @@
 
 	let { overview, reload }: { overview: Overview; reload: () => Promise<void> } = $props();
 
-	type Form = { kind: string; slug: string; name: string; status: string; starts_on: string; opens: string; closes: string; fee: string; capacity: string; docs: string[] };
-	const blank = (): Form => ({ kind: 'season', slug: '', name: '', status: 'draft', starts_on: '', opens: '', closes: '', fee: '0', capacity: '', docs: ['waiver', 'code_of_conduct'] });
+	type Form = { kind: string; slug: string; name: string; status: string; starts_on: string; opens: string; closes: string; fee: string; capacity: string; venue: string; details: string; docs: string[] };
+	const blank = (): Form => ({ kind: 'season', slug: '', name: '', status: 'draft', starts_on: '', opens: '', closes: '', fee: '0', capacity: '', venue: '', details: '', docs: ['waiver', 'code_of_conduct'] });
 	let editing = $state<string | null>(null);
 	let form = $state<Form>(blank());
 	let message = $state('');
@@ -22,7 +22,7 @@
 		error = null;
 		editing = p?.id ?? 'new';
 		form = p
-			? { kind: p.kind, slug: p.slug, name: p.name, status: p.status, starts_on: p.starts_on, opens: toLocalInput(p.registration_opens_at), closes: toLocalInput(p.registration_closes_at), fee: fromCents(p.fee_cents), capacity: p.capacity?.toString() ?? '', docs: [...p.required_documents] }
+			? { kind: p.kind, slug: p.slug, name: p.name, status: p.status, starts_on: p.starts_on, opens: toLocalInput(p.registration_opens_at), closes: toLocalInput(p.registration_closes_at), fee: fromCents(p.fee_cents), capacity: p.capacity?.toString() ?? '', venue: p.venue ?? '', details: p.details ?? '', docs: [...p.required_documents] }
 			: blank();
 	}
 
@@ -38,7 +38,9 @@
 			registration_opens_at: fromLocalInput(form.opens),
 			registration_closes_at: fromLocalInput(form.closes),
 			fee_cents: toCents(form.fee || '0'),
-			capacity: form.capacity.trim() ? Number(form.capacity) : null
+			capacity: form.capacity.trim() ? Number(form.capacity) : null,
+			venue: form.venue.trim() || null,
+			details: form.details.trim() || null
 		};
 		try {
 			let id = editing;
@@ -92,6 +94,8 @@
 			<label class="field">Sign-ups close <input type="datetime-local" bind:value={form.closes} required /></label>
 			<label class="field">Fee ($) <input inputmode="decimal" bind:value={form.fee} /></label>
 			<label class="field">Spots (empty = no limit) <input inputmode="numeric" bind:value={form.capacity} /></label>
+			<label class="field">Place (optional, shown on the Events page) <input maxlength="120" bind:value={form.venue} /></label>
+			<label class="field">Description (optional, shown on the Events page) <textarea maxlength="1000" rows="3" bind:value={form.details}></textarea></label>
 		</div>
 		<fieldset class="field">
 			<legend>Forms players must sign</legend>

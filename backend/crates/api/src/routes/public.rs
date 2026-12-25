@@ -149,11 +149,14 @@ struct ProgramOut {
     kind: String,
     slug: String,
     name: String,
+    #[serde(serialize_with = "db::schedule::ymd")]
     starts_on: Date,
     #[serde(with = "time::serde::rfc3339")]
     registration_closes_at: OffsetDateTime,
     fee_cents: i64,
     spots_left: Option<i32>,
+    venue: Option<String>,
+    details: Option<String>,
 }
 
 pub async fn programs(
@@ -177,6 +180,8 @@ pub async fn programs(
             registration_closes_at: p.registration_closes_at,
             fee_cents: p.fee_cents,
             spots_left: p.spots_left,
+            venue: p.venue,
+            details: p.details,
         })
         .collect();
     Ok((
@@ -230,4 +235,30 @@ pub async fn program_documents(
         [PUBLIC_CACHE],
         Json(serde_json::json!({ "documents": docs })),
     ))
+}
+
+/// `GET /api/v1/photos`: every team's photos for the gallery, newest first.
+pub async fn gallery(State(state): State<AppState>) -> Result<axum::response::Response, AppError> {
+    use axum::response::IntoResponse;
+    let photos: Vec<_> = db::public::gallery(&state.pools.read)
+        .await?
+        .into_iter()
+        .map(|p| {
+            serde_json::json!({
+                "id": p.id,
+                "url": format!("/media/{}", p.storage_key),
+                "width": p.width,
+                "height": p.height,
+                "alt_text": p.alt_text,
+                "team_slug": p.team_slug,
+                "team_name": p.team_name,
+                "created_at": p.created_at.format(&time::format_description::well_known::Rfc3339).unwrap_or_default(),
+            })
+        })
+        .collect();
+    Ok((
+        [PUBLIC_CACHE],
+        Json(serde_json::json!({ "photos": photos })),
+    )
+        .into_response())
 }

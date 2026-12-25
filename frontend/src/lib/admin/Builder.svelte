@@ -5,7 +5,7 @@
 	import { api } from '#lib/http.ts';
 	import type { ApiError } from '#lib/http.ts';
 	import { untrack } from 'svelte';
-	import { addDays, clashWords, explain, startOfDay, ymdOf, type Clash, type Overview } from './shared.svelte.ts';
+	import { addDays, clashWords, explain, firstSeason, startOfDay, ymdOf, type Clash, type Overview } from './shared.svelte.ts';
 
 	let { overview }: { overview: Overview } = $props();
 
@@ -14,7 +14,7 @@
 	type PreviewClash = { kind: Clash['kind']; first: Key; second: Key };
 
 	// Starting values only; the admin changes them from here.
-	let program = $state(untrack(() => overview.programs[0]?.id ?? ''));
+	let program = $state(untrack(() => firstSeason(overview.programs)));
 	let picked = $state<string[]>(untrack(() => overview.all_teams.map((t) => t.id)));
 	let firstNight = $state(ymdOf(addDays(new Date(), 14)));
 	let nights = $state(5);

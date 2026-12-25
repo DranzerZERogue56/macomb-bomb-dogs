@@ -37,6 +37,7 @@ pub fn router(state: AppState) -> Router {
         .route("/games", get(public::games))
         .route("/games/next", get(public::next_game))
         .route("/standings", get(standings::standings))
+        .route("/photos", get(public::gallery))
         .route("/games/{id}", get(game_day::game_page))
         .route("/teams/{slug}", get(game_day::team_page))
         .route("/teams/{slug}/inside", get(game_day::team_inside))

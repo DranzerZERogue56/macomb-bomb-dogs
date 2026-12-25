@@ -29,7 +29,10 @@
 		try {
 			const r = await api<{ programs: Program[] }>('GET', '/api/v1/programs');
 			programs = r.programs;
-			if (programs.length === 1) programId = programs[0].id;
+			// The Events page links here as /signup?program=<id> to pick that event.
+			const wanted = new URLSearchParams(location.search).get('program');
+			if (wanted && programs.some((x) => x.id === wanted)) programId = wanted;
+			else if (programs.length === 1) programId = programs[0].id;
 		} catch (e) {
 			loadError = (e as ApiError).message;
 		} finally {

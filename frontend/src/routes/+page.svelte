@@ -54,9 +54,11 @@
 	});
 	const guestLinks = [
 		{ label: 'Schedule and scores', note: 'Every game across the league', href: '/schedule', action: 'See games' },
+		{ label: 'Tryouts, camps and clinics', note: 'Train with league coaches', href: '/events', action: 'See events' },
 		{ label: 'Shop', note: 'Jerseys, shirts and gear', href: '/shop', action: 'Shop gear' },
 		{ label: 'Tickets', note: 'Get in the door on game night', href: '/tickets', action: 'Buy tickets' },
-		{ label: 'Donate', note: 'Help keep the league running', href: '/donate', action: 'Donate' }
+		{ label: 'Donate', note: 'Help keep the league running', href: '/donate', action: 'Donate' },
+		{ label: 'Gallery', note: 'Photos from every team', href: '/photos', action: 'See photos' }
 	];
 </script>
 
@@ -204,7 +206,7 @@
 	}
 	@media (min-width: 64rem) {
 		.guest {
-			grid-template-columns: repeat(4, 1fr);
+			grid-template-columns: repeat(3, 1fr);
 		}
 	}
 	.tile {

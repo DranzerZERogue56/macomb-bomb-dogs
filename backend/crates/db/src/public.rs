@@ -96,17 +96,46 @@ pub struct Program {
     pub registration_closes_at: OffsetDateTime,
     pub fee_cents: i64,
     pub spots_left: Option<i32>,
+    pub venue: Option<String>,
+    pub details: Option<String>,
 }
 
 /// Programs taking sign-ups right now.
 pub async fn open_programs(pool: &PgPool) -> Result<Vec<Program>, sqlx::Error> {
     sqlx::query_as!(
         Program,
-        r#"SELECT id, kind::text AS "kind!", slug, name, starts_on, registration_closes_at, fee_cents, spots_left
+        r#"SELECT id, kind::text AS "kind!", slug, name, starts_on, registration_closes_at, fee_cents, spots_left,
+                  venue, details
            FROM programs
            WHERE status = 'open' AND now() >= registration_opens_at AND now() < registration_closes_at
            ORDER BY starts_on, id
            LIMIT 50"#
+    )
+    .fetch_all(pool)
+    .await
+}
+
+#[derive(Debug, Clone)]
+pub struct GalleryPhoto {
+    pub id: Uuid,
+    pub storage_key: String,
+    pub width: i32,
+    pub height: i32,
+    pub alt_text: String,
+    pub team_slug: String,
+    pub team_name: String,
+    pub created_at: OffsetDateTime,
+}
+
+/// Every team's photos for the gallery, newest first.
+pub async fn gallery(pool: &PgPool) -> Result<Vec<GalleryPhoto>, sqlx::Error> {
+    sqlx::query_as!(
+        GalleryPhoto,
+        "SELECT p.id, p.storage_key, p.width, p.height, p.alt_text,
+                t.slug AS team_slug, t.name AS team_name, p.created_at
+         FROM photos p JOIN teams t ON t.id = p.team_id
+         ORDER BY p.created_at DESC, p.id
+         LIMIT 200"
     )
     .fetch_all(pool)
     .await

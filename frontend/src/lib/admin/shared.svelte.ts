@@ -14,9 +14,14 @@ export type Program = {
 	fee_cents: number;
 	capacity: number | null;
 	spots_left: number | null;
+	venue: string | null;
+	details: string | null;
 	required_documents: string[];
 };
 export type Overview = { is_league_admin: boolean; teams: Team[]; all_teams: Team[]; programs: Program[] };
+
+/** The program to show first: the newest season, or else the newest program. */
+export const firstSeason = (programs: Program[]): string => (programs.find((p) => p.kind === 'season') ?? programs[0])?.id ?? '';
 
 /** Set when risky work needs a fresh two-step code; the page shows the prompt. */
 export const fresh = $state({ needed: false });
