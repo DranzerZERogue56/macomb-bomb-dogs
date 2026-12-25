@@ -32,6 +32,7 @@ Design: [`.plans/backend-design-spec.md`](../.plans/backend-design-spec.md). Eve
 | GET, POST | `/api/v1/me/guardian-moves`, `/api/v1/me/guardian-moves/{id}` | Guardian sees / approves a child's request |
 | GET, POST | `/api/v1/admin/teams/{id}/moves`, `/api/v1/admin/teams/{id}/moves/{move_id}` | Managers see / answer for their team |
 | GET | `/api/v1/standings` | Standings for the current program, best first, with each team's next game |
+| GET | `/api/v1/photos` | Gallery: every team's photos, newest first (up to 200) |
 | GET | `/api/v1/programs`, `/api/v1/programs/{id}/documents` | Open sign-ups / forms to sign |
 | POST | `/api/v1/registrations` | Sign up (always replies "check your email") |
 | POST | `/api/v1/registrations/confirm` | Email link clicked |
@@ -69,7 +70,7 @@ Logged-in saves also need the `x-csrf-token` header. Admin routes need an admin 
 | POST | `/api/v1/dev/test-pay` | Test stand-in only: "pay" your own order |
 | GET | `/api/v1/admin/orders` | League admins: recent orders |
 
-Settings: `STRIPE_SECRET_KEY` (test keys only until Phase 5) and `STRIPE_WEBHOOK_SECRET` (`whsec_...`). Leave both empty to use the built-in test stand-in; production refuses that. Sample products and tickets for local testing: `psql ... -f db/sample-shop.sql`.
+Settings: `STRIPE_SECRET_KEY` (test keys only until Phase 5) and `STRIPE_WEBHOOK_SECRET` (`whsec_...`). Leave both empty to use the built-in test stand-in; production refuses that. Sample products and tickets for local testing: `psql ... -f db/sample-shop.sql`; sample tryout, camp and clinic: `db/sample-events.sql`.
 
 ## Endpoints (game day)
 

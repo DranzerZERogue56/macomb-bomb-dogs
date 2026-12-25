@@ -384,6 +384,7 @@ pub struct AdminProgram {
     pub slug: String,
     pub name: String,
     pub status: String,
+    #[serde(serialize_with = "crate::schedule::ymd")]
     pub starts_on: Date,
     #[serde(with = "time::serde::rfc3339")]
     pub registration_opens_at: OffsetDateTime,
@@ -392,6 +393,8 @@ pub struct AdminProgram {
     pub fee_cents: i64,
     pub capacity: Option<i32>,
     pub spots_left: Option<i32>,
+    pub venue: Option<String>,
+    pub details: Option<String>,
     pub required_documents: Vec<String>,
 }
 
@@ -400,6 +403,7 @@ pub async fn programs(exec: impl PgExecutor<'_>) -> Result<Vec<AdminProgram>, sq
         AdminProgram,
         r#"SELECT p.id, p.kind::text AS "kind!", p.slug, p.name, p.status::text AS "status!", p.starts_on,
                   p.registration_opens_at, p.registration_closes_at, p.fee_cents, p.capacity, p.spots_left,
+                  p.venue, p.details,
                   coalesce((SELECT array_agg(d.document_kind::text ORDER BY d.document_kind)
                             FROM program_required_documents d WHERE d.program_id = p.id), '{}') AS "required_documents!"
            FROM programs p
@@ -418,6 +422,8 @@ pub struct ProgramFields<'a> {
     pub closes_at: OffsetDateTime,
     pub fee_cents: i64,
     pub capacity: Option<i32>,
+    pub venue: Option<&'a str>,
+    pub details: Option<&'a str>,
 }
 
 pub async fn create_program(
@@ -429,8 +435,8 @@ pub async fn create_program(
     let id = domain::ids::ProgramId::new().uuid();
     sqlx::query!(
         "INSERT INTO programs (id, kind, slug, name, status, starts_on, registration_opens_at, registration_closes_at,
-                               fee_cents, capacity, spots_left)
-         VALUES ($1, ($2::text)::program_kind, $3, $4, ($5::text)::program_status, $6, $7, $8, $9, $10, $10)",
+                               fee_cents, capacity, spots_left, venue, details)
+         VALUES ($1, ($2::text)::program_kind, $3, $4, ($5::text)::program_status, $6, $7, $8, $9, $10, $10, $11, $12)",
         id,
         kind,
         slug,
@@ -441,6 +447,8 @@ pub async fn create_program(
         p.closes_at,
         p.fee_cents,
         p.capacity,
+        p.venue,
+        p.details,
     )
     .execute(conn)
     .await?;
@@ -465,7 +473,7 @@ pub async fn update_program(
     let done = sqlx::query!(
         "UPDATE programs SET name = $2, status = ($3::text)::program_status, starts_on = $4,
                 registration_opens_at = $5, registration_closes_at = $6, fee_cents = $7,
-                capacity = $8,
+                capacity = $8, venue = $9, details = $10,
                 spots_left = CASE WHEN $8::int IS NULL THEN NULL
                                   WHEN capacity IS NULL THEN $8
                                   ELSE spots_left + ($8 - capacity) END
@@ -481,6 +489,8 @@ pub async fn update_program(
         p.closes_at,
         p.fee_cents,
         p.capacity,
+        p.venue,
+        p.details,
     )
     .execute(&mut *conn)
     .await?;

@@ -9,7 +9,7 @@ services:
     environment:
       POSTGRES_PASSWORD: dev_only_postgres
     ports:
-      - "127.0.0.1:5432:5432"    # this computer only
+      - "127.0.0.1:${LBA_DB_PORT:-5432}:5432"    # this computer only; set LBA_DB_PORT if 5432 is taken
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./db/roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro

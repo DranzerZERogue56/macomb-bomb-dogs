@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, p.storage_key, p.width, p.height, p.alt_text,\n                t.slug AS team_slug, t.name AS team_name, p.created_at\n         FROM photos p JOIN teams t ON t.id = p.team_id\n         ORDER BY p.created_at DESC, p.id\n         LIMIT 200",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "storage_key",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "width",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "height",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "alt_text",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "team_slug",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "team_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "7009056c840b95c9095fc17884a8636f30292ce754c5f13c3a748835d563b920"
+}

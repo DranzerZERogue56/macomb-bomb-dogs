@@ -730,6 +730,15 @@ Ben's choices (2026-12-22): **the player always accepts**: admins send an offer 
   history) and "Approve team changes" for guardians; admin roster "Move
   requests" with Approve / Turn down.
 
+## 13j. Gallery, events and contact (built 2026-12-24)
+
+- **Gallery** (`/photos`): `GET /api/v1/photos` lists every team's photos, newest first, capped at 200, with team name and slug. Same public cache as other read pages. The page filters by team and opens a photo large in a pop-up with Previous/Next; Escape closes it.
+- **Events** (`/events`): tryouts, camps and clinics are programs with `kind` tryout/camp/clinic. Migration 0009 adds two optional program fields: `venue` (1-120 characters) and `details` (1-1000). The database checks both lengths; the API trims them and turns blanks into "none". `GET /api/v1/programs` returns them; league admins set them on the Seasons tab. "Book a spot" opens `/signup?program=<id>` with that event picked (only if it is an open program).
+- Program start dates now go out as `2027-03-13` (they were going out as number pairs, which also broke the admin edit form).
+- Admin Roster and Season builder open on the newest season, not the newest event.
+- **Contact**: social links and gyms live in `frontend/src/lib/links.ts`. Only `https://` links are shown; empty ones say "coming soon". Maps open as links (no embedded map, so no third-party code runs on the page).
+- Dev-only sample events: `backend/db/sample-events.sql`.
+
 ## 14. Decisions
 
 **Made by Ben, 2026-12-21:**

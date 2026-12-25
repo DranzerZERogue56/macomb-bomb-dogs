@@ -665,6 +665,8 @@ pub struct ProgramIn {
     registration_closes_at: String,
     fee_cents: i64,
     capacity: Option<i32>,
+    venue: Option<String>,
+    details: Option<String>,
 }
 
 struct CheckedProgram {
@@ -673,6 +675,16 @@ struct CheckedProgram {
     starts_on: Date,
     opens: OffsetDateTime,
     closes: OffsetDateTime,
+    venue: Option<String>,
+    details: Option<String>,
+}
+
+/// Optional text: blank means "none", otherwise 1..=MAX characters.
+fn optional_text<const MAX: usize>(raw: Option<&str>) -> Result<Option<String>, Invalid> {
+    match raw.map(str::trim).filter(|s| !s.is_empty()) {
+        None => Ok(None),
+        Some(s) => FreeText::<MAX>::parse(s).map(|t| Some(t.as_str().to_owned())),
+    }
 }
 
 fn check_program(c: &mut Checker, input: &ProgramIn) -> Option<CheckedProgram> {
@@ -710,7 +722,11 @@ fn check_program(c: &mut Checker, input: &ProgramIn) -> Option<CheckedProgram> {
             in_range(cap, 1, 100_000, "Spots go from 1 to 100,000."),
         );
     }
+    let venue = c.check("venue", optional_text::<120>(input.venue.as_deref()));
+    let details = c.check("details", optional_text::<1000>(input.details.as_deref()));
     Some(CheckedProgram {
+        venue: venue?,
+        details: details?,
         name: name?,
         status: status?,
         starts_on: starts_on?,
@@ -760,6 +776,8 @@ pub async fn create_program(
                 closes_at: p.closes,
                 fee_cents: input.fee_cents,
                 capacity: input.capacity,
+                venue: p.venue.as_deref(),
+                details: p.details.as_deref(),
             };
             let id =
                 db::admin::create_program(&mut tx, kind.as_db(), slug.as_str(), &fields).await?;
@@ -814,6 +832,8 @@ pub async fn update_program(
         closes_at: p.closes,
         fee_cents: input.fee_cents,
         capacity: input.capacity,
+        venue: p.venue.as_deref(),
+        details: p.details.as_deref(),
     };
     match db::admin::update_program(&mut tx, id, &fields).await? {
         ProgramUpdate::NotFound => return Err(AppError::NotFound("Not found.")),

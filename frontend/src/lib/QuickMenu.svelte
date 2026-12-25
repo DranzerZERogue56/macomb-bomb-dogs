@@ -22,6 +22,8 @@
 		...fallbackTeams.map((t) => ({ label: t.name, href: t.href, keywords: 'team roster stats', logo: t.logo }))
 	];
 	const after: Item[] = [
+		{ label: 'Tryouts, camps and clinics', href: '/events', keywords: 'events tryout camp clinic training book' },
+		{ label: 'Gallery', href: '/photos', keywords: 'photos pictures images' },
 		{ label: 'Shop', href: '/shop', keywords: 'merch jerseys shirts gear store' },
 		{ label: 'Tickets', href: '/tickets', keywords: 'games buy' },
 		{ label: 'Donate', href: '/donate', keywords: 'give support' },
