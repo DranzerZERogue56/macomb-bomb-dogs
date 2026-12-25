@@ -15,6 +15,7 @@ use tower_http::trace::TraceLayer;
 mod accounts;
 mod admin;
 mod checkout;
+mod coach_requests;
 mod contact;
 mod game_day;
 mod guardian;
@@ -26,6 +27,7 @@ mod registrations;
 mod schedule;
 mod shared;
 mod standings;
+mod videos;
 
 pub fn router(state: AppState) -> Router {
     let limits = state.config.limits.clone();
@@ -38,6 +40,7 @@ pub fn router(state: AppState) -> Router {
         .route("/games/next", get(public::next_game))
         .route("/standings", get(standings::standings))
         .route("/photos", get(public::gallery))
+        .route("/videos", get(videos::list))
         .route("/games/{id}", get(game_day::game_page))
         .route("/teams/{slug}", get(game_day::team_page))
         .route("/teams/{slug}/inside", get(game_day::team_inside))
@@ -132,6 +135,29 @@ pub fn router(state: AppState) -> Router {
         .route("/admin/games/{id}/requests", post(schedule::add_request))
         .route("/admin/games/{id}/history", get(schedule::history))
         .route("/admin/games/{id}/corrections", post(schedule::correct))
+        .route(
+            "/admin/games/{id}/fix-requests",
+            post(coach_requests::ask_fix),
+        )
+        .route(
+            "/admin/teams/{id}/game-proposals",
+            post(coach_requests::propose),
+        )
+        .route("/admin/teams/{id}/videos", post(videos::add))
+        .route("/admin/videos/{id}", delete(videos::remove))
+        .route("/admin/schedule/proposals", get(coach_requests::proposals))
+        .route(
+            "/admin/schedule/proposals/{id}",
+            post(coach_requests::answer_proposal),
+        )
+        .route(
+            "/admin/scores/fix-requests",
+            get(coach_requests::fix_requests),
+        )
+        .route(
+            "/admin/scores/fix-requests/{id}",
+            post(coach_requests::answer_fix),
+        )
         .route("/admin/calendar", get(schedule::calendar))
         .route("/admin/schedule/preview", post(schedule::preview))
         .route("/admin/schedule/games", post(schedule::create_many))

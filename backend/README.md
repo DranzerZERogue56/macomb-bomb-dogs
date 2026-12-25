@@ -33,6 +33,7 @@ Design: [`.plans/backend-design-spec.md`](../.plans/backend-design-spec.md). Eve
 | GET, POST | `/api/v1/admin/teams/{id}/moves`, `/api/v1/admin/teams/{id}/moves/{move_id}` | Managers see / answer for their team |
 | GET | `/api/v1/standings` | Standings for the current program, best first, with each team's next game |
 | GET | `/api/v1/photos` | Gallery: every team's photos, newest first (up to 200) |
+| GET | `/api/v1/videos[?game_id=]` | Gallery videos and game film (YouTube IDs only), newest first |
 | POST | `/api/v1/admin/teams/{id}/players` | Coach adds a signed-up free agent (under 18: parent approves) |
 | POST | `/api/v1/admin/teams/{id}/walk-ons` | Coach adds a walk-on by name (18 or older) |
 | GET | `/api/v1/programs`, `/api/v1/programs/{id}/documents` | Open sign-ups / forms to sign |
@@ -111,6 +112,14 @@ League schedule tools (design §13e; game changes are league-only, teams ask):
 | POST | `/api/v1/admin/schedule/requests/{id}` | League approves (the change happens) or declines |
 | GET | `/api/v1/admin/games/{id}/history` | Every basket, undone ones too, and every fix with its reason |
 | POST | `/api/v1/admin/games/{id}/corrections` | League fixes a basket, with a reason |
+| POST | `/api/v1/admin/games/{id}/fix-requests` | Coach asks the league for an exact score fix |
+| GET | `/api/v1/admin/scores/fix-requests` | Score fix requests (league: all; coaches: their games) |
+| POST | `/api/v1/admin/scores/fix-requests/{id}` | League approves (fix is made) or declines |
+| POST | `/api/v1/admin/teams/{id}/game-proposals` | Coach proposes a new game |
+| GET | `/api/v1/admin/schedule/proposals` | Game proposals, with clashes for waiting ones |
+| POST | `/api/v1/admin/schedule/proposals/{id}` | League approves (game is added) or declines |
+| POST | `/api/v1/admin/teams/{id}/videos` | Add a YouTube clip or game film |
+| DELETE | `/api/v1/admin/videos/{id}` | Take a video off the site |
 
 Sample games, rosters and baskets for local testing: `psql ... -f db/sample-game-day.sql` (after `seed-dev.sql`).
 

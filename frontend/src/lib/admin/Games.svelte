@@ -2,7 +2,7 @@
 	// Schedule, scores and ticket caps (design P1a: each game's admins set its cap).
 	// Only league admins add or change games; team admins ask the league (§13e).
 	import { api, dollars } from '#lib/http.ts';
-	import { explain, focus, fromCents, fromLocalInput, toCents, toLocalInput, when, type Overview } from './shared.svelte.ts';
+	import { explain, firstSeason, focus, fromCents, fromLocalInput, toCents, toLocalInput, when, type Overview } from './shared.svelte.ts';
 	import type { ApiError } from '#lib/http.ts';
 	import { onMount } from 'svelte';
 	import { gameHref, scoreHref } from '#lib/games.ts';
@@ -39,6 +39,31 @@
 	const league = $derived(overview.is_league_admin);
 	let ask = $state({ team_id: '', kind: 'move', new_starts_at: '', new_venue: '', note: '' });
 	let addForm = $state<HTMLFormElement | null>(null);
+	let propose = $state({ team_id: '', program_id: '', opponent_team_id: '', home: 'home', starts_at: '', venue: '', note: '' });
+	$effect.pre(() => {
+		if (!propose.team_id && overview.teams[0]) propose.team_id = overview.teams[0].id;
+		if (!propose.program_id) propose.program_id = firstSeason(overview.programs);
+	});
+
+	async function sendProposal(e: SubmitEvent) {
+		e.preventDefault();
+		error = null;
+		message = '';
+		try {
+			await api('POST', `/api/v1/admin/teams/${propose.team_id}/game-proposals`, {
+				program_id: propose.program_id,
+				opponent_team_id: propose.opponent_team_id,
+				home: propose.home === 'home',
+				starts_at: fromLocalInput(propose.starts_at),
+				venue: propose.venue,
+				note: propose.note.trim() || null
+			});
+			message = 'Game proposed. The league will approve or decline it, and the other team’s coach has been told. Follow it in the Requests tab.';
+			propose = { ...propose, opponent_team_id: '', starts_at: '', note: '' };
+		} catch (e) {
+			error = explain(e);
+		}
+	}
 
 	/** Starts a new game with the same teams, season and gym; only the time is left to pick. */
 	function copy(g: Game) {
@@ -192,7 +217,7 @@
 </script>
 
 <h2>Schedule and tickets</h2>
-{#if !league}<p class="sub">You can set scorekeepers and ticket caps for your games. To move, postpone or cancel one, open it and ask the league.</p>{/if}
+{#if !league}<p class="sub">You can set scorekeepers and ticket caps for your games. To move, postpone or cancel one, open it and ask the league. To add a game, propose it below.</p>{/if}
 {#if message}<p class="notice good" role="status">{message}</p>{/if}
 {#if error}<p class="notice bad" role="alert">{error.fields[0]?.message ?? error.message}</p>{/if}
 
@@ -322,5 +347,40 @@
 		<label class="field">Where <input bind:value={add.venue} maxlength="120" required /></label>
 	</div>
 	<div class="form-actions"><button class="btn btn-action small">Add game</button></div>
+</form>
+{:else if overview.teams.length}
+<form class="add" onsubmit={sendProposal}>
+	<h3>Propose a game</h3>
+	<p class="sub">Pick the other team, the time and the gym. It goes on the schedule once a league admin approves it. The other team’s coach is told.</p>
+	<div class="grid">
+		{#if overview.teams.length > 1}
+			<label class="field">Your team
+				<select bind:value={propose.team_id} required>
+					{#each overview.teams as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
+				</select>
+			</label>
+		{/if}
+		<label class="field">Season
+			<select bind:value={propose.program_id} required>
+				{#each overview.programs as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+			</select>
+		</label>
+		<label class="field">Play against
+			<select bind:value={propose.opponent_team_id} required>
+				<option value="" disabled>Choose a team</option>
+				{#each allTeams.filter((t) => t.id !== propose.team_id) as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
+			</select>
+		</label>
+		<label class="field">Home or away
+			<select bind:value={propose.home}>
+				<option value="home">We’re at home</option>
+				<option value="away">We’re away</option>
+			</select>
+		</label>
+		<label class="field">When <input type="datetime-local" bind:value={propose.starts_at} required /></label>
+		<label class="field">Where <input bind:value={propose.venue} maxlength="120" required placeholder="Macomb Sports Center" /></label>
+	</div>
+	<label class="field">Note to the league (optional) <input bind:value={propose.note} maxlength="500" placeholder="Both teams are free that night" /></label>
+	<div class="form-actions"><button class="btn btn-action small">Send to the league</button></div>
 </form>
 {/if}

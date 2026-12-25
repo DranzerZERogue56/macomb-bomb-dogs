@@ -21,6 +21,7 @@ pub mod schedule;
 pub mod standings;
 pub mod status;
 pub mod text;
+pub mod video;
 
 pub use age::{AgeGroup, BirthDate};
 pub use email::Email;

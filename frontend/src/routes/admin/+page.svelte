@@ -11,6 +11,7 @@
 	import Games from '#lib/admin/Games.svelte';
 	import Orders from '#lib/admin/Orders.svelte';
 	import Photos from '#lib/admin/Photos.svelte';
+	import Videos from '#lib/admin/Videos.svelte';
 	import Products from '#lib/admin/Products.svelte';
 	import Programs from '#lib/admin/Programs.svelte';
 	import Roster from '#lib/admin/Roster.svelte';
@@ -37,6 +38,7 @@
 		{ id: 'roster', label: 'Roster' },
 		{ id: 'teams', label: 'Teams' },
 		{ id: 'photos', label: 'Photos' },
+		{ id: 'videos', label: 'Videos' },
 		...(overview?.is_league_admin
 			? [
 					{ id: 'seasons', label: 'Seasons' },
@@ -142,6 +144,7 @@
 				{:else if tab === 'roster'}<Roster {overview} />
 				{:else if tab === 'teams'}<Teams {overview} {reload} />
 				{:else if tab === 'photos'}<Photos {overview} />
+				{:else if tab === 'videos'}<Videos {overview} />
 				{:else if tab === 'seasons'}<Programs {overview} {reload} />
 				{:else if tab === 'shop'}<Products />
 				{:else if tab === 'orders'}<Orders />

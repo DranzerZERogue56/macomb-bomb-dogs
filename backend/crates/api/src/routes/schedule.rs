@@ -157,7 +157,7 @@ pub struct PreviewIn {
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
-enum Key {
+pub(super) enum Key {
     /// A game in this preview, by its place in the list.
     New(usize),
     /// A game already on the schedule.
@@ -258,7 +258,7 @@ pub async fn preview(
 
 /// Clashes among proposed games, and between them and games already on the
 /// schedule. Clashes only between existing games aren't this builder's business.
-async fn clashes_with_schedule(
+pub(super) async fn clashes_with_schedule(
     state: &AppState,
     proposed: &[(Uuid, Uuid, OffsetDateTime, String)],
 ) -> Result<Vec<schedule::Clash<Key>>, AppError> {
@@ -306,7 +306,7 @@ async fn clashes_with_schedule(
         .collect())
 }
 
-fn c_or<T>(r: Result<T, domain::Invalid>, field: &str) -> Result<T, AppError> {
+pub(super) fn c_or<T>(r: Result<T, domain::Invalid>, field: &str) -> Result<T, AppError> {
     r.map_err(|e| AppError::field(field, e.0))
 }
 
@@ -483,7 +483,10 @@ pub struct RequestIn {
     note: String,
 }
 
-fn note<const MAX: usize>(raw: &str, msg: &'static str) -> Result<String, domain::Invalid> {
+pub(super) fn note<const MAX: usize>(
+    raw: &str,
+    msg: &'static str,
+) -> Result<String, domain::Invalid> {
     let t = domain::FreeText::<MAX>::parse(raw)?;
     if t.as_str().trim().chars().count() < 3 {
         return Err(domain::Invalid(msg));
@@ -704,6 +707,8 @@ pub async fn history(
     let corrections = db::schedule::corrections(pool, game).await?;
     let players = db::schedule::game_players(pool, game).await?;
     let can_fix = admin.is_league() && matches!(g.status.as_str(), "live" | "final");
+    // Coaches ask the league for a fix instead (design §13m).
+    let can_ask = !admin.is_league() && matches!(g.status.as_str(), "live" | "final");
     Ok(Json(json!({
         "game": {
             "id": g.id,
@@ -722,6 +727,7 @@ pub async fn history(
         "baskets": baskets,
         "corrections": corrections,
         "can_fix": can_fix,
+        "can_ask": can_ask,
     }))
     .into_response())
 }
