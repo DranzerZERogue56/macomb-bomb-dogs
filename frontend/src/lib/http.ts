@@ -3,6 +3,7 @@
 // - Saves carry the form token (x-csrf-token) from GET /me, and an Idempotency-Key
 //   so a retry after a dropped connection can never save twice.
 import { API_URL } from './api.ts';
+import { setSignedIn } from './session.svelte.ts';
 
 export type FieldError = { field: string; message: string };
 
@@ -30,7 +31,7 @@ export function setCsrf(token: string | undefined | null): void {
 export async function logOut(): Promise<void> {
 	await api('POST', '/api/v1/session/end').catch(() => undefined);
 	csrf = '';
-	localStorage.removeItem('lba:signed-in');
+	setSignedIn(false);
 }
 
 type Options = {
@@ -125,9 +126,14 @@ export type Me = {
 /** Who is logged in, or null. */
 export async function loadMe(): Promise<Me | null> {
 	try {
-		return await api<Me>('GET', '/api/v1/me');
+		const me = await api<Me>('GET', '/api/v1/me');
+		setSignedIn(!me.two_step_needed);
+		return me;
 	} catch (e) {
-		if (e instanceof ApiError && e.status === 401) return null;
+		if (e instanceof ApiError && e.status === 401) {
+			setSignedIn(false);
+			return null;
+		}
 		throw e;
 	}
 }

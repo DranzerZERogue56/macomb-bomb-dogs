@@ -6,7 +6,10 @@
 	import Logo from '#lib/Logo.svelte';
 	import { brand } from '#lib/brand.ts';
 	import QuickMenu from '#lib/QuickMenu.svelte';
+	import { loadMe } from '#lib/http.ts';
+	import { readHint, session } from '#lib/session.svelte.ts';
 	import { onNavigate } from '$app/navigation';
+	import { onMount } from 'svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -16,6 +19,12 @@
 		{ label: 'Teams', href: '/teams' },
 		{ label: 'Shop', href: '/shop' }
 	];
+
+	// Profile button: the saved hint first, then ask the server once per visit.
+	onMount(() => {
+		readHint();
+		loadMe().catch(() => undefined);
+	});
 
 	// View transitions: cross-fade between pages where the browser supports it.
 	onNavigate((navigation) => {
@@ -50,6 +59,16 @@
 		</nav>
 		<QuickMenu />
 		<a class="btn btn-action header-cta" href="/signup">Register</a>
+		<a
+			class={['me-btn', session.signedIn && 'in']}
+			href={session.signedIn ? '/profile' : '/login'}
+			aria-label={session.signedIn ? 'Your profile' : 'Log in'}
+		>
+			<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"
+				><path fill="currentColor" d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5Z" /></svg
+			>
+			<span class="me-text">{session.signedIn ? 'Profile' : 'Log in'}</span>
+		</a>
 	</div>
 </header>
 
@@ -68,9 +87,55 @@
 </div>
 
 <style>
-	/* The court is positioned from the top of the page */
+	/* The court is positioned from the top of the page. The page is a column so
+	   the footer sits at the bottom of the screen even on short pages. */
 	:global(body) {
 		position: relative;
+		display: flex;
+		flex-direction: column;
+	}
+	.top,
+	main {
+		width: 100%;
+		box-sizing: border-box;
+	}
+	main {
+		flex: 1 0 auto;
+	}
+	.me-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		min-height: 44px;
+		min-width: 44px;
+		justify-content: center;
+		padding: 0 var(--space-3);
+		border-radius: 999px;
+		border: 1px solid rgb(220 160 78 / 0.55);
+		background: rgb(20 16 12 / 0.7);
+		color: var(--gold);
+		font-weight: 700;
+		text-decoration: none;
+	}
+	.me-btn.in {
+		background: var(--gold-surface);
+		border-color: var(--gold);
+		color: var(--ink);
+	}
+	.me-btn:hover {
+		filter: brightness(1.15);
+	}
+	@media (max-width: 40rem) {
+		.me-text {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+		.me-btn {
+			padding: 0;
+		}
 	}
 	.skip {
 		position: absolute;

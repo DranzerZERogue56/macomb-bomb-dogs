@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Logo from '#lib/Logo.svelte';
+	import Socials from '#lib/Socials.svelte';
 	import { brand } from '#lib/brand.ts';
 	import NextGame from '#lib/NextGame.svelte';
 	import TeamList from '#lib/TeamList.svelte';
@@ -7,31 +8,21 @@
 	import type { Team } from '#lib/TeamList.svelte';
 	import { cachedHome, loadHome, saveHome } from '#lib/api.ts';
 	import { fallbackTeams } from '#lib/teams.ts';
-	import { loadMe, logOut } from '#lib/http.ts';
-	import { onMount } from 'svelte';
+	import { logOut } from '#lib/http.ts';
+	import { session } from '#lib/session.svelte.ts';
 
 	let game: Game | null = $state(null);
 	let teams: Team[] = $state(fallbackTeams);
 	let loading = $state(false);
-	// Logged in: the front box shrinks to the logo and a "My profile" button.
-	// A saved hint shows the right box at once; the server check follows.
-	let signedIn = $state(false);
+	// Logged in: the front box shrinks to the logo, "My profile" and "Log out".
+	// The layout reads the saved hint and checks with the server.
+	let signedIn = $derived(session.signedIn);
 	let leaving = $state(false);
 	async function leave() {
 		leaving = true;
 		await logOut();
-		signedIn = false;
 		leaving = false;
 	}
-	onMount(() => {
-		signedIn = localStorage.getItem('lba:signed-in') === '1';
-		loadMe()
-			.then((me) => {
-				signedIn = !!me && !me.two_step_needed;
-				localStorage.setItem('lba:signed-in', signedIn ? '1' : '0');
-			})
-			.catch(() => undefined);
-	});
 
 	// Live data from the backend: last copy first, then a fresh one (stale-while-revalidate).
 	$effect(() => {
@@ -77,6 +68,7 @@
 	/>
 </svelte:head>
 
+<div class="hero-row">
 <section class={['board', 'glass', 'glass-hero', signedIn && 'compact']} aria-labelledby="league-name">
 	<h1 id="league-name">
 		{#if brand.logo}
@@ -101,6 +93,8 @@
 		<p class="new">New to the league? <a class="hit-slop" href="/signup">Create a player account</a></p>
 	{/if}
 </section>
+	<Socials />
+</div>
 
 <!-- Tablets and computers: the season sign-up call to action -->
 <a class="register-band" href="/signup">
@@ -130,8 +124,26 @@
 
 <style>
 	/* The scoreboard: the one bold element on the page (stays black: the "60") */
-	.board {
+	/* The LBA box with the Socials box to its right (below it on phones). */
+	.hero-row {
 		margin: var(--space-6) auto var(--space-7);
+		display: grid;
+		gap: var(--space-4);
+		justify-content: center;
+		grid-template-columns: minmax(0, 44rem);
+	}
+	@media (min-width: 56rem) {
+		.hero-row {
+			margin-top: var(--space-7);
+			grid-template-columns: minmax(0, 44rem) minmax(15rem, 20rem);
+			align-items: stretch;
+		}
+		.hero-row:has(.compact) {
+			grid-template-columns: minmax(0, 26rem) minmax(15rem, 20rem);
+		}
+	}
+	.board {
+		margin: 0;
 		max-width: 44rem;
 		text-align: center;
 		padding: var(--space-6) var(--space-5);
@@ -139,7 +151,6 @@
 	}
 	@media (min-width: 48rem) {
 		.board {
-			margin-top: var(--space-7);
 			padding: var(--space-7);
 		}
 	}

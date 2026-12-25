@@ -666,6 +666,15 @@ async fn players_answer_only_for_themselves_and_notes_stay_in_the_team() {
             .status,
         404
     );
+    // A player on the team can read notes but not send them.
+    let r = jordan
+        .post(&notes, &json!({ "body": "Players can't post" }))
+        .await;
+    assert!(
+        r.status == 401 || r.status == 403 || r.status == 404,
+        "{}",
+        r.status
+    );
     assert_eq!(coach.post(&notes, &json!({ "body": "" })).await.status, 422);
     assert_eq!(
         coach
