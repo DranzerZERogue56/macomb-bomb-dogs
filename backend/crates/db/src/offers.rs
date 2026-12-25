@@ -72,7 +72,7 @@ pub async fn add(
               o AS (INSERT INTO team_offers (id, program_id, team_id, person_id, jersey_number, position, note, offered_by)
                     SELECT $1, r.program_id, $2, r.person_id, $4, ($5::text)::player_position, $6, $7 FROM r
                     RETURNING program_id, person_id)
-         SELECT p.email, p.full_name, pr.name AS program_name,
+         SELECT p.email AS "email!", p.full_name, pr.name AS program_name,
                 p.date_of_birth > current_date - interval '18 years' AS "is_minor!"
          FROM o JOIN people p ON p.id = o.person_id JOIN programs pr ON pr.id = o.program_id"#,
         id.uuid(),
@@ -352,4 +352,90 @@ pub async fn team_name(
     sqlx::query_scalar!("SELECT name FROM teams WHERE id = $1", team)
         .fetch_optional(exec)
         .await
+}
+
+/// What happened when a coach added a signed-up player (design §13k).
+#[derive(Debug, Clone)]
+pub struct CoachAdded {
+    /// `"added"`, or `"waiting_for_guardian"` for a player under 18.
+    pub status: String,
+    pub offer: OfferId,
+    pub entry: Uuid,
+}
+
+/// The coach adds a signed-up free agent. The database checks the team, the
+/// sign-up, that they're not on a team, and that the number is free.
+pub async fn coach_add(
+    conn: &mut PgConnection,
+    team: TeamId,
+    registration: Uuid,
+    jersey: Option<i16>,
+    position: Option<&str>,
+    by: Uuid,
+) -> Result<CoachAdded, sqlx::Error> {
+    let offer = OfferId::new();
+    let entry = RosterEntryId::new().uuid();
+    let status = sqlx::query_scalar!(
+        r#"SELECT lba_coach_add($1, $2, $3, $4, $5, ($6::text)::player_position, $7) AS "status!""#,
+        team.uuid(),
+        registration,
+        offer.uuid(),
+        entry,
+        jersey,
+        position,
+        by,
+    )
+    .fetch_one(conn)
+    .await?;
+    Ok(CoachAdded {
+        status,
+        offer,
+        entry,
+    })
+}
+
+/// Who to tell that the coach added them.
+#[derive(Debug, Clone)]
+pub struct AddedPlayer {
+    pub email: String,
+    pub full_name: String,
+    pub program_name: String,
+}
+
+pub async fn added_player(
+    exec: impl PgExecutor<'_>,
+    registration: Uuid,
+) -> Result<Option<AddedPlayer>, sqlx::Error> {
+    sqlx::query_as!(
+        AddedPlayer,
+        r#"SELECT p.email AS "email!", p.full_name, pr.name AS program_name
+         FROM registrations r JOIN people p ON p.id = r.person_id JOIN programs pr ON pr.id = r.program_id
+         WHERE r.id = $1 AND p.email IS NOT NULL"#,
+        registration,
+    )
+    .fetch_optional(exec)
+    .await
+}
+
+/// The coach adds a walk-on by name; returns the new roster entry.
+pub async fn add_walk_on(
+    conn: &mut PgConnection,
+    team: TeamId,
+    program: Uuid,
+    name: &str,
+    jersey: Option<i16>,
+    position: Option<&str>,
+) -> Result<Uuid, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT lba_add_walk_on($1, $2, $3, $4, $5, $6, ($7::text)::player_position) AS "entry!""#,
+        team.uuid(),
+        program,
+        Uuid::now_v7(),
+        RosterEntryId::new().uuid(),
+        name,
+        jersey,
+        position,
+    )
+    .fetch_one(conn)
+    .await
 }

@@ -7,7 +7,7 @@
 	import type { Team } from '#lib/TeamList.svelte';
 	import { cachedHome, loadHome, saveHome } from '#lib/api.ts';
 	import { fallbackTeams } from '#lib/teams.ts';
-	import { loadMe } from '#lib/http.ts';
+	import { loadMe, logOut } from '#lib/http.ts';
 	import { onMount } from 'svelte';
 
 	let game: Game | null = $state(null);
@@ -16,6 +16,13 @@
 	// Logged in: the front box shrinks to the logo and a "My profile" button.
 	// A saved hint shows the right box at once; the server check follows.
 	let signedIn = $state(false);
+	let leaving = $state(false);
+	async function leave() {
+		leaving = true;
+		await logOut();
+		signedIn = false;
+		leaving = false;
+	}
 	onMount(() => {
 		signedIn = localStorage.getItem('lba:signed-in') === '1';
 		loadMe()
@@ -80,7 +87,10 @@
 		{/if}
 	</h1>
 	{#if signedIn}
-		<a class="btn btn-gold profile-btn" href="/profile">My profile</a>
+		<div class="signed-in">
+			<a class="btn btn-gold" href="/profile">My profile</a>
+			<button type="button" class="btn btn-quiet" onclick={leave} disabled={leaving}>{leaving ? 'Logging out…' : 'Log out'}</button>
+		</div>
 	{:else}
 		<p class="lede">Adult basketball. Sign up for the season, follow every game and back your team.</p>
 
@@ -143,9 +153,15 @@
 			padding: var(--space-5) var(--space-6);
 		}
 	}
-	.profile-btn {
+	.signed-in {
 		margin-top: var(--space-4);
-		min-width: 12rem;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: var(--space-2);
+	}
+	.signed-in .btn {
+		min-width: 10rem;
 	}
 	h1 {
 		display: grid;

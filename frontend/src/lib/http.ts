@@ -26,6 +26,13 @@ export function setCsrf(token: string | undefined | null): void {
 	if (token) csrf = token;
 }
 
+/** Ends the session on the server and forgets it here. */
+export async function logOut(): Promise<void> {
+	await api('POST', '/api/v1/session/end').catch(() => undefined);
+	csrf = '';
+	localStorage.removeItem('lba:signed-in');
+}
+
 type Options = {
 	/** Reuse the same key when retrying the same save. */
 	idempotencyKey?: string;

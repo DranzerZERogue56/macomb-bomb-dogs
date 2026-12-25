@@ -495,7 +495,7 @@ pub async fn team_emails(
              FROM games g
              JOIN roster_entries r ON r.program_id = g.program_id AND r.team_id IN (g.home_team_id, g.away_team_id)
              JOIN people p ON p.id = r.person_id
-             WHERE g.id = $1
+             WHERE g.id = $1 AND p.email IS NOT NULL -- walk-ons have no email
              UNION
              SELECT rg.email
              FROM games g

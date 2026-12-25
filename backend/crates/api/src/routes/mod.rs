@@ -100,6 +100,8 @@ pub fn router(state: AppState) -> Router {
         .route("/admin/teams/{id}", put(admin::update_team))
         .route("/admin/teams/{id}/roster", get(admin::roster))
         .route("/admin/teams/{id}/free-agents", get(offers::free_agents))
+        .route("/admin/teams/{id}/players", post(offers::add_player))
+        .route("/admin/teams/{id}/walk-ons", post(offers::add_walk_on))
         .route("/admin/teams/{id}/moves", get(moves::team_moves))
         .route(
             "/admin/teams/{id}/moves/{move_id}",

@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH r AS (SELECT program_id, person_id FROM registrations\n                    WHERE id = $3 AND status = 'confirmed' AND person_id IS NOT NULL),\n              o AS (INSERT INTO team_offers (id, program_id, team_id, person_id, jersey_number, position, note, offered_by)\n                    SELECT $1, r.program_id, $2, r.person_id, $4, ($5::text)::player_position, $6, $7 FROM r\n                    RETURNING program_id, person_id)\n         SELECT p.email AS \"email!\", p.full_name, pr.name AS program_name,\n                p.date_of_birth > current_date - interval '18 years' AS \"is_minor!\"\n         FROM o JOIN people p ON p.id = o.person_id JOIN programs pr ON pr.id = o.program_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "full_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "program_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "is_minor!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Int2",
+        "Text",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "4c4640db2b9ba4078fd6895fe9c4f1eddc1b82f5855b679cac56b3e5e732dbce"
+}

@@ -15,6 +15,36 @@
 	let file = $state<File | null>(null);
 	let alt = $state('');
 	let busy = $state(false);
+	let dragging = $state(false);
+	let fileInput: HTMLInputElement | undefined = $state();
+	// A small preview of the chosen photo, freed when it changes.
+	let preview = $state('');
+	$effect(() => {
+		if (!file) {
+			preview = '';
+			return;
+		}
+		const url = URL.createObjectURL(file);
+		preview = url;
+		return () => URL.revokeObjectURL(url);
+	});
+	const okTypes = ['image/jpeg', 'image/png', 'image/webp'];
+	function pick(f: File | null | undefined) {
+		error = null;
+		message = '';
+		if (!f) return;
+		if (!okTypes.includes(f.type)) {
+			error = new ApiError(415, 'bad_type', 'Please choose a JPEG, PNG or WebP photo.');
+			return;
+		}
+		file = f;
+	}
+	function drop(e: DragEvent) {
+		e.preventDefault();
+		dragging = false;
+		pick(e.dataTransfer?.files?.[0]);
+	}
+	const sizeText = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 	let message = $state('');
 	let error = $state<ApiError | null>(null);
 
@@ -48,6 +78,7 @@
 			alt = '';
 			file = null;
 			(e.target as HTMLFormElement).reset();
+			if (fileInput) fileInput.value = '';
 		} catch (err) {
 			error = explain(err);
 		} finally {
@@ -72,16 +103,58 @@
 </label>
 {#if message}<p class="notice good" role="status">{message}</p>{/if}
 {#if error}<p class="notice bad" role="alert">{error.fields[0]?.message ?? error.message}</p>{/if}
-<form class="add" onsubmit={upload}>
-	<h3>Add a photo</h3>
-	<div class="grid">
-		<label class="field">Photo (JPEG, PNG or WebP, up to 10 MB)
-			<input type="file" accept="image/jpeg,image/png,image/webp" required onchange={(e) => (file = (e.currentTarget as HTMLInputElement).files?.[0] ?? null)} />
-		</label>
-		<label class="field">Describe the photo <input bind:value={alt} maxlength="200" required placeholder="The team after the home opener" /></label>
+<form class="add upload" onsubmit={upload}>
+	<div class="upload-head">
+		<h3>Add a photo to {team?.name ?? 'this team'}</h3>
+		<p class="sub">It shows on the team page and in the gallery. We remove hidden details like location before saving.</p>
 	</div>
-	<p class="sub">The description is read aloud to people who can’t see the photo.</p>
-	<div class="form-actions"><button class="btn btn-action small" disabled={busy || !file}>{busy ? 'Uploading…' : 'Upload photo'}</button></div>
+
+	<section class="step" aria-labelledby="step-photo">
+		<h4 id="step-photo"><span class="num" aria-hidden="true">1</span> Choose the photo</h4>
+		<input
+			bind:this={fileInput}
+			id="photo-file"
+			class="visually-hidden"
+			type="file"
+			accept="image/jpeg,image/png,image/webp"
+			onchange={(e) => pick((e.currentTarget as HTMLInputElement).files?.[0])}
+		/>
+		<label
+			for="photo-file"
+			class={['drop', dragging && 'over', file && 'chosen']}
+			ondragover={(e) => {
+				e.preventDefault();
+				dragging = true;
+			}}
+			ondragleave={() => (dragging = false)}
+			ondrop={drop}
+		>
+			{#if file && preview}
+				<img src={preview} alt="" />
+				<span class="drop-text">
+					<strong>{file.name}</strong>
+					<span class="sub">{sizeText(file.size)}</span>
+					<span class="btn btn-quiet small">Choose a different photo</span>
+				</span>
+			{:else}
+				<svg viewBox="0 0 24 24" width="36" height="36" aria-hidden="true"><path fill="currentColor" d="M19 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Zm0 12H5l3.5-4.5 2.5 3 3.5-4.5L19 17ZM8.5 10A1.5 1.5 0 1 0 8.5 7a1.5 1.5 0 0 0 0 3Z" /></svg>
+				<span class="drop-text">
+					<span class="btn btn-gold small">Choose a photo</span>
+					<span class="sub">or drag one here. JPEG, PNG or WebP, up to 10 MB.</span>
+				</span>
+			{/if}
+		</label>
+	</section>
+
+	<section class="step" aria-labelledby="step-describe">
+		<h4 id="step-describe"><span class="num" aria-hidden="true">2</span> Describe the photo</h4>
+		<p class="sub">A short sentence about what’s in it. It’s read aloud to people who can’t see the photo, and shows as the caption in the gallery.</p>
+		<label class="visually-hidden" for="photo-alt">Describe the photo</label>
+		<input id="photo-alt" bind:value={alt} maxlength="200" required placeholder="The team after the home opener" />
+		<span class="sub count" aria-live="polite">{alt.length} / 200</span>
+	</section>
+
+	<div class="form-actions"><button class="btn btn-action" disabled={busy || !file || !alt.trim()}>{busy ? 'Uploading…' : 'Upload photo'}</button></div>
 </form>
 <ul class="photos">
 	{#each photos as p (p.id)}
@@ -93,6 +166,104 @@
 </ul>
 
 <style>
+	.upload {
+		gap: var(--space-4);
+	}
+	.upload-head {
+		display: grid;
+		gap: var(--space-1);
+	}
+	.step {
+		display: grid;
+		gap: var(--space-2);
+		padding: var(--space-3);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-panel);
+		background: rgb(0 0 0 / 0.25);
+	}
+	h4 {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		font-size: var(--step-0);
+		color: var(--chalk);
+	}
+	.num {
+		display: inline-grid;
+		place-items: center;
+		width: 1.75rem;
+		height: 1.75rem;
+		border-radius: 50%;
+		background: var(--gold);
+		color: #000;
+		font-weight: 800;
+		font-size: var(--step--1);
+	}
+	.drop {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-2);
+		min-height: 10rem;
+		padding: var(--space-4);
+		border: 2px dashed var(--gold);
+		border-radius: 12px;
+		color: var(--gold);
+		text-align: center;
+		cursor: pointer;
+		transition: background-color 0.15s ease-out;
+	}
+	.drop:hover,
+	.drop.over,
+	:global(#photo-file:focus-visible) + .drop {
+		background: rgb(220 160 78 / 0.12);
+	}
+	:global(#photo-file:focus-visible) + .drop {
+		outline: 3px solid var(--gold);
+		outline-offset: 2px;
+	}
+	.drop.chosen {
+		flex-direction: row;
+		justify-content: flex-start;
+		text-align: left;
+		border-style: solid;
+		min-height: 0;
+	}
+	.drop img {
+		width: 6rem;
+		height: 6rem;
+		object-fit: cover;
+		border-radius: 8px;
+		flex: none;
+	}
+	.drop-text {
+		display: grid;
+		gap: var(--space-1);
+		justify-items: center;
+		color: var(--chalk);
+		min-width: 0;
+	}
+	.drop.chosen .drop-text {
+		justify-items: start;
+	}
+	.drop-text strong {
+		overflow-wrap: anywhere;
+	}
+	.drop .btn {
+		pointer-events: none;
+	}
+	#photo-alt {
+		min-height: 44px;
+	}
+	.count {
+		justify-self: end;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.drop {
+			transition: none;
+		}
+	}
 	.photos {
 		list-style: none;
 		padding: 0;

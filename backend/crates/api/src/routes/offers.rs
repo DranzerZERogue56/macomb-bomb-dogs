@@ -17,6 +17,7 @@ use axum::body::Bytes;
 use axum::extract::{Path, RawQuery, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use domain::PersonName;
 use domain::game::Position;
 use domain::ids::{OfferId, TeamId};
 use serde::Deserialize;
@@ -152,6 +153,181 @@ pub async fn add_offer(
     .await?;
     tx.commit().await?;
     Ok((StatusCode::CREATED, Json(json!({ "id": made.id }))).into_response())
+}
+
+fn add_error(e: sqlx::Error) -> AppError {
+    if let sqlx::Error::Database(d) = &e {
+        match d.code().as_deref() {
+            Some("23505") => {
+                return AppError::field("jersey_number", "That number is taken on this team.");
+            }
+            Some("23514") => {
+                return AppError::Conflict("That player is already on a team this season.");
+            }
+            Some("P0002") => return AppError::NotFound("That player hasn't finished signing up."),
+            Some("42501") => return AppError::NotFound("Not found."),
+            _ => {}
+        }
+    }
+    e.into()
+}
+
+fn check_number(c: &mut Checker, n: Option<i16>) {
+    if let Some(n) = n {
+        c.check(
+            "jersey_number",
+            in_range(n, 0, 99, "Jersey numbers go from 0 to 99."),
+        );
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AddPlayerIn {
+    registration_id: Uuid,
+    #[serde(default)]
+    jersey_number: Option<i16>,
+    #[serde(default)]
+    position: Option<Position>,
+}
+
+/// `POST /api/v1/admin/teams/{id}/players`: the coach adds a signed-up free
+/// agent. Adults join at once and get an email; for a player under 18 the
+/// parent or guardian on record is asked to approve (design §13k).
+pub async fn add_player(
+    State(state): State<AppState>,
+    admin: Admin,
+    Path(team): Path<Uuid>,
+    body: Bytes,
+) -> Result<Response, AppError> {
+    admin.require_team(team)?;
+    let input: AddPlayerIn = parse_json(&body)?;
+    let mut c = Checker::default();
+    check_number(&mut c, input.jersey_number);
+    c.finish()?;
+    let mut tx = db::admin::begin(&state.pools.write, &admin.scope()).await?;
+    let made = db::offers::coach_add(
+        &mut tx,
+        TeamId::from_uuid(team),
+        input.registration_id,
+        input.jersey_number,
+        input.position.map(Position::as_db),
+        admin.session.account().uuid(),
+    )
+    .await
+    .map_err(add_error)?;
+    let waiting = made.status == "waiting_for_guardian";
+    if waiting {
+        db::jobs::enqueue(
+            &mut tx,
+            db::jobs::NOTIFY_OFFER_GUARDIAN,
+            &json!({ "offer_id": made.offer, "coach_added": true }),
+        )
+        .await?;
+    } else {
+        let team_name = db::offers::team_name(&mut *tx, team)
+            .await?
+            .ok_or(AppError::NotFound("Not found."))?;
+        if let Some(p) = db::offers::added_player(&mut *tx, input.registration_id).await? {
+            db::jobs::enqueue(
+                &mut tx,
+                db::jobs::NOTIFY_ADDED,
+                &json!({ "email": p.email, "full_name": p.full_name, "team": team_name, "program": p.program_name }),
+            )
+            .await?;
+        }
+    }
+    db::audit::record(
+        &mut tx,
+        &admin.actor(),
+        if waiting {
+            "roster.coach_added_waiting"
+        } else {
+            "roster.coach_added"
+        },
+        "team_offer",
+        made.offer.uuid(),
+        &["team_id", "person_id", "jersey_number", "position"],
+        &rid(),
+    )
+    .await?;
+    tx.commit().await?;
+    Ok((
+        StatusCode::CREATED,
+        Json(json!({
+            "status": made.status,
+            "roster_entry_id": if waiting { None } else { Some(made.entry) },
+        })),
+    )
+        .into_response())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WalkOnIn {
+    program_id: Uuid,
+    full_name: String,
+    /// The coach confirms the player is 18 or older.
+    adult: bool,
+    #[serde(default)]
+    jersey_number: Option<i16>,
+    #[serde(default)]
+    position: Option<Position>,
+}
+
+/// `POST /api/v1/admin/teams/{id}/walk-ons`: the coach adds someone who
+/// never signed up, by name. Adults only; no email, no account (design §13k).
+pub async fn add_walk_on(
+    State(state): State<AppState>,
+    admin: Admin,
+    Path(team): Path<Uuid>,
+    body: Bytes,
+) -> Result<Response, AppError> {
+    admin.require_team(team)?;
+    let input: WalkOnIn = parse_json(&body)?;
+    let mut c = Checker::default();
+    let name = c.check("full_name", PersonName::parse(&input.full_name));
+    if !input.adult {
+        c.fail(
+            "adult",
+            "Players under 18 need to sign up with a parent or guardian.",
+        );
+    }
+    check_number(&mut c, input.jersey_number);
+    c.finish()?;
+    let name = name.ok_or(AppError::field("full_name", "Please enter a name."))?;
+    let mut tx = db::admin::begin(&state.pools.write, &admin.scope()).await?;
+    let entry = db::offers::add_walk_on(
+        &mut tx,
+        TeamId::from_uuid(team),
+        input.program_id,
+        name.as_str(),
+        input.jersey_number,
+        input.position.map(Position::as_db),
+    )
+    .await
+    .map_err(|e| match &e {
+        sqlx::Error::Database(d) if d.code().as_deref() == Some("P0002") => {
+            AppError::NotFound("That season wasn't found.")
+        }
+        _ => add_error(e),
+    })?;
+    db::audit::record(
+        &mut tx,
+        &admin.actor(),
+        "roster.walk_on_added",
+        "roster_entry",
+        entry,
+        &["team_id", "full_name", "jersey_number", "position"],
+        &rid(),
+    )
+    .await?;
+    tx.commit().await?;
+    Ok((
+        StatusCode::CREATED,
+        Json(json!({ "roster_entry_id": entry })),
+    )
+        .into_response())
 }
 
 /// `POST /api/v1/admin/offers/{id}/withdraw`: takes back an open offer.

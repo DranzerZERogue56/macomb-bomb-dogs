@@ -1,7 +1,9 @@
 <script lang="ts">
-	// Rosters. Players join only by accepting an offer: pick someone from the
-	// free agent pool, send an offer, and they say yes or no on their account
-	// page. Contact details show once they're on your team.
+	// Rosters. From the free agent pool, a coach can send an offer (the player
+	// says yes or no) or add the player straight away (players under 18 still
+	// need their parent or guardian to approve). A walk-on who never signed up
+	// can be added by name. Contact details show once they're on your team.
+	// Design §13f, §13k.
 	import { api, type ApiError } from '#lib/http.ts';
 	import { explain, firstSeason, type Overview } from './shared.svelte.ts';
 	import { untrack } from 'svelte';
@@ -11,8 +13,9 @@
 	type Player = {
 		id: string;
 		full_name: string;
-		email: string;
-		phone: string;
+		email: string | null;
+		phone: string | null;
+		walk_on: boolean;
 		jersey_number: number | null;
 		position: string | null;
 		height_in: number | null;
@@ -29,6 +32,10 @@
 		['center', 'Center']
 	];
 	const positionName = (v: string | null) => positions.find(([k]) => k === v)?.[1] ?? '';
+	// Coach adds go through an offer with this note (design §13k).
+	const coachAdded = (o: Offer) => o.note === 'Added by the coach.';
+	const offerStatus = (o: Offer) =>
+		coachAdded(o) ? ({ pending: 'Added by you: waiting for their parent or guardian', accepted: 'Added by you', declined: 'Added by you: parent or guardian said no', withdrawn: 'Added by you, then taken back' }[o.status] ?? o.status) : (statusName[o.status] ?? o.status);
 	const statusName: Record<string, string> = { pending: 'Waiting for an answer', accepted: 'Said yes', declined: 'Said no', withdrawn: 'Taken back' };
 
 	/** 74 → "6' 2"" */
@@ -46,6 +53,15 @@
 	type Draft = { num: string; pos: string; note: string };
 	let draft = $state<Record<string, Draft>>({});
 	let open = $state<string | null>(null);
+	// Is the open form an offer or a straight add?
+	let mode = $state<'offer' | 'add'>('offer');
+	function openForm(a: Agent, m: 'offer' | 'add') {
+		open = a.registration_id;
+		mode = m;
+	}
+	// The walk-on form.
+	let walk = $state({ name: '', num: '', pos: '', adult: false });
+	let walkBusy = $state(false);
 
 	let teamId = $state(untrack(() => overview.teams[0]?.id ?? ''));
 	let programId = $state(untrack(() => firstSeason(overview.programs)));
@@ -136,7 +152,7 @@
 		error = null;
 		try {
 			await api('DELETE', `/api/v1/admin/roster/${p.id}`);
-			message = `${p.full_name} removed. They're back in the free agent pool.`;
+			message = p.walk_on ? `${p.full_name} removed.` : `${p.full_name} removed. They're back in the free agent pool.`;
 			await load();
 		} catch (e) {
 			error = explain(e);
@@ -158,6 +174,50 @@
 			message = `Offer sent to ${a.full_name}. They'll join once they say yes.`;
 		} catch (e) {
 			error = explain(e);
+		}
+	}
+
+	async function addNow(a: Agent) {
+		error = null;
+		const d = draft[a.registration_id];
+		if (!confirm(a.is_minor ? `Add ${a.full_name}? They're under 18, so they join once their parent or guardian approves.` : `Add ${a.full_name} to the team now?`)) return;
+		try {
+			const r = await api<{ status: string }>('POST', `/api/v1/admin/teams/${teamId}/players`, {
+				registration_id: a.registration_id,
+				jersey_number: d.num.trim() ? Number(d.num) : null,
+				position: d.pos || null
+			});
+			open = null;
+			await load();
+			message =
+				r.status === 'added'
+					? `${a.full_name} is on the team. We've emailed them.`
+					: `We've asked ${a.full_name}'s parent or guardian to approve. They join once they say yes.`;
+		} catch (e) {
+			error = explain(e);
+		}
+	}
+
+	async function addWalkOn(e: SubmitEvent) {
+		e.preventDefault();
+		error = null;
+		walkBusy = true;
+		try {
+			await api('POST', `/api/v1/admin/teams/${teamId}/walk-ons`, {
+				program_id: programId,
+				full_name: walk.name,
+				adult: walk.adult,
+				jersey_number: walk.num.trim() ? Number(walk.num) : null,
+				position: walk.pos || null
+			});
+			const name = walk.name.trim();
+			walk = { name: '', num: '', pos: '', adult: false };
+			await load();
+			message = `${name} is on the team.`;
+		} catch (err) {
+			error = explain(err);
+		} finally {
+			walkBusy = false;
 		}
 	}
 
@@ -222,12 +282,32 @@
 	<div class="skeleton" style="height: 5rem"></div>
 {:else}
 	<h3>On the team ({players.length})</h3>
-	{#if !players.length}<p>No players yet. Send an offer to someone in the free agent pool below.</p>{/if}
+	{#if !players.length}<p>No players yet. Add someone from the free agent pool below, or add a walk-on.</p>{/if}
 	<ul class="rows">
 		{#each players as p (p.id)}
 			{@render playerRow(p, edit[p.id])}
 		{/each}
 	</ul>
+
+	<details class="walk-on">
+		<summary>Add a walk-on</summary>
+		<p class="sub">For a player who hasn't signed up on the website. They won't get emails or have an account. Players under 18 need to sign up with a parent or guardian instead.</p>
+		<form onsubmit={addWalkOn}>
+			<label class="field">Player's full name <input bind:value={walk.name} maxlength="80" autocomplete="off" required /></label>
+			<div class="edits">
+				<label class="jersey">Jersey <input inputmode="numeric" maxlength="2" bind:value={walk.num} aria-label="Walk-on jersey number" /></label>
+				<label class="jersey">Position
+					<select bind:value={walk.pos} aria-label="Walk-on position">
+						{#each positions as [v, label] (v)}<option value={v}>{label}</option>{/each}
+					</select>
+				</label>
+			</div>
+			<label class="check"><input type="checkbox" bind:checked={walk.adult} /> This player is 18 or older</label>
+			<div class="buttons">
+				<button class="btn btn-action small" type="submit" disabled={walkBusy || !walk.name.trim() || !walk.adult}>{walkBusy ? 'Adding…' : 'Add walk-on'}</button>
+			</div>
+		</form>
+	</details>
 
 	{#if moves.length}
 		<h3>Move requests</h3>
@@ -261,7 +341,7 @@
 					<div>
 						<strong>{o.full_name}</strong>
 						<span class="sub">
-							{statusName[o.status] ?? o.status}{o.jersey_number !== null ? `, #${o.jersey_number}` : ''}{o.position ? `, ${positionName(o.position)}` : ''}
+							{offerStatus(o)}{o.jersey_number !== null ? `, #${o.jersey_number}` : ''}{o.position ? `, ${positionName(o.position)}` : ''}
 						</span>
 					</div>
 					{#if o.status === 'pending'}<button class="btn btn-quiet small" onclick={() => withdraw(o)}>Take back</button>{/if}
@@ -271,7 +351,7 @@
 	{/if}
 
 	<h3>Free agent pool ({agents.length})</h3>
-	<p class="sub">Everyone signed up for this season who isn't on a team. They join once they accept your offer.</p>
+	<p class="sub">Everyone signed up for this season who isn't on a team. Make an offer and they choose, or add them straight away and we'll email them. Players under 18 join once their parent or guardian approves.</p>
 	{#if !agents.length}<p>Everyone who finished signing up is on a team.</p>{/if}
 	<ul class="rows">
 		{#each agents as a (a.registration_id)}
@@ -287,7 +367,10 @@
 				{:else if open === a.registration_id}
 					{@render offerForm(a, draft[a.registration_id])}
 				{:else}
-					<button class="btn btn-gold small" onclick={() => (open = a.registration_id)}>Make an offer</button>
+					<div class="buttons">
+						<button class="btn btn-gold small" onclick={() => openForm(a, 'add')}>Add to team</button>
+						<button class="btn btn-quiet small" onclick={() => openForm(a, 'offer')}>Make an offer</button>
+					</div>
 				{/if}
 			</li>
 		{/each}
@@ -295,18 +378,20 @@
 {/if}
 
 {#snippet offerForm(a: Agent, d: Draft)}
-	<form class="offer" onsubmit={(e) => { e.preventDefault(); sendOffer(a); }}>
+	<form class="offer" onsubmit={(e) => { e.preventDefault(); if (mode === 'add') addNow(a); else sendOffer(a); }}>
 		<label class="jersey">Jersey <input inputmode="numeric" maxlength="2" bind:value={d.num} aria-label="Jersey number to offer {a.full_name}" /></label>
 		<label class="jersey">Position
 			<select bind:value={d.pos} aria-label="Position to offer {a.full_name}">
 				{#each positions as [v, label] (v)}<option value={v}>{label}</option>{/each}
 			</select>
 		</label>
-		<label class="field note">A short note (optional)
-			<input maxlength="300" bind:value={d.note} placeholder="We'd love you at guard." />
-		</label>
+		{#if mode === 'offer'}
+			<label class="field note">A short note (optional)
+				<input maxlength="300" bind:value={d.note} placeholder="We'd love you at guard." />
+			</label>
+		{/if}
 		<div class="buttons">
-			<button class="btn btn-action small" type="submit">Send offer</button>
+			<button class="btn btn-action small" type="submit">{mode === 'add' ? (a.is_minor ? 'Ask parent to approve' : 'Add now') : 'Send offer'}</button>
 			<button class="btn btn-quiet small" type="button" onclick={() => (open = null)}>Cancel</button>
 		</div>
 	</form>
@@ -316,7 +401,11 @@
 	<li class="row player">
 		<div>
 			<strong>{p.jersey_number !== null ? `#${p.jersey_number} ` : ''}{p.full_name}</strong>
-			<span class="sub"><a href="mailto:{p.email}">{p.email}</a>, <a href="tel:{p.phone}">{p.phone}</a></span>
+			{#if p.walk_on || !p.email}
+				<span class="sub">Walk-on, no contact details</span>
+			{:else}
+				<span class="sub"><a href="mailto:{p.email}">{p.email}</a>, <a href="tel:{p.phone}">{p.phone}</a></span>
+			{/if}
 			{#if p.height_in !== null || p.weight_lb !== null}<span class="sub">{sizeLabel(p.height_in, p.weight_lb)}</span>{/if}
 		</div>
 		<div class="edits">
@@ -373,6 +462,34 @@
 	}
 	.jersey select {
 		min-height: 44px;
+	}
+	.walk-on {
+		border: 1px solid var(--line);
+		border-radius: var(--radius-panel);
+		padding: var(--space-2) var(--space-3);
+	}
+	.walk-on summary {
+		min-height: 44px;
+		display: flex;
+		align-items: center;
+		font-weight: 700;
+		color: var(--gold);
+		cursor: pointer;
+	}
+	.walk-on form {
+		display: grid;
+		gap: var(--space-3);
+		margin-top: var(--space-2);
+	}
+	.check {
+		display: flex;
+		gap: var(--space-2);
+		align-items: center;
+		min-height: 44px;
+	}
+	.check input {
+		width: 1.25rem;
+		height: 1.25rem;
 	}
 	.tag {
 		font-size: var(--step--1);
