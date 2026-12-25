@@ -491,8 +491,10 @@ pub async fn my_body(
 ) -> Result<Response, AppError> {
     let body = db::offers::my_body(&state.pools.write, s.account().uuid()).await?;
     Ok(Json(match body {
-        Some(b) => json!({ "player": true, "height_in": b.height_in, "weight_lb": b.weight_lb }),
-        None => json!({ "player": false, "height_in": null, "weight_lb": null }),
+        Some(b) => {
+            json!({ "player": true, "height_in": b.height_in, "weight_lb": b.weight_lb, "phone": b.phone })
+        }
+        None => json!({ "player": false, "height_in": null, "weight_lb": null, "phone": null }),
     })
     .into_response())
 }

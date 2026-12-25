@@ -3,7 +3,7 @@
 	// stats, games ("are you in?" and results), the manager's team notes,
 	// team offers (with history), offers to approve for a child under 18,
 	// and height and weight.
-	import { api, ApiError, loadMe, logOut } from '#lib/http.ts';
+	import { api, ApiError, botToken, loadMe, logOut } from '#lib/http.ts';
 	import { gameHref, perGame, positionName, shortDay, teamHref, timeOf, type Line, type ScheduleGame } from '#lib/games.ts';
 	import { ordinal, recordText } from '#lib/standings.ts';
 	import { logoFor } from '#lib/teams.ts';
@@ -45,7 +45,29 @@
 		status: string;
 		player_said_yes: boolean;
 	};
-	type BodyReply = { player: boolean; height_in: number | null; weight_lb: number | null };
+	type BodyReply = { player: boolean; height_in: number | null; weight_lb: number | null; phone?: string | null };
+	// Personal details shown only to the player.
+	let email = $state('');
+	let phone = $state<string | null>(null);
+	let resetBusy = $state(false);
+	let resetMsg = $state('');
+	let resetError = $state('');
+	/** +13095550141 → (309) 555-0141 */
+	const phoneText = (p: string) => (/^\+1\d{10}$/.test(p) ? `(${p.slice(2, 5)}) ${p.slice(5, 8)}-${p.slice(8)}` : p);
+	async function sendReset() {
+		if (!email) return;
+		resetBusy = true;
+		resetMsg = '';
+		resetError = '';
+		try {
+			await api('POST', '/api/v1/accounts/password-reset', { email, turnstile_token: botToken() });
+			resetMsg = `We've sent a link to ${email}. Open it to choose a new password.`;
+		} catch (e) {
+			resetError = (e as ApiError).message;
+		} finally {
+			resetBusy = false;
+		}
+	}
 	// Asking to leave the team or move to another one (design §13i).
 	type Move = {
 		id: string;
@@ -106,6 +128,7 @@
 
 	function showBody(b: BodyReply) {
 		isPlayer = b.player;
+		phone = b.phone ?? null;
 		ft = b.height_in === null ? '' : String(Math.floor(b.height_in / 12));
 		inch = b.height_in === null ? '' : String(b.height_in % 12);
 		lb = b.weight_lb?.toString() ?? '';
@@ -202,6 +225,7 @@
 	onMount(async () => {
 		const me = await loadMe().catch(() => null);
 		if (!me || me.two_step_needed) return goto('/login');
+		email = me.email;
 		const [b] = await Promise.all([
 			api<BodyReply>('GET', '/api/v1/me/body', undefined, { noCache: true }).catch(() => ({ player: false, height_in: null, weight_lb: null })),
 			loadOffers(),
@@ -502,6 +526,28 @@
 			</section>
 		{/if}
 
+		<section class="panel glass" aria-labelledby="details">
+			<h2 id="details">Your details</h2>
+			<p class="sub">Only you and your team’s coaches see your email and phone.</p>
+			<dl class="details">
+				<div><dt>Email</dt><dd>{email}</dd></div>
+				<div><dt>Phone</dt><dd>{phone ? phoneText(phone) : 'Not on file'}</dd></div>
+				<div><dt>Position</dt><dd>{mine?.position ? (positionName[mine.position] ?? mine.position) : page ? 'Not set yet. Your coach sets this.' : 'Not on a team yet'}</dd></div>
+				<div><dt>Jersey</dt><dd>{mine?.number !== null && mine?.number !== undefined ? `#${mine.number}` : page ? 'Not set yet' : 'Not on a team yet'}</dd></div>
+			</dl>
+			<p class="sub">To change your email or phone, <a href="/contact">contact the league</a>.</p>
+
+			<div class="password">
+				<div>
+					<h3>Password</h3>
+					<p class="sub">We’ll email you a link to choose a new one.</p>
+				</div>
+				<button type="button" class="btn btn-gold" onclick={sendReset} disabled={resetBusy || !email}>{resetBusy ? 'Sending…' : 'Reset password'}</button>
+			</div>
+			{#if resetMsg}<p class="notice good" role="status">{resetMsg}</p>{/if}
+			{#if resetError}<p class="notice bad" role="alert">{resetError}</p>{/if}
+		</section>
+
 		{#if isPlayer}
 			<section class="panel glass" aria-labelledby="body">
 				<h2 id="body">Your height and weight</h2>
@@ -540,6 +586,12 @@
 		padding: var(--card-pad);
 		border-radius: var(--radius-panel);
 		border-left: 4px solid var(--team);
+	}
+	/* Space under the name so its descenders (the "y" in "Your profile") clear the line below. */
+	.head > div {
+		display: grid;
+		gap: var(--space-2);
+		min-width: 0;
 	}
 	.head img {
 		border-radius: 50%;
@@ -707,6 +759,44 @@
 			width: 64px;
 			height: 64px;
 		}
+	}
+	.details {
+		display: grid;
+		gap: 0;
+		margin: 0;
+	}
+	.details div {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: var(--space-1) var(--space-3);
+		padding: var(--space-2) 0;
+		border-bottom: 1px solid var(--line);
+	}
+	.details dt {
+		color: var(--muted);
+	}
+	.details dd {
+		margin: 0;
+		font-weight: 600;
+		overflow-wrap: anywhere;
+		text-align: right;
+	}
+	.password {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+		padding-top: var(--space-2);
+	}
+	.password > div {
+		display: grid;
+		gap: var(--space-1);
+	}
+	.password h3 {
+		font-size: var(--step-0);
+		color: var(--chalk);
 	}
 	.leave-row {
 		display: flex;
