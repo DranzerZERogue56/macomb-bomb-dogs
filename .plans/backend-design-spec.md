@@ -827,6 +827,14 @@ Plan: `.plans/league-engagement-spec.md`, phase A.
 - **Endpoints.** `GET /api/v1/announcements[?team=slug]` (public), `GET/POST /api/v1/admin/announcements`, `DELETE /api/v1/admin/announcements/{id}`. Posting and taking down are written to the audit log.
 - **Tests.** `tests/announcements.rs`: who can post where, opted-in emails only, the stop link, public lists, take-down, and the database refusing edits and deletes.
 
+## 13t. Your next game, "I'm here" check-in, spots-left bar (built 2026-12-25)
+
+- `GET /api/v1/me/next-game` (logged in; guests get 401): the player's live game, or else their next one. A game due in the last 3 hours that nobody started still counts. It returns the time, gym, teams, live score and quarter, the player's answer and note, their team's in/out counts, whether they can still answer, and whether "I'm here" is open.
+- **Check-in** (`game_checkins`): opens 60 minutes before tip-off and closes when the game ends. If nobody marks it finished, it closes 3 hours after the start time. Players on either roster only. Someone on neither team gets "not found"; a player outside the window gets a plain "opens an hour before tip-off" message. A second tap keeps the first time. The database checks the same window (`lba_checkin_open`), and check-ins can't be changed or removed.
+- `POST /api/v1/games/{id}/checkin`. The scorebook lists `arrived` roster entries, shown as "Arrived" next to the name.
+- Pages: home shows "Your next game" first for logged-in players (In / Out with note, Maps link, add to calendar, "I'm here"; LIVE with the rolling score during a game; refreshes every 15 seconds when the game is close or live). The game page shows "I'm here" for a player in that game. Events show a fill bar of spots taken (`capacity` added to `GET /api/v1/programs`).
+- Tests: `tests/checkin.rs` covers the window edges (61/59 minutes before, 179/181 minutes after, final), live games coming first, double taps, scorebook marks, other teams, and the database rules.
+
 ## 14. Decisions
 
 **Made by Ben, 2026-12-21:**

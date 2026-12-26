@@ -445,7 +445,7 @@
 							<span class="answer">
 								<button class={['btn', g.mine === 'in' ? 'btn-gold' : 'btn-quiet']} aria-pressed={g.mine === 'in'} disabled={busy === g.id} onclick={() => say(g, 'in')}>I’m in</button>
 								<button class={['btn', g.mine === 'out' ? 'btn-gold' : 'btn-quiet']} aria-pressed={g.mine === 'out'} disabled={busy === g.id} onclick={() => say(g, 'out')}>I’m out</button>
-								<label class="note-in">
+								<label class="note-in field">
 									<span class="visually-hidden">Note with your answer</span>
 									<input value={answerNote[g.id] ?? g.my_note ?? ''} oninput={(e) => (answerNote[g.id] = e.currentTarget.value)} maxlength="80" placeholder="Add a note (optional)" />
 								</label>

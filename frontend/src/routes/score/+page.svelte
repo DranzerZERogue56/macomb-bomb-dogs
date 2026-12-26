@@ -8,7 +8,7 @@
 	import { onMount } from 'svelte';
 
 	type Basket = { id: string; side: 'home' | 'away'; name: string | null; number: number | null; points: number; period_label: string; void: boolean };
-	type Book = { game: GameHead; can_reopen: boolean; home_roster: Line[]; away_roster: Line[]; baskets: Basket[] };
+	type Book = { game: GameHead; can_reopen: boolean; home_roster: Line[]; away_roster: Line[]; baskets: Basket[]; arrived: string[] };
 	type Pending = { body: { side: 'home' | 'away'; roster_id: string | null; points: number }; key: string; label: string };
 
 	let id = $state('');
@@ -174,7 +174,7 @@
 					<span class="num tabular">{p ? (p.number ?? '–') : 'T'}</span>
 					<span class="who">
 						<span class="pname">{p ? p.name : 'Team'}</span>
-						<span class="sub">{p ? `${p.points} pts` : 'not one player'}</span>
+						<span class="sub">{p ? `${p.points} pts` : 'not one player'}{#if p && book?.arrived.includes(p.roster_id)}<span class="arrived">Arrived</span>{/if}</span>
 					</span>
 					<span class="taps">
 						{#each [1, 2, 3] as n (n)}
@@ -188,6 +188,14 @@
 {/snippet}
 
 <style>
+	.arrived {
+		margin-left: var(--space-1);
+		padding: 0 6px;
+		border-radius: 6px;
+		background: var(--gold);
+		color: #000;
+		font-weight: 700;
+	}
 	.page {
 		margin-top: var(--space-4);
 		display: grid;

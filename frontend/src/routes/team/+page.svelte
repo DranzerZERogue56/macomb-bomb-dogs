@@ -212,7 +212,7 @@
 								{#if inside.me}
 									<button class={['btn', 'small', g.mine === 'in' ? 'btn-gold' : 'btn-quiet']} aria-pressed={g.mine === 'in'} disabled={saving === g.id} onclick={() => answer(g, 'in')}>I’m in</button>
 									<button class={['btn', 'small', g.mine === 'out' ? 'btn-gold' : 'btn-quiet']} aria-pressed={g.mine === 'out'} disabled={saving === g.id} onclick={() => answer(g, 'out')}>I’m out</button>
-									<label class="note-in">
+									<label class="note-in field">
 										<span class="visually-hidden">Note with your answer</span>
 										<input value={answerNote[g.id] ?? g.my_note ?? ''} oninput={(e) => (answerNote[g.id] = e.currentTarget.value)} maxlength="80" placeholder="Add a note (optional)" />
 									</label>

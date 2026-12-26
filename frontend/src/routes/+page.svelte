@@ -8,9 +8,10 @@
 	import type { Team } from '#lib/TeamList.svelte';
 	import { cachedHome, loadHome, saveHome } from '#lib/api.ts';
 	import { fallbackTeams } from '#lib/teams.ts';
-	import { logOut } from '#lib/http.ts';
+	import { api, logOut } from '#lib/http.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import News from '#lib/News.svelte';
+	import MyNextGame, { type MyGame } from '#lib/MyNextGame.svelte';
 	import { loadNews, type Post } from '#lib/news.ts';
 
 	let game: Game | null = $state(null);
@@ -52,6 +53,18 @@
 			});
 		return () => ctrl.abort();
 	});
+	// Logged-in players: their own next game, first.
+	let mine = $state<MyGame | null>(null);
+	$effect(() => {
+		if (!signedIn) {
+			mine = null;
+			return;
+		}
+		api<{ game: MyGame | null }>('GET', '/api/v1/me/next-game', undefined, { noCache: true })
+			.then((r) => (mine = r.game))
+			.catch(() => (mine = null));
+	});
+
 	// League news: only shown when there is some.
 	let news = $state<Post[]>([]);
 	$effect(() => {
@@ -113,6 +126,11 @@
 </a>
 
 <section id="explore" class="explore" aria-label="League">
+	{#if mine}
+		<div class="my-game">
+			{#key mine.id}<MyNextGame game={mine} />{/key}
+		</div>
+	{/if}
 	<NextGame {game} {loading} />
 	<TeamList {teams} {loading} />
 
@@ -239,7 +257,8 @@
 			grid-template-columns: 3fr 2fr;
 		}
 		.guest,
-		.news-panel {
+		.news-panel,
+		.my-game {
 			grid-column: 1 / -1;
 		}
 	}

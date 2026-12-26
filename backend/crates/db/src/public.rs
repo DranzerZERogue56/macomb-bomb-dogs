@@ -96,6 +96,8 @@ pub struct Program {
     pub registration_closes_at: OffsetDateTime,
     pub fee_cents: i64,
     pub spots_left: Option<i32>,
+    /// Total spots, for the "spots left" bar. Empty means no limit.
+    pub capacity: Option<i32>,
     pub venue: Option<String>,
     pub details: Option<String>,
 }
@@ -105,7 +107,7 @@ pub async fn open_programs(pool: &PgPool) -> Result<Vec<Program>, sqlx::Error> {
     sqlx::query_as!(
         Program,
         r#"SELECT id, kind::text AS "kind!", slug, name, starts_on, registration_closes_at, fee_cents, spots_left,
-                  venue, details
+                  capacity, venue, details
            FROM programs
            WHERE status = 'open' AND now() >= registration_opens_at AND now() < registration_closes_at
            ORDER BY starts_on, id
