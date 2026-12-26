@@ -5,6 +5,7 @@
 //! - "Check then change" happens in one statement (C7).
 pub mod accounts;
 pub mod admin;
+pub mod announcements;
 pub mod audit;
 pub mod calendar;
 pub mod coach_requests;

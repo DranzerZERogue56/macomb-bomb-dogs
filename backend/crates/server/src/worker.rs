@@ -92,6 +92,7 @@ impl Worker {
                 db::jobs::NOTIFY_MOVE => self.notify_move(&job.payload).await,
                 db::jobs::NOTIFY_ADMINS => self.notify_admins(&job.payload).await,
                 db::jobs::SEND_GAME_REMINDER => self.send_game_reminder(&job.payload).await,
+                db::jobs::SEND_ANNOUNCEMENT => self.send_announcement(&job.payload).await,
                 other => Err(format!("unknown job kind {other}")),
             };
             match result {
@@ -697,6 +698,63 @@ impl Worker {
                     to: r.email.clone(),
                     subject: format!("Game reminder: {matchup}, {when}"),
                     body,
+                })
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// An emailed announcement, to the team's players (everyone's, for league
+    /// posts) with news emails on, with a link to stop these emails.
+    async fn send_announcement(&self, payload: &serde_json::Value) -> Result<(), String> {
+        let id = payload
+            .get("announcement_id")
+            .and_then(|v| v.as_str())
+            .and_then(|s| Uuid::parse_str(s).ok())
+            .ok_or("payload has no announcement_id")?;
+        let pool = &self.pools.write;
+        let e = |e: sqlx::Error| e.to_string();
+        // Taken down before it went out: send nothing.
+        let Some(post) = db::announcements::get(pool, id).await.map_err(e)? else {
+            return Ok(());
+        };
+        let from = post
+            .team_name
+            .clone()
+            .unwrap_or_else(|| "The LBA".to_owned());
+        let page = match &post.team_slug {
+            Some(slug) => format!("{}/team?slug={slug}", self.site_url),
+            None => format!("{}/", self.site_url),
+        };
+        for r in db::announcements::readers(pool, post.team_id)
+            .await
+            .map_err(e)?
+        {
+            let (stop, stop_hash) = new_token();
+            let mut tx = pool.begin().await.map_err(e)?;
+            db::reminders::add_unsubscribe_token(
+                &mut tx,
+                &stop_hash,
+                r.person_id,
+                db::reminders::ANNOUNCEMENTS,
+            )
+            .await
+            .map_err(e)?;
+            tx.commit().await.map_err(e)?;
+            let first = r.full_name.split_whitespace().next().unwrap_or("there");
+            let hello = if r.guardian {
+                format!("Hi,\n\nNews for {first}'s team:")
+            } else {
+                format!("Hi {first},")
+            };
+            self.mailer
+                .send(OutgoingEmail {
+                    to: r.email.clone(),
+                    subject: format!("{from}: {}", post.title),
+                    body: format!(
+                        "{hello}\n\n{}\n\n{}\n\n{page}\n\nStop league and team news: {}/unsubscribe#{stop}\n\nLiberty Basketball Association",
+                        post.title, post.body, self.site_url
+                    ),
                 })
                 .await?;
         }

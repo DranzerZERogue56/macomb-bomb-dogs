@@ -2,6 +2,7 @@
 	// The admin area. Every change is checked by the server and again by the
 	// database; this page only shows what the server says this admin may do.
 	import Admins from '#lib/admin/Admins.svelte';
+	import Announcements from '#lib/admin/Announcements.svelte';
 	import Builder from '#lib/admin/Builder.svelte';
 	import Calendar from '#lib/admin/Calendar.svelte';
 	import Desk from '#lib/admin/Desk.svelte';
@@ -34,6 +35,7 @@
 		{ id: 'schedule', label: 'Schedule' },
 		{ id: 'scores', label: 'Scores' },
 		{ id: 'requests', label: 'Requests' },
+		{ id: 'news', label: 'Announcements' },
 		...(overview?.is_league_admin ? [{ id: 'builder', label: 'Season builder' }] : []),
 		{ id: 'roster', label: 'Roster' },
 		{ id: 'teams', label: 'Teams' },
@@ -141,6 +143,7 @@
 				{:else if tab === 'schedule'}<Games {overview} />
 				{:else if tab === 'scores'}<Scores />
 				{:else if tab === 'requests'}<Requests />
+				{:else if tab === 'news'}<Announcements {overview} />
 				{:else if tab === 'builder'}<Builder {overview} />
 				{:else if tab === 'roster'}<Roster {overview} />
 				{:else if tab === 'teams'}<Teams {overview} {reload} />

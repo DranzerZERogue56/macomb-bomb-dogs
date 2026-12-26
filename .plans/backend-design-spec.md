@@ -818,6 +818,15 @@ Plan: `.plans/league-engagement-spec.md`, phase A.
 - Answers can carry a one-line note up to 80 characters (database CHECK too). Coaches see notes next to each name; players see their own.
 - Pages: note box under I'm in / I'm out on the team page and profile, a short buzz on Android phones, Emails switches on the profile.
 
+## 13s. Announcements (built 2026-12-25)
+
+- **Who can post.** League admins post to everyone or to one team. Coaches post to their own team only. A coach trying league-wide gets "not allowed"; another team's id gets "not found". The database checks the same rule (`lba_can_post`).
+- **What a post is.** A title (up to 120 characters, one line) and a message (up to 2,000). The words can't be changed after posting, even by the database owner. A post can be taken down once, by whoever can post there; it is never deleted, so the record stays.
+- **Where it shows.** League posts on the home page ("League news", newest 3). A team page shows league posts and that team's posts (newest 5). Taken-down posts disappear everywhere.
+- **Email.** Ticking "Email it too" queues one job in the same step as the post. The worker emails players in current seasons (and guardians of under-18 players) who haven't turned news emails off. Each email has its own "Stop league and team news" link. If the post is taken down before the job runs, nothing is sent.
+- **Endpoints.** `GET /api/v1/announcements[?team=slug]` (public), `GET/POST /api/v1/admin/announcements`, `DELETE /api/v1/admin/announcements/{id}`. Posting and taking down are written to the audit log.
+- **Tests.** `tests/announcements.rs`: who can post where, opted-in emails only, the stop link, public lists, take-down, and the database refusing edits and deletes.
+
 ## 14. Decisions
 
 **Made by Ben, 2026-12-21:**
