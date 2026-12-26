@@ -1,0 +1,66 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.id, a.team_id, t.slug AS \"team_slug?\", t.name AS \"team_name?\", a.title, a.body, a.email, a.created_at\n           FROM announcements a LEFT JOIN teams t ON t.id = a.team_id\n           WHERE a.removed_at IS NULL\n             AND (a.team_id IS NULL OR (NOT $2 AND a.team_id = $1))\n           ORDER BY a.created_at DESC\n           LIMIT $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "team_slug?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "team_name?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "title",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "body",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "email",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "7b373f2f80e871f0bc066263441dfee945f239f8e42b933ecb2da6454739e3ec"
+}

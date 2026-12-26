@@ -88,6 +88,9 @@ Settings: `STRIPE_SECRET_KEY` (test keys only until Phase 5) and `STRIPE_WEBHOOK
 | POST | `/api/v1/answer` | One-tap In / Out from a reminder email (no login; works until tip-off) |
 | POST | `/api/v1/unsubscribe` | "Stop these emails" link from an email (no login) |
 | GET/PUT | `/api/v1/me/email-prefs` | A player's game reminder and news email switches |
+| GET | `/api/v1/announcements` | League news, plus one team's with `?team=slug` |
+| GET/POST | `/api/v1/admin/announcements` | Posts this admin can take down; post a new one (league or own team) |
+| DELETE | `/api/v1/admin/announcements/{id}` | Take a post down |
 | GET | `/api/v1/leaders` | Top 5 per game this season: points, 3-pointers, free throws (short names) |
 | GET | `/api/v1/players/{roster_id}` | An adult player's card: averages, game log, career, highlight |
 | PUT/DELETE | `/api/v1/admin/roster/{id}/highlight` | Set or remove a player's highlight clip (their team's admins or the league) |

@@ -10,6 +10,8 @@
 	import { logoFor } from '#lib/teams.ts';
 	import { ordinal, pctText, recordText } from '#lib/standings.ts';
 	import { onMount } from 'svelte';
+	import News from '#lib/News.svelte';
+	import { loadNews, type Post } from '#lib/news.ts';
 
 	type Page = {
 		team: { slug: string; name: string; accent_hex: string | null };
@@ -45,6 +47,7 @@
 	};
 
 	let slug = $state('');
+	let news = $state<Post[]>([]);
 	let page = $state<Page | null>(null);
 	let inside = $state<Inside | null>(null);
 	let missing = $state(false);
@@ -79,6 +82,9 @@
 			else failed = true;
 			return;
 		}
+		loadNews(slug)
+			.then((p) => (news = p.slice(0, 5)))
+			.catch(() => {});
 		const who = await loadMe().catch(() => null);
 		if (!who || who.two_step_needed) return;
 		await loadInside();
@@ -244,6 +250,13 @@
 						</li>
 					{/each}
 				</ul>
+			</section>
+		{/if}
+
+		{#if news.length}
+			<section class="panel glass" aria-labelledby="announcements">
+				<h2 id="announcements">Announcements</h2>
+				<News posts={news} />
 			</section>
 		{/if}
 

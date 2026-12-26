@@ -10,6 +10,8 @@
 	import { fallbackTeams } from '#lib/teams.ts';
 	import { logOut } from '#lib/http.ts';
 	import { session } from '#lib/session.svelte.ts';
+	import News from '#lib/News.svelte';
+	import { loadNews, type Post } from '#lib/news.ts';
 
 	let game: Game | null = $state(null);
 	let teams: Team[] = $state(fallbackTeams);
@@ -50,6 +52,14 @@
 			});
 		return () => ctrl.abort();
 	});
+	// League news: only shown when there is some.
+	let news = $state<Post[]>([]);
+	$effect(() => {
+		loadNews()
+			.then((p) => (news = p.slice(0, 3)))
+			.catch(() => {});
+	});
+
 	const guestLinks = [
 		{ label: 'Schedule and scores', note: 'Every game across the league', href: '/schedule', action: 'See games' },
 		{ label: 'Tryouts, camps and clinics', note: 'Train with league coaches', href: '/events', action: 'See events' },
@@ -105,6 +115,13 @@
 <section id="explore" class="explore" aria-label="League">
 	<NextGame {game} {loading} />
 	<TeamList {teams} {loading} />
+
+	{#if news.length}
+		<section class="news-panel glass" aria-labelledby="news-title">
+			<h2 id="news-title">League news</h2>
+			<News posts={news} tagLeague={false} />
+		</section>
+	{/if}
 
 	<nav class="guest" aria-label="For fans and guests">
 		{#each guestLinks as link (link.href)}
@@ -221,9 +238,17 @@
 		.explore {
 			grid-template-columns: 3fr 2fr;
 		}
-		.guest {
+		.guest,
+		.news-panel {
 			grid-column: 1 / -1;
 		}
+	}
+	.news-panel {
+		padding: var(--space-3);
+	}
+	.news-panel h2 {
+		margin: 0 0 var(--space-2);
+		color: var(--gold);
 	}
 	/* Even rows: 2 x 2 on phones and tablets, 4 across on big screens */
 	.guest {
