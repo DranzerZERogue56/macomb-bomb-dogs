@@ -14,6 +14,7 @@ use tower_http::trace::TraceLayer;
 
 mod accounts;
 mod admin;
+mod calendar;
 mod checkout;
 mod coach_requests;
 mod contact;
@@ -41,6 +42,10 @@ pub fn router(state: AppState) -> Router {
         .route("/standings", get(standings::standings))
         .route("/photos", get(public::gallery))
         .route("/videos", get(videos::list))
+        .route("/calendar/league.ics", get(calendar::league))
+        .route("/calendar/teams/{file}", get(calendar::team))
+        .route("/calendar/me/{file}", get(calendar::mine))
+        .route("/me/calendar", post(calendar::new_link))
         .route("/games/{id}", get(game_day::game_page))
         .route("/teams/{slug}", get(game_day::team_page))
         .route("/teams/{slug}/inside", get(game_day::team_inside))

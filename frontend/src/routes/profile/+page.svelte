@@ -3,6 +3,8 @@
 	// stats, games ("are you in?" and results), the manager's team notes,
 	// team offers (with history), offers to approve for a child under 18,
 	// and height and weight.
+	import AddToCalendar from '#lib/AddToCalendar.svelte';
+	import { mapHref } from '#lib/calendar.ts';
 	import { api, ApiError, botToken, loadMe, logOut } from '#lib/http.ts';
 	import { gameHref, perGame, positionName, shortDay, teamHref, timeOf, type Line, type ScheduleGame } from '#lib/games.ts';
 	import { ordinal, recordText } from '#lib/standings.ts';
@@ -222,6 +224,15 @@
 		page = null;
 	}
 
+	let myFeed = $state('');
+	async function makeFeed() {
+		try {
+			myFeed = (await api<{ path: string }>('POST', '/api/v1/me/calendar', {})).path;
+		} catch {
+			myFeed = '';
+		}
+	}
+
 	onMount(async () => {
 		const me = await loadMe().catch(() => null);
 		if (!me || me.two_step_needed) return goto('/login');
@@ -408,7 +419,11 @@
 				<ul class="list">
 					{#each allGames ? inside.games : inside.games.slice(0, 3) as g (g.id)}
 						<li>
-							<span><strong>{shortDay(g.starts_at)}, {timeOf(g.starts_at)}: {g.home ? 'vs' : 'at'} {g.opponent ?? 'TBA'}</strong><br /><span class="sub">{g.venue}</span></span>
+							<span
+								><strong>{shortDay(g.starts_at)}, {timeOf(g.starts_at)}: {g.home ? 'vs' : 'at'} {g.opponent ?? 'TBA'}</strong><br /><span class="sub"
+									>{#if mapHref(g.venue)}<a href={mapHref(g.venue)} target="_blank" rel="noopener">{g.venue}</a>{:else}{g.venue}{/if}</span
+								></span
+							>
 							<span class="answer">
 								<button class={['btn', g.mine === 'in' ? 'btn-gold' : 'btn-quiet']} aria-pressed={g.mine === 'in'} disabled={busy === g.id} onclick={() => say(g, 'in')}>I’m in</button>
 								<button class={['btn', g.mine === 'out' ? 'btn-gold' : 'btn-quiet']} aria-pressed={g.mine === 'out'} disabled={busy === g.id} onclick={() => say(g, 'out')}>I’m out</button>
@@ -416,6 +431,15 @@
 						</li>
 					{/each}
 				</ul>
+				<div class="mycal">
+					{#if myFeed}
+						<AddToCalendar path={myFeed} label="Add my games to my calendar" />
+						<button class="btn btn-quiet small" onclick={makeFeed}>Make a new private link</button>
+						<p class="sub">This link is private to you and follows you if you change teams. Making a new one stops the old one.</p>
+					{:else}
+						<button class="btn btn-quiet small" onclick={makeFeed}>Get my games calendar link</button>
+					{/if}
+				</div>
 				{#if inside.games.length > 3}
 					<button class="btn btn-quiet more" onclick={() => (allGames = !allGames)} aria-expanded={allGames}>
 						{allGames ? 'Show fewer' : `Show all ${inside.games.length} games`}
@@ -573,6 +597,12 @@
 </section>
 
 <style>
+	.mycal {
+		display: grid;
+		gap: var(--space-2);
+		justify-items: start;
+		margin-top: var(--space-3);
+	}
 	.profile {
 		margin: var(--space-6) auto 0;
 		max-width: 52rem;

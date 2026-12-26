@@ -8,6 +8,7 @@
 	import { logoFor } from '#lib/teams.ts';
 	import { onMount } from 'svelte';
 	import YouTube from '#lib/YouTube.svelte';
+	import { mapHref } from '#lib/calendar.ts';
 	import { loadVideos, type Video } from '#lib/videos.ts';
 
 	type BoxSide = { players: Line[]; team_points: number };
@@ -122,7 +123,7 @@
 			{:else}
 				<span class="side"><span class="name">Opponent to be announced</span></span>
 			{/if}
-			<p class="venue">{g.venue}</p>
+			<p class="venue">{#if mapHref(g.venue)}<a href={mapHref(g.venue)} target="_blank" rel="noopener">{g.venue}</a>{:else}{g.venue}{/if}</p>
 		</article>
 
 		{#if canScore}

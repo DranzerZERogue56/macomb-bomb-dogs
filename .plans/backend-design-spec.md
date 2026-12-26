@@ -768,6 +768,15 @@ Ben's choices: coaches **propose** new games (the league approves); coaches prop
 - **Pages.** Gallery has three parts: Photos, Videos (clips) and Game film (finished games with film, newest first). A game's page shows its film under the box score. Videos show only a thumbnail until tapped, then play from youtube-nocookie.com.
 - **Emails** go through one new job, `notify_admins` (the teams' coaches, plus the league when asked).
 
+## 13n. Calendar feeds and map links (built 2026-12-25)
+
+Plan: `.plans/league-engagement-spec.md`, phase A.
+
+- **Public feeds:** `league.ics` (every game) and `teams/{slug}.ics` (one team), from 30 days ago onward. Each game has a stable ID, so calendars update it instead of adding a copy. A change bumps its sequence number. Postponed and cancelled games say so in the title, and cancelled ones are marked cancelled. Only team names, times and gyms are in the feed, never players.
+- **Private feed:** a logged-in player asks for "my games" and gets a secret link listing every game of every team they play on or manage. Only a fingerprint of the link is stored; asking again makes a new link and the old one stops working.
+- **Safe file:** `domain::ical` escapes text and folds long lines, with random-input tests that prove no team or gym name can break the file or add its own fields.
+- **Pages:** "Add to calendar" (iPhone/Mac, Google Calendar, copy link) on the schedule (all games or the picked team), team pages and the profile (private link). Gym names link to a Maps search for the gym name (teams come from several states, so no state is guessed; a full address typed into the gym field lands exactly).
+
 ## 14. Decisions
 
 **Made by Ben, 2026-12-21:**

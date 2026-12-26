@@ -11,6 +11,7 @@ pub mod body;
 pub mod email;
 pub mod error;
 pub mod game;
+pub mod ical;
 pub mod ids;
 pub mod kinds;
 pub mod money;

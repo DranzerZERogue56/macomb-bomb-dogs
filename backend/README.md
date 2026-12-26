@@ -34,6 +34,10 @@ Design: [`.plans/backend-design-spec.md`](../.plans/backend-design-spec.md). Eve
 | GET | `/api/v1/standings` | Standings for the current program, best first, with each team's next game |
 | GET | `/api/v1/photos` | Gallery: every team's photos, newest first (up to 200) |
 | GET | `/api/v1/videos[?game_id=]` | Gallery videos and game film (YouTube IDs only), newest first |
+| GET | `/api/v1/calendar/league.ics` | Calendar feed: every game |
+| GET | `/api/v1/calendar/teams/{slug}.ics` | Calendar feed: one team's games |
+| GET | `/api/v1/calendar/me/{token}.ics` | A player's private games feed |
+| POST | `/api/v1/me/calendar` | Make (or replace) the private feed link |
 | POST | `/api/v1/admin/teams/{id}/players` | Coach adds a signed-up free agent (under 18: parent approves) |
 | POST | `/api/v1/admin/teams/{id}/walk-ons` | Coach adds a walk-on by name (18 or older) |
 | GET | `/api/v1/programs`, `/api/v1/programs/{id}/documents` | Open sign-ups / forms to sign |
