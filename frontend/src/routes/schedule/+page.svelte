@@ -4,6 +4,8 @@
 	import { dayOf, gameHref, isSlug, param, poll, statusWord, teamHref, timeOf, type ScheduleGame } from '#lib/games.ts';
 	import { logoFor } from '#lib/teams.ts';
 	import { onMount } from 'svelte';
+	import AddToCalendar from '#lib/AddToCalendar.svelte';
+	import { leagueFeed, teamFeed } from '#lib/calendar.ts';
 
 	type Team = { slug: string; name: string };
 	let teams = $state<Team[]>([]);
@@ -66,6 +68,9 @@
 			</button>
 		{/each}
 	</nav>
+	{#key team}
+		<AddToCalendar path={team ? teamFeed(team) : leagueFeed} label={team ? 'Add this team’s games to your calendar' : 'Add every game to your calendar'} />
+	{/key}
 
 	{#if failed}
 		<p class="notice bad" role="alert">We couldn’t load the schedule. Please try again in a moment.</p>

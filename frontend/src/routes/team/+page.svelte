@@ -2,6 +2,8 @@
 	// A team: roster and stat sheet for everyone; for the team's own players,
 	// whole names, the manager's notes, their own season and "are you in?";
 	// for managers, posting notes and seeing who's in.
+	import AddToCalendar from '#lib/AddToCalendar.svelte';
+	import { mapHref, teamFeed } from '#lib/calendar.ts';
 	import StatTable from '#lib/StatTable.svelte';
 	import { api, ApiError, loadMe } from '#lib/http.ts';
 	import { gameHref, isSlug, param, perGame, scoreHref, shortDay, statusWord, timeOf, type Line, type ScheduleGame } from '#lib/games.ts';
@@ -184,7 +186,9 @@
 						<li class="row">
 							<div>
 								<strong>{shortDay(g.starts_at)}, {timeOf(g.starts_at)}: {g.home ? 'vs' : 'at'} {g.opponent ?? 'TBA'}</strong>
-								<span class="sub">{g.venue}. {g.in_count} in, {g.out_count} out.</span>
+								<span class="sub">
+									{#if mapHref(g.venue)}<a href={mapHref(g.venue)} target="_blank" rel="noopener">{g.venue}</a>{:else}{g.venue}{/if}. {g.in_count} in, {g.out_count} out.
+								</span>
 								{#if manager && (g.in?.length || g.out?.length)}
 									<span class="sub">In: {g.in?.map(nameOf).join(', ') || 'nobody yet'}</span>
 									<span class="sub">Out: {g.out?.map(nameOf).join(', ') || 'nobody'}</span>
@@ -236,6 +240,7 @@
 		{#if manager}<p class="sub"><a href="/admin">Change numbers, positions and the roster in the admin area</a>.</p>{/if}
 
 		<h2>Games</h2>
+		<AddToCalendar path={teamFeed(slug)} label={`Add ${page.team.name} games to your calendar`} />
 		{#if !page.games.length}<p class="sub">No games scheduled yet.</p>{/if}
 		<ul class="rows">
 			{#each upcoming as g (g.id)}

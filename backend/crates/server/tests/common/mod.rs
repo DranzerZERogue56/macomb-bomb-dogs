@@ -186,6 +186,24 @@ impl TestServer {
         (Reply { status, body }, headers)
     }
 
+    /// A GET whose answer isn't JSON (calendar files): status, content type, text.
+    pub async fn get_text(&self, path: &str) -> (u16, String, String) {
+        let r = self
+            .client
+            .get(format!("{}{}", self.base, path))
+            .send()
+            .await
+            .unwrap();
+        let status = r.status().as_u16();
+        let kind = r
+            .headers()
+            .get("content-type")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("")
+            .to_owned();
+        (status, kind, r.text().await.unwrap_or_default())
+    }
+
     /// A save as the website sends it. Retries on 503 with the same key, as the page does.
     pub async fn post(&self, path: &str, body: &Value, key: Uuid) -> Reply {
         for _ in 0..20 {
