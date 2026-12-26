@@ -1,0 +1,10 @@
+# Advisories reviewed and deferred (security-and-hardening: triage by reachability).
+# Both crates are listed in Cargo.lock only because sqlx's macros can optionally
+# support MySQL and SQLite. We build Postgres only, and `cargo tree -i <crate>`
+# shows neither is compiled into any of our programs. CI checks that stays true.
+# Review again: 2027-03-01, or as soon as sqlx publishes a release that drops them.
+[advisories]
+ignore = [
+  "RUSTSEC-2023-0071", # rsa (sqlx-mysql only)
+  "RUSTSEC-2026-0459", # libsqlite3-sys (sqlx-sqlite only)
+]

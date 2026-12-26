@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT reminders, announcements FROM email_prefs WHERE person_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "reminders",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 1,
+        "name": "announcements",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "4b9cad077748c0aa22d6512fd01d0210324b3d9235134d0bb9dcf92244a9b66c"
+}

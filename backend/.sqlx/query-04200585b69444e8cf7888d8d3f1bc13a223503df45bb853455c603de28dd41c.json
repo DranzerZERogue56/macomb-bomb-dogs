@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO holds (id, order_id, kind, product_id, game_id, registration_id, qty)\n         VALUES ($1, $2, ($3::text)::line_kind, $4, $5, $6, $7)\n         ON CONFLICT (registration_id)\n           WHERE registration_id IS NOT NULL AND status IN ('active', 'converted')\n         DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "04200585b69444e8cf7888d8d3f1bc13a223503df45bb853455c603de28dd41c"
+}

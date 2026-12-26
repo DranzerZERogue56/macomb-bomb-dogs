@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO contact_messages (id, full_name, email, subject, body, ip)\n         VALUES ($1, $2, $3, $4, $5, ($6::text)::inet)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1432fa6a41822c738e6237ead1b68ca7a31cfc2030b1544a0b85fdb8a1e4abe8"
+}

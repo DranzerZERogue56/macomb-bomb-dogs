@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT a.email AS \"email!\"\n           FROM order_lines l\n           JOIN orders o ON o.id = l.order_id\n           JOIN accounts a ON a.id = o.account_id\n           WHERE l.game_id = $1 AND o.status = 'paid'\n           ORDER BY 1 LIMIT 2000",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "fcf3b2af0876bbb72f11a938c943303353eeeb56eaf5e1ca86c3014a2ab18f60"
+}

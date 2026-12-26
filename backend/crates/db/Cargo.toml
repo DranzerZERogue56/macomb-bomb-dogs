@@ -1,0 +1,21 @@
+[package]
+name = "db"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The ONLY crate allowed to talk to Postgres (design §2).
+# Every query uses sqlx::query! / query_as!, checked against the real tables (design R1).
+[dependencies]
+domain.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+time.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

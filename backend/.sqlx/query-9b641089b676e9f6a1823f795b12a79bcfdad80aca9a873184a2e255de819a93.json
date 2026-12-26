@@ -1,0 +1,95 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, p.id AS person_id, p.full_name, p.email, p.phone, p.walk_on, r.jersey_number,\n                r.position::text AS \"position?\", p.height_in, p.weight_lb,\n                (p.walk_on OR coalesce(p.date_of_birth <= current_date - interval '18 years', false)) AS \"adult!\",\n                h.youtube_id AS \"highlight_youtube_id?\", h.title AS \"highlight_title?\"\n         FROM roster_entries r JOIN people p ON p.id = r.person_id\n         LEFT JOIN player_highlights h ON h.person_id = r.person_id AND h.program_id = r.program_id\n         WHERE r.team_id = $1 AND r.program_id = $2\n         ORDER BY r.jersey_number NULLS LAST, p.full_name\n         LIMIT 200",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "person_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "full_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "email",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "phone",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "walk_on",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "jersey_number",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 7,
+        "name": "position?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "height_in",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 9,
+        "name": "weight_lb",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 10,
+        "name": "adult!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 11,
+        "name": "highlight_youtube_id?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "highlight_title?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      null,
+      true,
+      true,
+      null,
+      false,
+      false
+    ]
+  },
+  "hash": "9b641089b676e9f6a1823f795b12a79bcfdad80aca9a873184a2e255de819a93"
+}

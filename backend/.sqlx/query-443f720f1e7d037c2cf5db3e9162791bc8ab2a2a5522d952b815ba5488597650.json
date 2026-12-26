@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, r.role::text AS \"role!\", r.team_id, t.slug AS \"team_slug?\", t.name AS \"team_name?\",\n                  EXISTS (SELECT 1 FROM it_admins i WHERE i.account_id = r.account_id) AS \"it_admin!\"\n           FROM account_roles r LEFT JOIN teams t ON t.id = r.team_id\n           WHERE r.account_id = $1\n           ORDER BY r.role DESC, t.name\n           LIMIT 100",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "role!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "team_slug?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "team_name?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "it_admin!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      true,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "443f720f1e7d037c2cf5db3e9162791bc8ab2a2a5522d952b815ba5488597650"
+}

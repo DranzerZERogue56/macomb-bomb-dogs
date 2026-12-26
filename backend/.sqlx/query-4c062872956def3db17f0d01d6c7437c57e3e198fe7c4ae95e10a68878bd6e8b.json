@@ -1,0 +1,82 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id AS \"id!\", player_name AS \"player_name!\", team_name AS \"team_name!\", team_slug AS \"team_slug!\",\n                program_name AS \"program_name!\", jersey_number, \"position\", note, status AS \"status!\",\n                created_at AS \"created_at!\", player_said_yes AS \"player_said_yes!\"\n         FROM lba_guardian_offers($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "player_name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "team_name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "team_slug!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "program_name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "jersey_number",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 6,
+        "name": "position",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "note",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "created_at!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 10,
+        "name": "player_said_yes!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "4c062872956def3db17f0d01d6c7437c57e3e198fe7c4ae95e10a68878bd6e8b"
+}

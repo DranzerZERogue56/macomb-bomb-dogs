@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM games\n           WHERE program_id = $2 AND $1 IN (home_team_id, away_team_id) AND status IN ('live', 'final')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "4e5506a78b7b6b1d63fb61c61d232f954ddf99bfee49956e10246e2c836f1650"
+}

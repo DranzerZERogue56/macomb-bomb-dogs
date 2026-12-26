@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH mine AS (\n             SELECT r.team_id, r.program_id FROM roster_entries r\n               JOIN people p ON p.id = r.person_id\n               JOIN accounts a ON a.email = p.email AND a.email_verified_at IS NOT NULL\n             WHERE a.id = $1)\n           SELECT g.id, g.starts_at, g.venue, g.status::text AS \"status!\", h.name AS home_team,\n                  a.name AS \"away_team?\",\n                  (extract(epoch FROM g.updated_at) - extract(epoch FROM g.created_at))::bigint AS \"sequence!\"\n           FROM games g\n           JOIN teams h ON h.id = g.home_team_id\n           LEFT JOIN teams a ON a.id = g.away_team_id\n           WHERE g.starts_at > now() - interval '30 days'\n             AND (EXISTS (SELECT 1 FROM mine m WHERE m.program_id = g.program_id\n                            AND m.team_id IN (g.home_team_id, g.away_team_id))\n                  OR EXISTS (SELECT 1 FROM account_roles x WHERE x.account_id = $1\n                               AND x.team_id IN (g.home_team_id, g.away_team_id)))\n           ORDER BY g.starts_at, g.id\n           LIMIT 500",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "starts_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "venue",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "home_team",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "away_team?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "sequence!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "f3a87abbad99a580c88e8792bd9fc1637d74a92ad00e9bf1081fea77fd0e6b81"
+}

@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.email AS \"email!\", p.full_name, pr.name AS program_name\n         FROM registrations r JOIN people p ON p.id = r.person_id JOIN programs pr ON pr.id = r.program_id\n         WHERE r.id = $1 AND p.email IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "full_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "program_name",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "9cf436dd05287e83c990e050138287f51dabe85dede23f4f95941e80422474aa"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO account_roles (id, account_id, role, team_id, granted_by)\n         VALUES ($1, $2, 'league_admin', NULL, 'command line')\n         ON CONFLICT (account_id, role, team_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "75be854b69376abb6de2affd2eb2a4bafc5b637cfbde58ef38dce28260bff7d1"
+}

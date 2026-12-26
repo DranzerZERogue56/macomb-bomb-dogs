@@ -1,0 +1,38 @@
+[package]
+name = "server"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Wiring: reads settings, builds pools, runs the web server, the background
+# worker, or the migrations (design §2, S7).
+[[bin]]
+name = "lba-server"
+path = "src/main.rs"
+
+[dependencies]
+api.workspace = true
+base64.workspace = true
+axum.workspace = true
+db.workspace = true
+domain.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+time.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+uuid.workspace = true
+reqwest.workspace = true
+image.workspace = true
+data-encoding.workspace = true
+serde.workspace = true
+time.workspace = true
+
+[lints]
+workspace = true

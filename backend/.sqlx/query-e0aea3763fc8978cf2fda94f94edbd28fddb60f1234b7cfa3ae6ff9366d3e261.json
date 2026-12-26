@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id AS registration_id, p.name AS program_name, r.full_name AS player_name, r.fee_cents\n           FROM registrations r JOIN programs p ON p.id = r.program_id\n           WHERE r.status = 'pending_payment' AND r.fee_cents >= 1\n             AND (r.email = $1 OR EXISTS (\n                   SELECT 1 FROM registration_guardians g\n                   WHERE g.registration_id = r.id AND g.email = $1))\n           ORDER BY r.created_at, r.id\n           LIMIT 20",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "registration_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "program_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "player_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "fee_cents",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "e0aea3763fc8978cf2fda94f94edbd28fddb60f1234b7cfa3ae6ff9366d3e261"
+}

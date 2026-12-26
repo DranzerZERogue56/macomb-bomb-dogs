@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id AS registration_id, r.full_name, r.is_minor, p.height_in, p.weight_lb,\n                EXISTS (SELECT 1 FROM team_offers o\n                        WHERE o.team_id = $1 AND o.program_id = r.program_id\n                          AND o.person_id = r.person_id AND o.status = 'pending') AS \"offered!\"\n         FROM registrations r JOIN people p ON p.id = r.person_id\n         WHERE r.program_id = $2 AND r.status = 'confirmed'\n           AND NOT EXISTS (SELECT 1 FROM roster_entries e WHERE e.program_id = r.program_id AND e.person_id = r.person_id)\n         ORDER BY r.full_name, r.id\n         LIMIT 500",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "registration_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "full_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "is_minor",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "height_in",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 4,
+        "name": "weight_lb",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 5,
+        "name": "offered!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "e438f7d254dd044fa2f598cc23adf6a2c749f36692ce60e309a64e0b5d598670"
+}

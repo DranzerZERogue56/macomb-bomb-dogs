@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT game_id, team_id, old_event, new_team_id, new_person_id, new_points, new_period, reason\n         FROM score_fix_requests WHERE id = $1 AND status = 'pending' FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "game_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "old_event",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "new_team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "new_person_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "new_points",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 6,
+        "name": "new_period",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 7,
+        "name": "reason",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "f0f603722c40e041057ccf73cfb7a078e747a7c45641f1cced02dcbfc67d85a9"
+}

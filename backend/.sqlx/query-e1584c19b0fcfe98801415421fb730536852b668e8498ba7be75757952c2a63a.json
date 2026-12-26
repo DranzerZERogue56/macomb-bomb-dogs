@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE programs SET name = $2, status = ($3::text)::program_status, starts_on = $4,\n                registration_opens_at = $5, registration_closes_at = $6, fee_cents = $7,\n                capacity = $8, venue = $9, details = $10,\n                spots_left = CASE WHEN $8::int IS NULL THEN NULL\n                                  WHEN capacity IS NULL THEN $8\n                                  ELSE spots_left + ($8 - capacity) END\n         WHERE id = $1\n           AND (($8::int IS NULL AND capacity IS NULL)\n                OR ($8::int IS NOT NULL AND capacity IS NOT NULL AND capacity - spots_left <= $8)\n                OR (NOT EXISTS (SELECT 1 FROM registrations r WHERE r.program_id = $1)))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Date",
+        "Timestamptz",
+        "Timestamptz",
+        "Int8",
+        "Int4",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e1584c19b0fcfe98801415421fb730536852b668e8498ba7be75757952c2a63a"
+}

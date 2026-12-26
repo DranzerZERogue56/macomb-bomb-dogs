@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, c.old_event, c.new_event, c.reason, a.email AS made_by, c.created_at\n           FROM score_corrections c JOIN accounts a ON a.id = c.made_by\n           WHERE c.game_id = $1\n           ORDER BY c.created_at, c.id\n           LIMIT 500",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "old_event",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "new_event",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "reason",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "made_by",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "e15da1e3bf8f0ddbd544d4ebacf1958e894a275e2a777993a6cf6342a6363c47"
+}

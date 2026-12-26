@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT g.id, g.starts_at, g.venue, g.status::text AS \"status!\", h.name AS home_team,\n                  a.name AS \"away_team?\",\n                  (extract(epoch FROM g.updated_at) - extract(epoch FROM g.created_at))::bigint AS \"sequence!\"\n           FROM games g\n           JOIN teams h ON h.id = g.home_team_id\n           LEFT JOIN teams a ON a.id = g.away_team_id\n           WHERE g.starts_at > now() - interval '30 days'\n             AND ($1::text IS NULL OR h.slug = $1 OR a.slug = $1)\n           ORDER BY g.starts_at, g.id\n           LIMIT 500",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "starts_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "venue",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "home_team",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "away_team?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "sequence!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "d9f955fc23d37df68e486312f5f0da96dc693e9e490918da1dc5326269597158"
+}

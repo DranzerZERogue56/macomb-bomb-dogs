@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (lba_is_admin_for(home_team_id) OR lba_is_admin_for(away_team_id)) AS \"ok!\"\n           FROM games WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ok!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "ad74b27409c06ec97fed8af3a6910bb95008c1c7b5ee816ae6f5e35f8e0365b7"
+}

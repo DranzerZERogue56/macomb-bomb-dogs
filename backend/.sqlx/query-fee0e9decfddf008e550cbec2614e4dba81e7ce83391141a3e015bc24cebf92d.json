@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id AS \"id!\", player_name AS \"player_name!\", from_team AS \"from_team!\", to_team, note,\n                status AS \"status!\", guardian_ok AS \"guardian_ok!\", created_at AS \"created_at!\"\n         FROM lba_guardian_moves($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "player_name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "from_team!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "to_team",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "note",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "guardian_ok!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at!",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "fee0e9decfddf008e550cbec2614e4dba81e7ce83391141a3e015bc24cebf92d"
+}

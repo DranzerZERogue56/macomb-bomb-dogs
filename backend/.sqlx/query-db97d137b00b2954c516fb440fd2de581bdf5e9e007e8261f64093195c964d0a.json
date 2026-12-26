@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE orders SET stripe_session_id = $2\n         WHERE id = $1 AND status = 'pending' AND stripe_session_id IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "db97d137b00b2954c516fb440fd2de581bdf5e9e007e8261f64093195c964d0a"
+}

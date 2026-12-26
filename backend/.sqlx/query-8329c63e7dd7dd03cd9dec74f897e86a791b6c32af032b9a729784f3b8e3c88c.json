@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.account_id, a.email, (a.email_verified_at IS NOT NULL) AS \"verified!\",\n                  s.csrf_token, s.mfa_verified_at, s.last_seen_at,\n                  EXISTS (SELECT 1 FROM mfa_totp m WHERE m.account_id = s.account_id AND m.enabled_at IS NOT NULL) AS \"mfa_enabled!\"\n           FROM sessions s JOIN accounts a ON a.id = s.account_id\n           WHERE s.id_sha256 = $1 AND s.expires_at > now()\n             AND s.last_seen_at > now() - ($2::int * interval '1 day')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "account_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "email",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "verified!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "csrf_token",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "mfa_verified_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "last_seen_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "mfa_enabled!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      false,
+      true,
+      false,
+      null
+    ]
+  },
+  "hash": "8329c63e7dd7dd03cd9dec74f897e86a791b6c32af032b9a729784f3b8e3c88c"
+}

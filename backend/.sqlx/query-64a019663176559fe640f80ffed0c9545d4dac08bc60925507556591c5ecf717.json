@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT g.home_team_id AS home, g.away_team_id AS \"away!\",\n                  g.home_score AS \"home_score!\", g.away_score AS \"away_score!\"\n           FROM games g\n           WHERE g.program_id = $1 AND g.status = 'final'\n             AND g.away_team_id IS NOT NULL\n             AND g.home_score IS NOT NULL AND g.away_score IS NOT NULL\n           ORDER BY g.starts_at, g.id\n           LIMIT 5000",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "home",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "away!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "home_score!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "away_score!",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "64a019663176559fe640f80ffed0c9545d4dac08bc60925507556591c5ecf717"
+}

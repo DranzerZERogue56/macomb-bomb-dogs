@@ -1,0 +1,100 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT g.id, g.program_id, g.starts_at, g.venue, g.status::text AS \"status!\", g.period,\n                  g.home_team_id, h.slug AS home_slug, h.name AS home_team,\n                  g.away_team_id, a.slug AS \"away_slug?\", a.name AS \"away_team?\",\n                  g.home_score, g.away_score\n           FROM games g\n           JOIN teams h ON h.id = g.home_team_id\n           LEFT JOIN teams a ON a.id = g.away_team_id\n           WHERE g.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "program_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "starts_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 3,
+        "name": "venue",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "period",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 6,
+        "name": "home_team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 7,
+        "name": "home_slug",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "home_team",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "away_team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 10,
+        "name": "away_slug?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "away_team?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "home_score",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 13,
+        "name": "away_score",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "a6df2a795d0598f127e87dbaecf19b5bc54f5285a13ee404a8e6df949200fa28"
+}

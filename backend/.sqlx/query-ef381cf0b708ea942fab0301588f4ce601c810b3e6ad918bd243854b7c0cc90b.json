@@ -1,0 +1,94 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id AS \"id!\", player_name AS \"player_name!\", from_team AS \"from_team!\", to_team, note,\n                status AS \"status!\", leaving AS \"leaving!\", needs_guardian AS \"needs_guardian!\",\n                from_ok AS \"from_ok!\", to_ok AS \"to_ok!\", guardian_ok AS \"guardian_ok!\", declined_by,\n                created_at AS \"created_at!\"\n         FROM lba_team_moves($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "player_name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "from_team!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "to_team",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "note",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "leaving!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 7,
+        "name": "needs_guardian!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 8,
+        "name": "from_ok!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 9,
+        "name": "to_ok!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 10,
+        "name": "guardian_ok!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 11,
+        "name": "declined_by",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "created_at!",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "ef381cf0b708ea942fab0301588f4ce601c810b3e6ad918bd243854b7c0cc90b"
+}

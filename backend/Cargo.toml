@@ -1,0 +1,68 @@
+[workspace]
+resolver = "3"
+members = ["crates/domain", "crates/db", "crates/api", "crates/server"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.100"
+license = "UNLICENSED"
+publish = false
+
+[workspace.dependencies]
+domain = { path = "crates/domain" }
+db = { path = "crates/db" }
+api = { path = "crates/api" }
+aes-gcm = "0.10"
+argon2 = { version = "0.5", features = ["std"] }
+axum = { version = "0.8", features = ["macros"] }
+base64 = "0.22"
+data-encoding = "2"
+governor = "0.10"
+hmac = "0.12"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+serde_urlencoded = "0.7"
+hex = "0.4"
+proptest = "1"
+rand = "0.8"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.10"
+sha2 = "0.10"
+subtle = "2"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "uuid", "time", "json", "macros", "migrate"] }
+thiserror = "2"
+time = { version = "0.3", features = ["serde", "macros", "parsing", "formatting"] }
+tokio = { version = "1", features = ["full"] }
+tower = { version = "0.5", features = ["limit", "load-shed", "util"] }
+tower-http = { version = "0.6", features = ["cors", "limit", "request-id", "set-header", "timeout", "trace", "util"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+unicode-normalization = "0.1"
+uuid = { version = "1", features = ["v7", "serde"] }
+
+# Design §2: lint rules every crate follows. CI runs clippy with -D warnings.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+indexing_slicing = "deny"
+await_holding_lock = "deny"
+as_conversions = "deny"
+dbg_macro = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+# Password hashing is slow on purpose; unoptimised test builds make it far slower.
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3

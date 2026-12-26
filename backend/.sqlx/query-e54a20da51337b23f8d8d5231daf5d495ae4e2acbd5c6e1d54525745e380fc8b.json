@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, p.slug, p.name FROM programs p\n         WHERE p.status <> 'draft'\n           AND EXISTS (SELECT 1 FROM games g WHERE g.program_id = p.id)\n         ORDER BY p.starts_on DESC, p.id\n         LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "slug",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "e54a20da51337b23f8d8d5231daf5d495ae4e2acbd5c6e1d54525745e380fc8b"
+}

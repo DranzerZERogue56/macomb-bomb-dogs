@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO game_checkins (game_id, person_id) VALUES ($1, $2)\n         ON CONFLICT (game_id, person_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c70df05b3d7c08e4be1a8883cd17ccf624762a3e3afa93081b5b271310099c35"
+}

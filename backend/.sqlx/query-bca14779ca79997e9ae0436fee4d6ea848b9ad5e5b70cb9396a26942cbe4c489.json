@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE programs SET spots_left = spots_left + 1\n         WHERE id = $1 AND spots_left IS NOT NULL AND spots_left < capacity",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bca14779ca79997e9ae0436fee4d6ea848b9ad5e5b70cb9396a26942cbe4c489"
+}
