@@ -23,6 +23,7 @@ pub mod programs;
 pub mod public;
 pub mod rate_limit;
 pub mod registrations;
+pub mod reminders;
 pub mod schedule;
 pub mod standings;
 pub mod videos;

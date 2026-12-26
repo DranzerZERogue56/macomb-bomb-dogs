@@ -26,6 +26,7 @@ mod offers;
 mod players;
 mod public;
 mod registrations;
+mod reminders;
 mod schedule;
 mod shared;
 mod standings;
@@ -62,6 +63,12 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/games/{id}/clock", post(game_day::clock))
         .route("/me/game-day", get(game_day::my_game_day))
+        .route("/answer", post(reminders::answer))
+        .route("/unsubscribe", post(reminders::unsubscribe))
+        .route(
+            "/me/email-prefs",
+            get(reminders::get_prefs).put(reminders::set_prefs),
+        )
         .route("/programs", get(public::programs))
         .route("/programs/{id}/documents", get(public::program_documents))
         .route("/registrations", post(registrations::create))

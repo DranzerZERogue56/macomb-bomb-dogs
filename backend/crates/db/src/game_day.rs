@@ -348,6 +348,7 @@ pub struct Answer {
     pub game_id: Uuid,
     pub person_id: Uuid,
     pub status: String,
+    pub note: Option<String>,
 }
 
 /// Who said in or out for these games, limited to this team's players.
@@ -359,7 +360,7 @@ pub async fn answers(
 ) -> Result<Vec<Answer>, sqlx::Error> {
     sqlx::query_as!(
         Answer,
-        r#"SELECT a.game_id, a.person_id, a.status::text AS "status!"
+        r#"SELECT a.game_id, a.person_id, a.status::text AS "status!", a.note
            FROM player_availability a
            JOIN roster_entries r ON r.person_id = a.person_id AND r.team_id = $1 AND r.program_id = $2
            WHERE a.game_id = ANY($3)"#,
@@ -390,19 +391,22 @@ pub async fn can_answer(
     .await
 }
 
-/// In or out, for the player's own answer. The database checks the player is in this game.
+/// In or out, with an optional short note, for the player's own answer.
+/// The database checks the player is in this game.
 pub async fn set_answer(
     exec: impl PgExecutor<'_>,
     game: Uuid,
     person: Uuid,
     status: &str,
+    note: Option<&str>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
-        "INSERT INTO player_availability (game_id, person_id, status) VALUES ($1, $2, ($3::text)::availability)
-         ON CONFLICT (game_id, person_id) DO UPDATE SET status = EXCLUDED.status",
+        "INSERT INTO player_availability (game_id, person_id, status, note) VALUES ($1, $2, ($3::text)::availability, $4)
+         ON CONFLICT (game_id, person_id) DO UPDATE SET status = EXCLUDED.status, note = EXCLUDED.note",
         game,
         person,
-        status
+        status,
+        note
     )
     .execute(exec)
     .await?;
