@@ -584,6 +584,12 @@ async fn scorebook_body(
         .ok_or_else(not_found)?;
     let lines = db::game_day::box_score(pool, game).await?;
     let baskets = db::game_day::recent_baskets(pool, game).await?;
+    let here = db::game_day::checked_in(pool, game).await?;
+    let arrived: Vec<Uuid> = lines
+        .iter()
+        .filter(|l| here.contains(&l.person_id))
+        .map(|l| l.roster_id)
+        .collect();
     let roster = |team: Option<Uuid>| -> Vec<LineOut> {
         lines
             .iter()
@@ -611,6 +617,7 @@ async fn scorebook_body(
         "home_roster": roster(Some(g.home_team_id)),
         "away_roster": roster(g.away_team_id),
         "baskets": baskets,
+        "arrived": arrived,
     }))
 }
 
@@ -1063,4 +1070,70 @@ pub async fn update_roster_entry(
     .await?;
     tx.commit().await?;
     Ok(Json(json!({ "id": entry })).into_response())
+}
+
+// ---------- "your next game" and check-in (design §13t) ----------
+
+/// `GET /api/v1/me/next-game`: the player's live or next game, with their
+/// answer, their team's counts and whether "I'm here" is open.
+pub async fn next_game(State(state): State<AppState>, s: Session) -> Result<Response, AppError> {
+    let pool = &state.pools.write;
+    let Some(person) = db::game_day::person_for_account(pool, s.0.account().uuid()).await? else {
+        return Ok(Json(json!({ "game": null })).into_response());
+    };
+    let Some(g) = db::game_day::next_game(pool, person).await? else {
+        return Ok(Json(json!({ "game": null })).into_response());
+    };
+    let can_check_in = !g.checked_in && db::game_day::checkin_open(pool, g.id, person).await?;
+    let can_answer = db::game_day::can_answer(pool, g.id, person).await?;
+    let period_label = g
+        .period
+        .and_then(|p| Period::new(i64::from(p)).ok().map(Period::label));
+    Ok(Json(json!({ "game": {
+        "id": g.id,
+        "starts_at": g.starts_at.format(&time::format_description::well_known::Rfc3339).unwrap_or_default(),
+        "venue": g.venue,
+        "status": g.status,
+        "period_label": period_label,
+        "home_team": g.home_team,
+        "home_slug": g.home_slug,
+        "away_team": g.away_team,
+        "away_slug": g.away_slug,
+        "home_score": g.home_score,
+        "away_score": g.away_score,
+        "my_team_id": g.my_team_id,
+        "my_slug": g.my_slug,
+        "mine": g.mine,
+        "my_note": g.my_note,
+        "in_count": g.in_count,
+        "out_count": g.out_count,
+        "checked_in": g.checked_in,
+        "can_check_in": can_check_in,
+        "can_answer": can_answer,
+    }}))
+    .into_response())
+}
+
+/// `POST /api/v1/games/{id}/checkin`: "I'm here", for the player themselves.
+pub async fn check_in(
+    State(state): State<AppState>,
+    s: Session,
+    id: Result<Path<Uuid>, axum::extract::rejection::PathRejection>,
+) -> Result<Response, AppError> {
+    let game = path_uuid(id)?;
+    let pool = &state.pools.write;
+    let person = db::game_day::person_for_account(pool, s.0.account().uuid())
+        .await?
+        .ok_or_else(not_found)?;
+    if !db::game_day::checkin_open(pool, game, person).await? {
+        // Not their game at all looks the same as a game that doesn't exist.
+        if !db::game_day::plays_in(pool, game, person).await? {
+            return Err(not_found());
+        }
+        return Err(AppError::Conflict(
+            "Check-in opens an hour before tip-off and closes when the game ends.",
+        ));
+    }
+    db::game_day::check_in(pool, game, person).await?;
+    Ok(Json(json!({ "checked_in": true })).into_response())
 }

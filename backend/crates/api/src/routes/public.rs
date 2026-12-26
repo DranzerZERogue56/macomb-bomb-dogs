@@ -155,6 +155,7 @@ struct ProgramOut {
     registration_closes_at: OffsetDateTime,
     fee_cents: i64,
     spots_left: Option<i32>,
+    capacity: Option<i32>,
     venue: Option<String>,
     details: Option<String>,
 }
@@ -180,6 +181,7 @@ pub async fn programs(
             registration_closes_at: p.registration_closes_at,
             fee_cents: p.fee_cents,
             spots_left: p.spots_left,
+            capacity: p.capacity,
             venue: p.venue,
             details: p.details,
         })

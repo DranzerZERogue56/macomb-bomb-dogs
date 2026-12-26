@@ -107,6 +107,20 @@
 		me ??= r.me;
 	}
 
+	// "I'm here" for a player in this game, from an hour before tip-off.
+	let checkin = $state<'' | 'open' | 'done'>('');
+	let checkinError = $state('');
+	async function checkIn() {
+		checkinError = '';
+		try {
+			await api('POST', `/api/v1/games/${id}/checkin`, {});
+			navigator.vibrate?.([15, 60, 15]);
+			checkin = 'done';
+		} catch (e) {
+			checkinError = (e as ApiError).message;
+		}
+	}
+
 	onMount(() => {
 		id = param('id');
 		if (!isId(id)) {
@@ -121,6 +135,11 @@
 				const who = await loadMe().catch(() => null);
 				if (!who || who.two_step_needed || !page) return;
 				await Promise.all([
+					api<{ game: { id: string; can_check_in: boolean; checked_in: boolean } | null }>('GET', '/api/v1/me/next-game', undefined, { noCache: true })
+						.then((r) => {
+							if (r.game?.id === id) checkin = r.game.checked_in ? 'done' : r.game.can_check_in ? 'open' : '';
+						})
+						.catch(() => undefined),
 					insider(page.game.home.slug),
 					page.game.away ? insider(page.game.away.slug) : Promise.resolve(),
 					api('GET', `/api/v1/games/${id}/scorebook`)
@@ -198,6 +217,9 @@
 			<button class="btn btn-quiet small" onclick={share}>Share this game</button>
 			{#if shared}<span class="sub" role="status">{shared}</span>{/if}
 			{#if canScore}<a class="btn btn-action small" href={scoreHref(g.id)}>Open the scorebook</a>{/if}
+			{#if checkin === 'open'}<button class="btn btn-action small" onclick={checkIn}>I’m here</button>{/if}
+			{#if checkin === 'done'}<span class="sub" role="status">You’re checked in.</span>{/if}
+			{#if checkinError}<span class="sub" role="alert">{checkinError}</span>{/if}
 		</div>
 
 		<div class="tabs" role="tablist" aria-label="Game sections" tabindex="-1" onkeydown={onTabKey}>

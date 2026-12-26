@@ -64,6 +64,8 @@ pub fn router(state: AppState) -> Router {
             post(game_day::undo_basket),
         )
         .route("/games/{id}/clock", post(game_day::clock))
+        .route("/games/{id}/checkin", post(game_day::check_in))
+        .route("/me/next-game", get(game_day::next_game))
         .route("/me/game-day", get(game_day::my_game_day))
         .route("/answer", post(reminders::answer))
         .route("/unsubscribe", post(reminders::unsubscribe))

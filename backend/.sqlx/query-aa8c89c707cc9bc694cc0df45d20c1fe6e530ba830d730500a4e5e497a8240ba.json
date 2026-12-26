@@ -1,0 +1,124 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT g.id, g.starts_at, g.venue, g.status::text AS \"status!\", g.period,\n                  h.name AS home_team, h.slug AS home_slug,\n                  a.name AS \"away_team?\", a.slug AS \"away_slug?\",\n                  g.home_score, g.away_score,\n                  r.team_id AS my_team_id, t.slug AS my_slug,\n                  pa.status::text AS mine, pa.note AS my_note,\n                  (SELECT count(*) FROM player_availability x\n                     JOIN roster_entries xr ON xr.person_id = x.person_id\n                      AND xr.program_id = g.program_id AND xr.team_id = r.team_id\n                   WHERE x.game_id = g.id AND x.status = 'in') AS \"in_count!\",\n                  (SELECT count(*) FROM player_availability x\n                     JOIN roster_entries xr ON xr.person_id = x.person_id\n                      AND xr.program_id = g.program_id AND xr.team_id = r.team_id\n                   WHERE x.game_id = g.id AND x.status = 'out') AS \"out_count!\",\n                  EXISTS (SELECT 1 FROM game_checkins c\n                          WHERE c.game_id = g.id AND c.person_id = $1) AS \"checked_in!\"\n           FROM roster_entries r\n           JOIN programs pr ON pr.id = r.program_id AND pr.status <> 'archived'\n           JOIN games g ON g.program_id = r.program_id\n                       AND r.team_id IN (g.home_team_id, g.away_team_id)\n           JOIN teams t ON t.id = r.team_id\n           JOIN teams h ON h.id = g.home_team_id\n           LEFT JOIN teams a ON a.id = g.away_team_id\n           LEFT JOIN player_availability pa ON pa.game_id = g.id AND pa.person_id = $1\n           WHERE r.person_id = $1\n             AND (g.status = 'live'\n                  OR (g.status IN ('scheduled', 'postponed') AND g.starts_at > now() - interval '3 hours'))\n           ORDER BY (g.status = 'live') DESC, g.starts_at\n           LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "starts_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "venue",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "period",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 5,
+        "name": "home_team",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "home_slug",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "away_team?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "away_slug?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "home_score",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 10,
+        "name": "away_score",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 11,
+        "name": "my_team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 12,
+        "name": "my_slug",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 13,
+        "name": "mine",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 14,
+        "name": "my_note",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 15,
+        "name": "in_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 16,
+        "name": "out_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 17,
+        "name": "checked_in!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      null,
+      true,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "aa8c89c707cc9bc694cc0df45d20c1fe6e530ba830d730500a4e5e497a8240ba"
+}

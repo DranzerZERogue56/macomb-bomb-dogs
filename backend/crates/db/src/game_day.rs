@@ -807,3 +807,127 @@ pub async fn game_has_team(
     .fetch_one(exec)
     .await
 }
+
+// ---------- check-in and "your next game" (design §13t) ----------
+
+/// The check-in window is open for this player and game.
+pub async fn checkin_open(
+    exec: impl PgExecutor<'_>,
+    game: Uuid,
+    person: Uuid,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar!(r#"SELECT lba_checkin_open($1, $2) AS "ok!""#, game, person)
+        .fetch_one(exec)
+        .await
+}
+
+/// Checks the player in. Tapping twice keeps the first time.
+pub async fn check_in(
+    exec: impl PgExecutor<'_>,
+    game: Uuid,
+    person: Uuid,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "INSERT INTO game_checkins (game_id, person_id) VALUES ($1, $2)
+         ON CONFLICT (game_id, person_id) DO NOTHING",
+        game,
+        person
+    )
+    .execute(exec)
+    .await
+    .map(|_| ())
+}
+
+/// Who has checked in for a game.
+pub async fn checked_in(exec: impl PgExecutor<'_>, game: Uuid) -> Result<Vec<Uuid>, sqlx::Error> {
+    sqlx::query_scalar!(
+        "SELECT person_id FROM game_checkins WHERE game_id = $1 ORDER BY checked_in_at LIMIT 200",
+        game
+    )
+    .fetch_all(exec)
+    .await
+}
+
+#[derive(Debug, Clone)]
+pub struct NextGame {
+    pub id: Uuid,
+    pub starts_at: OffsetDateTime,
+    pub venue: String,
+    pub status: String,
+    pub period: Option<i16>,
+    pub home_team: String,
+    pub home_slug: String,
+    pub away_team: Option<String>,
+    pub away_slug: Option<String>,
+    pub home_score: Option<i32>,
+    pub away_score: Option<i32>,
+    pub my_team_id: Uuid,
+    pub my_slug: String,
+    pub mine: Option<String>,
+    pub my_note: Option<String>,
+    pub in_count: i64,
+    pub out_count: i64,
+    pub checked_in: bool,
+}
+
+/// The player's live game, or else their next one (a game that was due to
+/// start in the last 3 hours still counts, so the card doesn't vanish at
+/// tip-off before a scorer starts the clock).
+pub async fn next_game(
+    exec: impl PgExecutor<'_>,
+    person: Uuid,
+) -> Result<Option<NextGame>, sqlx::Error> {
+    sqlx::query_as!(
+        NextGame,
+        r#"SELECT g.id, g.starts_at, g.venue, g.status::text AS "status!", g.period,
+                  h.name AS home_team, h.slug AS home_slug,
+                  a.name AS "away_team?", a.slug AS "away_slug?",
+                  g.home_score, g.away_score,
+                  r.team_id AS my_team_id, t.slug AS my_slug,
+                  pa.status::text AS mine, pa.note AS my_note,
+                  (SELECT count(*) FROM player_availability x
+                     JOIN roster_entries xr ON xr.person_id = x.person_id
+                      AND xr.program_id = g.program_id AND xr.team_id = r.team_id
+                   WHERE x.game_id = g.id AND x.status = 'in') AS "in_count!",
+                  (SELECT count(*) FROM player_availability x
+                     JOIN roster_entries xr ON xr.person_id = x.person_id
+                      AND xr.program_id = g.program_id AND xr.team_id = r.team_id
+                   WHERE x.game_id = g.id AND x.status = 'out') AS "out_count!",
+                  EXISTS (SELECT 1 FROM game_checkins c
+                          WHERE c.game_id = g.id AND c.person_id = $1) AS "checked_in!"
+           FROM roster_entries r
+           JOIN programs pr ON pr.id = r.program_id AND pr.status <> 'archived'
+           JOIN games g ON g.program_id = r.program_id
+                       AND r.team_id IN (g.home_team_id, g.away_team_id)
+           JOIN teams t ON t.id = r.team_id
+           JOIN teams h ON h.id = g.home_team_id
+           LEFT JOIN teams a ON a.id = g.away_team_id
+           LEFT JOIN player_availability pa ON pa.game_id = g.id AND pa.person_id = $1
+           WHERE r.person_id = $1
+             AND (g.status = 'live'
+                  OR (g.status IN ('scheduled', 'postponed') AND g.starts_at > now() - interval '3 hours'))
+           ORDER BY (g.status = 'live') DESC, g.starts_at
+           LIMIT 1"#,
+        person
+    )
+    .fetch_optional(exec)
+    .await
+}
+
+/// The person is on either team's roster for this game.
+pub async fn plays_in(
+    exec: impl PgExecutor<'_>,
+    game: Uuid,
+    person: Uuid,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (
+             SELECT 1 FROM games g JOIN roster_entries r
+               ON r.program_id = g.program_id AND r.team_id IN (g.home_team_id, g.away_team_id)
+             WHERE g.id = $1 AND r.person_id = $2) AS "ok!""#,
+        game,
+        person
+    )
+    .fetch_one(exec)
+    .await
+}

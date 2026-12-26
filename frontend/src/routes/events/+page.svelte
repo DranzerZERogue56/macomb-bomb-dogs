@@ -14,6 +14,7 @@
 		registration_closes_at: string;
 		fee_cents: number;
 		spots_left: number | null;
+		capacity: number | null;
 		venue: string | null;
 		details: string | null;
 	};
@@ -93,6 +94,12 @@
 	{/if}
 </section>
 
+{#snippet bar(capacity: number, left: number)}
+	<div class="fill" role="meter" aria-valuemin="0" aria-valuemax={capacity} aria-valuenow={capacity - left} aria-label="{capacity - left} of {capacity} spots taken">
+		<span style:width="{Math.min(100, Math.round(((capacity - left) / capacity) * 100))}%"></span>
+	</div>
+{/snippet}
+
 {#snippet card(e: Program)}
 	<h3>{e.name}</h3>
 	<p class="when">{startText(e.starts_on)}</p>
@@ -103,6 +110,9 @@
 		<div><dt>Spots</dt><dd class="tabular">{spotsText(e.spots_left)}</dd></div>
 		<div><dt>Sign up by</dt><dd>{dayOf(e.registration_closes_at)}</dd></div>
 	</dl>
+	{#if e.capacity && e.spots_left !== null}
+		{@render bar(e.capacity, e.spots_left)}
+	{/if}
 	{#if e.spots_left === 0}
 		<p class="sub">This one is full.</p>
 	{:else}
@@ -111,6 +121,26 @@
 {/snippet}
 
 <style>
+	.fill {
+		height: 8px;
+		border-radius: 4px;
+		background: rgb(255 255 255 / 0.12);
+		overflow: hidden;
+		margin-bottom: var(--space-2);
+	}
+	.fill span {
+		display: block;
+		height: 100%;
+		background: var(--gold);
+		border-radius: inherit;
+		transform-origin: left;
+		animation: grow 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+	}
+	@keyframes grow {
+		from {
+			transform: scaleX(0);
+		}
+	}
 	.page {
 		margin-top: var(--space-6);
 		display: grid;
