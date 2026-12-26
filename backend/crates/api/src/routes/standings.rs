@@ -7,7 +7,7 @@ use axum::Json;
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
 use db::public::Team;
-use domain::standings::{Final, Row, table};
+use domain::standings::{Final, Row, last_five, table};
 use serde::Serialize;
 use serde_json::json;
 use sqlx::PgPool;
@@ -31,9 +31,16 @@ pub struct StandingOut {
     /// Half games (3 is 1.5 games behind).
     pub behind_halves: i64,
     pub next_game: Option<GameOut>,
+    /// Last five results, newest first: "W", "L" or "T".
+    pub last5: Vec<&'static str>,
 }
 
-fn out(row: &Row<usize>, team: &Team, next: Option<GameOut>) -> StandingOut {
+fn out(
+    row: &Row<usize>,
+    team: &Team,
+    next: Option<GameOut>,
+    last5: Vec<&'static str>,
+) -> StandingOut {
     StandingOut {
         rank: row.rank,
         slug: team.slug.clone(),
@@ -48,6 +55,7 @@ fn out(row: &Row<usize>, team: &Team, next: Option<GameOut>) -> StandingOut {
         pct: row.pct_thousandths,
         behind_halves: row.behind_halves,
         next_game: next,
+        last5,
     }
 }
 
@@ -78,7 +86,12 @@ pub async fn table_for(pool: &PgPool, program: Uuid) -> Result<Vec<StandingOut>,
         .iter()
         .filter_map(|row| {
             let team = teams.get(row.team)?;
-            Some(out(row, team, next.remove(&team.id)))
+            Some(out(
+                row,
+                team,
+                next.remove(&team.id),
+                last_five(row.team, &finals),
+            ))
         })
         .collect())
 }
@@ -95,7 +108,7 @@ pub async fn standings(State(state): State<AppState>) -> Result<Response, AppErr
             let order: Vec<usize> = (0..teams.len()).collect();
             table(&order, &[])
                 .iter()
-                .filter_map(|row| Some(out(row, teams.get(row.team)?, None)))
+                .filter_map(|row| Some(out(row, teams.get(row.team)?, None, Vec::new())))
                 .collect()
         }
     };

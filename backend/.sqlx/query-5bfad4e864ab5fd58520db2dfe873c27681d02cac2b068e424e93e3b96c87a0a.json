@@ -1,0 +1,72 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT g.id AS game_id, g.starts_at, (g.home_team_id = $1) AS \"home!\",\n                  CASE WHEN g.home_team_id = $1 THEN a.name ELSE h.name END AS \"opponent?\",\n                  CASE WHEN g.home_team_id = $1 THEN g.home_score ELSE g.away_score END AS team_score,\n                  CASE WHEN g.home_team_id = $1 THEN g.away_score ELSE g.home_score END AS opponent_score,\n                  coalesce(sum(s.points), 0)::bigint AS \"points!\",\n                  count(s.id) FILTER (WHERE s.points = 3) AS \"fg3!\",\n                  count(s.id) FILTER (WHERE s.points = 1) AS \"ftm!\"\n           FROM games g\n           JOIN teams h ON h.id = g.home_team_id\n           LEFT JOIN teams a ON a.id = g.away_team_id\n           LEFT JOIN score_events s ON s.game_id = g.id AND s.team_id = $1\n                                   AND s.person_id = $3 AND s.voided_at IS NULL\n           WHERE g.program_id = $2 AND g.status = 'final' AND $1 IN (g.home_team_id, g.away_team_id)\n           GROUP BY g.id, h.name, a.name\n           ORDER BY g.starts_at DESC\n           LIMIT 200",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "game_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "starts_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "home!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "opponent?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "team_score",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "opponent_score",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "points!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "fg3!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "ftm!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "5bfad4e864ab5fd58520db2dfe873c27681d02cac2b068e424e93e3b96c87a0a"
+}

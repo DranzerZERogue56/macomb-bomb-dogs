@@ -170,6 +170,29 @@ pub fn table<T: Copy + Eq>(teams: &[T], games: &[Final<T>]) -> Vec<Row<T>> {
     rows
 }
 
+/// A team's last five results, newest first ("W", "L" or "T"). `games`
+/// must be oldest first.
+pub fn last_five<T: Copy + Eq>(team: T, games: &[Final<T>]) -> Vec<&'static str> {
+    games
+        .iter()
+        .rev()
+        .filter(|g| g.home != g.away && (g.home == team || g.away == team))
+        .take(5)
+        .map(|g| {
+            let (us, them) = if g.home == team {
+                (g.home_score, g.away_score)
+            } else {
+                (g.away_score, g.home_score)
+            };
+            match us.cmp(&them) {
+                Ordering::Greater => "W",
+                Ordering::Less => "L",
+                Ordering::Equal => "T",
+            }
+        })
+        .collect()
+}
+
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 mod tests {
@@ -285,5 +308,26 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn last_five_is_newest_first() {
+        let g = |home: u8, away: u8, h: u32, a: u32| Final {
+            home,
+            away,
+            home_score: h,
+            away_score: a,
+        };
+        let games = [
+            g(1, 2, 50, 40),
+            g(2, 1, 50, 40),
+            g(1, 3, 10, 10),
+            g(3, 2, 1, 2),
+            g(1, 2, 3, 1),
+            g(1, 2, 3, 1),
+            g(2, 1, 9, 1),
+        ];
+        assert_eq!(last_five(1, &games), vec!["L", "W", "W", "T", "L"]);
+        assert!(last_five(9, &games).is_empty());
     }
 }

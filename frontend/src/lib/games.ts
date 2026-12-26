@@ -36,6 +36,8 @@ export type Line = {
 	/** Shown only for players 18 and over, e.g. `6' 2"`. */
 	height?: string | null;
 	weight_lb?: number | null;
+	/** 18 or over: has a public player card. */
+	adult?: boolean;
 	ftm: number;
 	fg2: number;
 	fg3: number;
@@ -43,6 +45,9 @@ export type Line = {
 };
 
 export const teamHref = (slug: string) => `/team?slug=${encodeURIComponent(slug)}`;
+export const playerHref = (rosterId: string) => `/player?id=${encodeURIComponent(rosterId)}`;
+/** Tenths to one decimal: 125 is "12.5". */
+export const tenthsText = (t: number) => `${Math.floor(t / 10)}.${t % 10}`;
 export const gameHref = (id: string) => `/game?id=${encodeURIComponent(id)}`;
 export const scoreHref = (id: string) => `/score?game=${encodeURIComponent(id)}`;
 

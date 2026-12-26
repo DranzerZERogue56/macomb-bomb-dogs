@@ -801,6 +801,14 @@ Plan: `.plans/league-engagement-spec.md`, phase A.
 - Motion: the score rolls up with a gold flash when it changes, new plays slide in, the LIVE dot pulses, "Updated Xs ago". All of it stops when the device asks for less motion.
 - Admin Photos: optional "From which game?" step.
 
+## 13q. League leaders, player cards, last 5, highlight clips (built 2026-12-25)
+
+- `GET /api/v1/leaders` (public): top 5 this season for points, 3-pointers and free throws per game. Only players in at least half of their team's finished games; ties go to the bigger total, then the name. "Played" means a finished game they scored in, because the site doesn't record minutes and the read login can't see who said they'd come. Averages are whole tenths (`domain::leaders`, random-input tests). Under-18s appear by short name, never linked.
+- `GET /api/v1/players/{roster_id}` (public): adults only; anything else is "not found". Short name, number, team, position, height, weight, season averages, every finished game (newest first), career by season, highlight clip.
+- Standings rows gain `last5` (newest first). Box scores and season sheets say which players have a card (`adult`).
+- Migration 0015: `public_roster.adult` (walk-ons count as adults: coaches can only add adult walk-ons); `player_highlights` (one clip per player per season, YouTube ID only). `PUT/DELETE /api/v1/admin/roster/{id}/highlight`: the player's team admins or the league; row security refuses other teams too.
+- Pages: Teams gets a League leaders section and last-5 dots; `/player?id=` is the card with a Share button; names in box scores, team sheets and leaders link to cards; Admin Roster gets a "Highlight clip" box for adult players.
+
 ## 14. Decisions
 
 **Made by Ben, 2026-12-21:**

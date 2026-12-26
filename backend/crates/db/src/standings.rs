@@ -52,6 +52,7 @@ pub async fn finals(pool: &PgPool, program: Uuid) -> Result<Vec<FinalRow>, sqlx:
            WHERE g.program_id = $1 AND g.status = 'final'
              AND g.away_team_id IS NOT NULL
              AND g.home_score IS NOT NULL AND g.away_score IS NOT NULL
+           ORDER BY g.starts_at, g.id
            LIMIT 5000"#,
         program
     )

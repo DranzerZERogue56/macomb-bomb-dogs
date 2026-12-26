@@ -1,0 +1,100 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id AS \"roster_id!\", r.person_id AS \"person_id!\", r.program_id AS \"program_id!\",\n                  p.name AS program_name, r.public_name AS \"public_name!\",\n                  coalesce(r.adult, false) AS \"adult!\", r.jersey_number, r.position,\n                  r.height_in, r.weight_lb, r.team_id AS \"team_id!\", t.slug AS team_slug,\n                  t.name AS team_name, t.accent_hex\n           FROM public_roster r\n           JOIN teams t ON t.id = r.team_id\n           JOIN programs p ON p.id = r.program_id\n           WHERE r.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "roster_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "person_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "program_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "program_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "public_name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "adult!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "jersey_number",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 7,
+        "name": "position",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "height_in",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 9,
+        "name": "weight_lb",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 10,
+        "name": "team_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 11,
+        "name": "team_slug",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "team_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 13,
+        "name": "accent_hex",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      false,
+      true,
+      null,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "c5cacd88eb522fb97ebb45b8e3ea5f5df07325e7aa2e980d7ee464983634187f"
+}

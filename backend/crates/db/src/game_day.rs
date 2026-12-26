@@ -58,6 +58,8 @@ pub struct StatLine {
     /// Only for players 18 and over (the view hides it for younger players).
     pub height_in: Option<i16>,
     pub weight_lb: Option<i16>,
+    /// 18 or over: gets a public player card.
+    pub adult: bool,
     pub ftm: i64,
     pub fg2: i64,
     pub fg3: i64,
@@ -73,7 +75,7 @@ pub async fn box_score(
         StatLine,
         r#"SELECT r.id AS "roster_id!", r.team_id AS "team_id!", r.person_id AS "person_id!",
                   r.public_name AS "public_name!", r.jersey_number, r.position,
-                  r.height_in, r.weight_lb,
+                  r.height_in, r.weight_lb, coalesce(r.adult, false) AS "adult!",
                   count(s.id) FILTER (WHERE s.points = 1) AS "ftm!",
                   count(s.id) FILTER (WHERE s.points = 2) AS "fg2!",
                   count(s.id) FILTER (WHERE s.points = 3) AS "fg3!",
@@ -83,7 +85,7 @@ pub async fn box_score(
            LEFT JOIN score_events s ON s.game_id = g.id AND s.team_id = r.team_id
                                    AND s.person_id = r.person_id AND s.voided_at IS NULL
            WHERE g.id = $1
-           GROUP BY r.id, r.team_id, r.person_id, r.public_name, r.jersey_number, r.position, r.height_in, r.weight_lb
+           GROUP BY r.id, r.team_id, r.person_id, r.public_name, r.jersey_number, r.position, r.height_in, r.weight_lb, r.adult
            ORDER BY r.jersey_number NULLS LAST, r.public_name
            LIMIT 200"#,
         game
@@ -171,7 +173,7 @@ pub async fn season_stats(
         StatLine,
         r#"SELECT r.id AS "roster_id!", r.team_id AS "team_id!", r.person_id AS "person_id!",
                   r.public_name AS "public_name!", r.jersey_number, r.position,
-                  r.height_in, r.weight_lb,
+                  r.height_in, r.weight_lb, coalesce(r.adult, false) AS "adult!",
                   count(s.id) FILTER (WHERE s.points = 1) AS "ftm!",
                   count(s.id) FILTER (WHERE s.points = 2) AS "fg2!",
                   count(s.id) FILTER (WHERE s.points = 3) AS "fg3!",
@@ -180,7 +182,7 @@ pub async fn season_stats(
            LEFT JOIN score_events s ON s.person_id = r.person_id AND s.team_id = r.team_id AND s.voided_at IS NULL
                 AND s.game_id IN (SELECT g.id FROM games g WHERE g.program_id = r.program_id)
            WHERE r.team_id = $1 AND r.program_id = $2
-           GROUP BY r.id, r.team_id, r.person_id, r.public_name, r.jersey_number, r.position, r.height_in, r.weight_lb
+           GROUP BY r.id, r.team_id, r.person_id, r.public_name, r.jersey_number, r.position, r.height_in, r.weight_lb, r.adult
            ORDER BY r.jersey_number NULLS LAST, r.public_name
            LIMIT 200"#,
         team,

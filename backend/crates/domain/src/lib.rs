@@ -14,6 +14,7 @@ pub mod game;
 pub mod ical;
 pub mod ids;
 pub mod kinds;
+pub mod leaders;
 pub mod money;
 pub mod order;
 pub mod password;

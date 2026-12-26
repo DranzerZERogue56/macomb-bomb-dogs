@@ -23,6 +23,7 @@ mod guardian;
 mod health;
 mod moves;
 mod offers;
+mod players;
 mod public;
 mod registrations;
 mod schedule;
@@ -40,6 +41,8 @@ pub fn router(state: AppState) -> Router {
         .route("/games", get(public::games))
         .route("/games/next", get(public::next_game))
         .route("/standings", get(standings::standings))
+        .route("/leaders", get(players::leaders))
+        .route("/players/{id}", get(players::card))
         .route("/photos", get(public::gallery))
         .route("/videos", get(videos::list))
         .route("/calendar/league.ics", get(calendar::league))
@@ -124,6 +127,10 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/admin/roster/{id}",
             delete(admin::remove_player).put(game_day::update_roster_entry),
+        )
+        .route(
+            "/admin/roster/{id}/highlight",
+            put(players::set_highlight).delete(players::remove_highlight),
         )
         .route(
             "/admin/games/{id}/scorekeepers",
