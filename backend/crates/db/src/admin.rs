@@ -627,6 +627,8 @@ pub struct NewPhoto<'a> {
     pub bytes: i32,
     pub alt_text: &'a str,
     pub uploaded_by: Uuid,
+    /// The game it's from, if any; must be one of the team's games.
+    pub game: Option<Uuid>,
 }
 
 pub async fn insert_photo(
@@ -635,8 +637,8 @@ pub async fn insert_photo(
 ) -> Result<PhotoId, sqlx::Error> {
     let id = PhotoId::new();
     sqlx::query!(
-        "INSERT INTO photos (id, team_id, storage_key, width, height, bytes, alt_text, uploaded_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+        "INSERT INTO photos (id, team_id, storage_key, width, height, bytes, alt_text, uploaded_by, game_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
         id.uuid(),
         p.team.uuid(),
         p.storage_key,
@@ -645,6 +647,7 @@ pub async fn insert_photo(
         p.bytes,
         p.alt_text,
         p.uploaded_by,
+        p.game,
     )
     .execute(conn)
     .await?;

@@ -187,8 +187,50 @@ pub async fn game_page(
         let team_points = (i64::from(score.unwrap_or(0)) - credited).max(0);
         json!({ "players": players, "team_points": team_points })
     };
+    let leaders = game_leaders(&lines, g.home_team_id, g.away_team_id);
+    let recap = if g.status == "final" {
+        g.away_team.as_ref().map(|away_name| {
+            let top =
+                |team: Uuid| top_scorer(&lines, team).map(|l| (l.public_name.clone(), l.points));
+            let quarters: Vec<domain::recap::Quarter> = (1..=last)
+                .filter_map(|n| Period::new(i64::from(n)).ok())
+                .map(|p| {
+                    let pts = |team: Option<Uuid>| -> i64 {
+                        per.iter()
+                            .filter(|x| Some(x.team_id) == team && x.period == p.get())
+                            .map(|x| x.points)
+                            .sum()
+                    };
+                    (p.label(), pts(Some(g.home_team_id)), pts(g.away_team_id))
+                })
+                .collect();
+            domain::recap::recap(
+                &domain::recap::Side {
+                    name: g.home_team.clone(),
+                    score: i64::from(g.home_score.unwrap_or(0)),
+                    top: top(g.home_team_id),
+                },
+                &domain::recap::Side {
+                    name: away_name.clone(),
+                    score: i64::from(g.away_score.unwrap_or(0)),
+                    top: g.away_team_id.and_then(top),
+                },
+                &quarters,
+            )
+        })
+    } else {
+        None
+    };
+    let photos: Vec<_> = db::game_day::game_photos(pool, id)
+        .await?
+        .iter()
+        .map(|p| json!({ "id": p.id, "url": format!("/media/{}", p.storage_key), "width": p.width, "height": p.height, "alt_text": p.alt_text }))
+        .collect();
     let body = json!({
         "game": GameHead::from(&g),
+        "leaders": leaders,
+        "recap": recap,
+        "photos": photos,
         "periods": periods,
         "box": { "home": side(Some(g.home_team_id), g.home_score),
                  "away": side(g.away_team_id, g.away_score) },
@@ -199,6 +241,85 @@ pub async fn game_page(
         PUBLIC_CACHE
     };
     Ok(([cache], Json(body)).into_response())
+}
+
+/// The player with the most points on a team (ties: alphabetical), if any scored.
+fn top_scorer(lines: &[StatLine], team: Uuid) -> Option<&StatLine> {
+    lines
+        .iter()
+        .filter(|l| l.team_id == team && l.points > 0)
+        .min_by(|a, b| {
+            b.points
+                .cmp(&a.points)
+                .then_with(|| a.public_name.cmp(&b.public_name))
+        })
+}
+
+/// Top scorer for each side, and whoever made the most 3s.
+fn game_leaders(lines: &[StatLine], home: Uuid, away: Option<Uuid>) -> serde_json::Value {
+    let who = |l: &StatLine| json!({ "roster_id": l.roster_id, "name": l.public_name, "points": l.points, "fg3": l.fg3 });
+    let threes = lines
+        .iter()
+        .filter(|l| l.fg3 > 0)
+        .min_by(|a, b| {
+            b.fg3
+                .cmp(&a.fg3)
+                .then_with(|| a.public_name.cmp(&b.public_name))
+        })
+        .map(|l| {
+            let mut v = who(l);
+            if let Some(o) = v.as_object_mut() {
+                o.insert("home".into(), json!(l.team_id == home));
+            }
+            v
+        });
+    json!({
+        "home": top_scorer(lines, home).map(who),
+        "away": away.and_then(|a| top_scorer(lines, a)).map(who),
+        "threes": threes,
+    })
+}
+
+/// `GET /api/v1/games/{id}/plays`: every basket in order with the score
+/// after it. Guests get short names; the page swaps in full names for members.
+pub async fn plays(
+    State(state): State<AppState>,
+    id: Result<Path<Uuid>, axum::extract::rejection::PathRejection>,
+) -> Result<Response, AppError> {
+    let id = path_uuid(id)?;
+    let pool = &state.pools.read;
+    let g = db::game_day::game(pool, id).await?.ok_or_else(not_found)?;
+    let rows = db::game_day::plays(pool, id).await?;
+    let sides: Vec<(bool, i64)> = rows
+        .iter()
+        .map(|p| (p.team_id == g.home_team_id, i64::from(p.points)))
+        .collect();
+    let scores = domain::recap::running(&sides);
+    let list: Vec<_> = rows
+        .iter()
+        .zip(scores)
+        .map(|(p, (home, away))| {
+            let label = Period::new(i64::from(p.period)).map(Period::label).unwrap_or_default();
+            json!({
+                "id": p.id,
+                "period": p.period,
+                "period_label": label,
+                "home": p.team_id == g.home_team_id,
+                "points": p.points,
+                "roster_id": p.roster_id,
+                "name": p.public_name,
+                "home_score": home,
+                "away_score": away,
+                "at": p.created_at.format(&time::format_description::well_known::Rfc3339).unwrap_or_default(),
+            })
+        })
+        .collect();
+    let cache = if g.status == "live" {
+        LIVE_CACHE
+    } else {
+        PUBLIC_CACHE
+    };
+    Ok(([cache], Json(json!({ "plays": list }))).into_response())
 }
 
 // ---------- guests: one team ----------
