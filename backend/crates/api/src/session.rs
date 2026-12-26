@@ -159,6 +159,12 @@ impl Admin {
         self.roles.iter().any(|r| r.role == "league_admin")
     }
 
+    /// The site's builder (design §13o): a league admin nobody in the
+    /// website can remove.
+    pub fn is_it(&self) -> bool {
+        self.roles.iter().any(|r| r.it_admin)
+    }
+
     pub fn team_ids(&self) -> Vec<Uuid> {
         self.roles.iter().filter_map(|r| r.team_id).collect()
     }

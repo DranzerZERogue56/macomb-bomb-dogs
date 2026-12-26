@@ -688,13 +688,15 @@ pub struct AdminRow {
     pub team_id: Option<Uuid>,
     pub team_name: Option<String>,
     pub mfa_enabled: bool,
+    pub it_admin: bool,
 }
 
 pub async fn admins(exec: impl PgExecutor<'_>) -> Result<Vec<AdminRow>, sqlx::Error> {
     sqlx::query_as!(
         AdminRow,
         r#"SELECT r.id, a.email, r.role::text AS "role!", r.team_id, t.name AS "team_name?",
-                  EXISTS (SELECT 1 FROM mfa_totp m WHERE m.account_id = a.id AND m.enabled_at IS NOT NULL) AS "mfa_enabled!"
+                  EXISTS (SELECT 1 FROM mfa_totp m WHERE m.account_id = a.id AND m.enabled_at IS NOT NULL) AS "mfa_enabled!",
+                  EXISTS (SELECT 1 FROM it_admins i WHERE i.account_id = a.id) AS "it_admin!"
            FROM account_roles r JOIN accounts a ON a.id = r.account_id LEFT JOIN teams t ON t.id = r.team_id
            ORDER BY a.email, r.role
            LIMIT 500"#
@@ -741,6 +743,54 @@ pub async fn grant_role(
     } else {
         Grant::AlreadyHad(account)
     })
+}
+
+/// Whose role this is, and whether they're an IT admin.
+pub async fn role_owner(
+    conn: &mut PgConnection,
+    id: Uuid,
+) -> Result<Option<(Uuid, String, bool)>, sqlx::Error> {
+    let row = sqlx::query!(
+        r#"SELECT r.account_id, r.role::text AS "role!",
+                  EXISTS (SELECT 1 FROM it_admins i WHERE i.account_id = r.account_id) AS "it_admin!"
+           FROM account_roles r WHERE r.id = $1"#,
+        id
+    )
+    .fetch_optional(conn)
+    .await?;
+    Ok(row.map(|r| (r.account_id, r.role, r.it_admin)))
+}
+
+/// Makes an account an IT admin (and a league admin). Only for the
+/// `lba-server grant-admin <email> it` command, which uses the owner login.
+pub async fn bootstrap_it_admin(
+    owner_pool: &PgPool,
+    email: &str,
+) -> Result<Option<Uuid>, sqlx::Error> {
+    let mut tx = owner_pool.begin().await?;
+    let Some(account) = sqlx::query_scalar!("SELECT id FROM accounts WHERE email = $1", email)
+        .fetch_optional(&mut *tx)
+        .await?
+    else {
+        return Ok(None);
+    };
+    sqlx::query!(
+        "INSERT INTO account_roles (id, account_id, role, team_id, granted_by)
+         VALUES ($1, $2, 'league_admin', NULL, 'command line')
+         ON CONFLICT (account_id, role, team_id) DO NOTHING",
+        RoleId::new().uuid(),
+        account,
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query!(
+        "INSERT INTO it_admins (account_id) VALUES ($1) ON CONFLICT DO NOTHING",
+        account
+    )
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(Some(account))
 }
 
 /// Removes a role and returns whose it was.

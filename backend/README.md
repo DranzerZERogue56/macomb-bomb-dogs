@@ -132,6 +132,7 @@ Sample games, rosters and baskets for local testing: `psql ... -f db/sample-game
 ```sh
 # 1. Create the account on the website and confirm the email.
 # 2. Then, with MIGRATE_DATABASE_URL set:
+lba-server grant-admin you@example.com it                      # IT admin (can't be removed from the website)
 lba-server grant-admin someone@example.com league            # league admin
 lba-server grant-admin coach@example.com team:macomb-bomb-dogs  # team admin
 # 3. They log in and must turn on two-step login before doing admin work.

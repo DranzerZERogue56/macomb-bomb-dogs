@@ -1,7 +1,7 @@
 //! `lba-server serve`   web server (+ background worker unless RUN_WORKER=false)
 //! `lba-server worker`  background worker only
 //! `lba-server migrate` table changes; a separate deploy step, never at start-up (design S7)
-//! `lba-server grant-admin <email> league|team:<slug>`  makes an admin from the command line
+//! `lba-server grant-admin <email> it|league|team:<slug>`  makes an admin from the command line
 //!                      (the first league admin has to start somewhere)
 use server::settings::Settings;
 use server::worker::Worker;
@@ -52,16 +52,31 @@ async fn run() -> Result<(), String> {
                 .ok_or("setting MIGRATE_DATABASE_URL is missing")?;
             let email = std::env::args()
                 .nth(2)
-                .ok_or("usage: grant-admin <email> league|team:<slug>")?;
+                .ok_or("usage: grant-admin <email> it|league|team:<slug>")?;
             let email = domain::Email::parse(&email).map_err(|e| e.0.to_owned())?;
             let which = std::env::args()
                 .nth(3)
-                .ok_or("usage: grant-admin <email> league|team:<slug>")?;
+                .ok_or("usage: grant-admin <email> it|league|team:<slug>")?;
+            if which == "it" {
+                let pool = db::connect(url, 1).await.map_err(|e| e.to_string())?;
+                return match db::admin::bootstrap_it_admin(&pool, email.as_str())
+                    .await
+                    .map_err(|e| e.to_string())?
+                {
+                    Some(_) => {
+                        tracing::info!(
+                            "IT admin made; they must turn on two-step login before doing admin work"
+                        );
+                        Ok(())
+                    }
+                    None => Err("no account with that email; create the account first".into()),
+                };
+            }
             let team = match which.as_str() {
                 "league" => None,
                 t => Some(
                     t.strip_prefix("team:")
-                        .ok_or("say league or team:<slug>")?
+                        .ok_or("say it, league or team:<slug>")?
                         .to_owned(),
                 ),
             };

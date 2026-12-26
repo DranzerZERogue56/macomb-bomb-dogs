@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT r.id, a.email, r.role::text AS \"role!\", r.team_id, t.name AS \"team_name?\",\n                  EXISTS (SELECT 1 FROM mfa_totp m WHERE m.account_id = a.id AND m.enabled_at IS NOT NULL) AS \"mfa_enabled!\"\n           FROM account_roles r JOIN accounts a ON a.id = r.account_id LEFT JOIN teams t ON t.id = r.team_id\n           ORDER BY a.email, r.role\n           LIMIT 500",
+  "query": "SELECT r.id, a.email, r.role::text AS \"role!\", r.team_id, t.name AS \"team_name?\",\n                  EXISTS (SELECT 1 FROM mfa_totp m WHERE m.account_id = a.id AND m.enabled_at IS NOT NULL) AS \"mfa_enabled!\",\n                  EXISTS (SELECT 1 FROM it_admins i WHERE i.account_id = a.id) AS \"it_admin!\"\n           FROM account_roles r JOIN accounts a ON a.id = r.account_id LEFT JOIN teams t ON t.id = r.team_id\n           ORDER BY a.email, r.role\n           LIMIT 500",
   "describe": {
     "columns": [
       {
@@ -32,6 +32,11 @@
         "ordinal": 5,
         "name": "mfa_enabled!",
         "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "it_admin!",
+        "type_info": "Bool"
       }
     ],
     "parameters": {
@@ -43,8 +48,9 @@
       null,
       true,
       false,
+      null,
       null
     ]
   },
-  "hash": "e75fe46c52342ff352af724e7170d324ac0edf0704398263efd1853497c3615e"
+  "hash": "d382516f261a413b0d4b53d8044cfe0d499d6989215a2bc380636b8f03b8bc4c"
 }
