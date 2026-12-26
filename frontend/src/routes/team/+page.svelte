@@ -27,10 +27,13 @@
 		home: boolean;
 		opponent: string | null;
 		mine: 'in' | 'out' | null;
+		my_note: string | null;
 		in_count: number;
 		out_count: number;
 		in?: string[];
 		out?: string[];
+		/** Coaches: each player's note, by roster entry. */
+		answer_notes?: Record<string, string>;
 	};
 	type Inside = {
 		role: 'player' | 'manager';
@@ -83,11 +86,16 @@
 		scoring = new Set((r?.scoring ?? []).map((g) => g.id));
 	});
 
+	// A short note with the answer ("Running 10 minutes late").
+	let answerNote = $state<Record<string, string>>({});
+	const withNote = (g: InsideGame, id: string) => (g.answer_notes?.[id] ? `${nameOf(id)} (“${g.answer_notes[id]}”)` : nameOf(id));
+
 	async function answer(g: InsideGame, status: 'in' | 'out') {
 		error = '';
 		saving = g.id;
 		try {
-			await api('PUT', `/api/v1/games/${g.id}/availability`, { status });
+			await api('PUT', `/api/v1/games/${g.id}/availability`, { status, note: answerNote[g.id] ?? g.my_note ?? '' });
+			navigator.vibrate?.(15);
 			await loadInside();
 		} catch (e) {
 			error = (e as ApiError).message;
@@ -190,14 +198,18 @@
 									{#if mapHref(g.venue)}<a href={mapHref(g.venue)} target="_blank" rel="noopener">{g.venue}</a>{:else}{g.venue}{/if}. {g.in_count} in, {g.out_count} out.
 								</span>
 								{#if manager && (g.in?.length || g.out?.length)}
-									<span class="sub">In: {g.in?.map(nameOf).join(', ') || 'nobody yet'}</span>
-									<span class="sub">Out: {g.out?.map(nameOf).join(', ') || 'nobody'}</span>
+									<span class="sub">In: {g.in?.map((id) => withNote(g, id)).join(', ') || 'nobody yet'}</span>
+									<span class="sub">Out: {g.out?.map((id) => withNote(g, id)).join(', ') || 'nobody'}</span>
 								{/if}
 							</div>
 							<div class="actions">
 								{#if inside.me}
 									<button class={['btn', 'small', g.mine === 'in' ? 'btn-gold' : 'btn-quiet']} aria-pressed={g.mine === 'in'} disabled={saving === g.id} onclick={() => answer(g, 'in')}>I’m in</button>
 									<button class={['btn', 'small', g.mine === 'out' ? 'btn-gold' : 'btn-quiet']} aria-pressed={g.mine === 'out'} disabled={saving === g.id} onclick={() => answer(g, 'out')}>I’m out</button>
+									<label class="note-in">
+										<span class="visually-hidden">Note with your answer</span>
+										<input value={answerNote[g.id] ?? g.my_note ?? ''} oninput={(e) => (answerNote[g.id] = e.currentTarget.value)} maxlength="80" placeholder="Add a note (optional)" />
+									</label>
 								{/if}
 								{#if scoring.has(g.id)}<a class="btn btn-action small" href={scoreHref(g.id)}>Scorebook</a>{/if}
 							</div>
@@ -429,5 +441,12 @@
 		.season dl {
 			grid-template-columns: repeat(2, 1fr);
 		}
+	}
+	.note-in {
+		flex-basis: 100%;
+	}
+	.note-in input {
+		width: 100%;
+		min-height: 40px;
 	}
 </style>

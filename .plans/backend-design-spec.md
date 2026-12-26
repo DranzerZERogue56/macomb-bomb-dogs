@@ -809,6 +809,15 @@ Plan: `.plans/league-engagement-spec.md`, phase A.
 - Migration 0015: `public_roster.adult` (walk-ons count as adults: coaches can only add adult walk-ons); `player_highlights` (one clip per player per season, YouTube ID only). `PUT/DELETE /api/v1/admin/roster/{id}/highlight`: the player's team admins or the league; row security refuses other teams too.
 - Pages: Teams gets a League leaders section and last-5 dots; `/player?id=` is the card with a Share button; names in box scores, team sheets and leaders link to cards; Admin Roster gets a "Highlight clip" box for adult players.
 
+## 13r. Game reminders, one-tap In / Out, notes, email settings (built 2026-12-25)
+
+- Every minute the worker marks games starting in the next 24 hours as reminded (`game_reminders`) and queues one `send_game_reminder` job per game in the same step, so two servers never both send it.
+- The reminder goes to each rostered player with reminders on, and the consenting parent of each under-18: game, time, gym, a Maps link, their current answer, "I'm in" / "I'm out" links, the game page, the calendar tip and "Stop game reminders".
+- Links hold a random code; only its fingerprint is saved. An In / Out link (`answer_tokens`) works for one player and one game until tip-off. The `/answer` page sends the answer with JavaScript, and `POST /api/v1/answer` is the only way in, so email scanners that open links can't answer. `/unsubscribe` asks for one button press, then `POST /api/v1/unsubscribe` turns that kind of email off (pressing again changes nothing).
+- `GET/PUT /api/v1/me/email-prefs`: game reminders and league/team news, both on until changed. Game changes and order emails always send.
+- Answers can carry a one-line note up to 80 characters (database CHECK too). Coaches see notes next to each name; players see their own.
+- Pages: note box under I'm in / I'm out on the team page and profile, a short buzz on Android phones, Emails switches on the profile.
+
 ## 14. Decisions
 
 **Made by Ben, 2026-12-21:**

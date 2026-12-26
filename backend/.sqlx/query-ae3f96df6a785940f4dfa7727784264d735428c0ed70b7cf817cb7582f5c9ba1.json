@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO player_availability (game_id, person_id, status, note) VALUES ($1, $2, ($3::text)::availability, $4)\n         ON CONFLICT (game_id, person_id) DO UPDATE SET status = EXCLUDED.status, note = EXCLUDED.note",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ae3f96df6a785940f4dfa7727784264d735428c0ed70b7cf817cb7582f5c9ba1"
+}

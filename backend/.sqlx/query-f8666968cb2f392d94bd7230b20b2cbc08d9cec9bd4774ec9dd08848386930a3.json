@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.game_id, t.person_id, p.full_name, g.starts_at, g.venue,\n                  h.name AS home_team, a.name AS \"away_team?\",\n                  av.status::text AS \"status?\", av.note AS \"note?\"\n           FROM answer_tokens t\n           JOIN people p ON p.id = t.person_id\n           JOIN games g ON g.id = t.game_id\n           JOIN teams h ON h.id = g.home_team_id\n           LEFT JOIN teams a ON a.id = g.away_team_id\n           LEFT JOIN player_availability av ON av.game_id = t.game_id AND av.person_id = t.person_id\n           WHERE t.token_hash = $1 AND t.expires_at > now()",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "game_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "person_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "full_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "starts_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "venue",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "home_team",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "away_team?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "status?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "note?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      true
+    ]
+  },
+  "hash": "f8666968cb2f392d94bd7230b20b2cbc08d9cec9bd4774ec9dd08848386930a3"
+}

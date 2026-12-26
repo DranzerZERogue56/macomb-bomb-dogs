@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT a.game_id, a.person_id, a.status::text AS \"status!\"\n           FROM player_availability a\n           JOIN roster_entries r ON r.person_id = a.person_id AND r.team_id = $1 AND r.program_id = $2\n           WHERE a.game_id = ANY($3)",
+  "query": "SELECT a.game_id, a.person_id, a.status::text AS \"status!\", a.note\n           FROM player_availability a\n           JOIN roster_entries r ON r.person_id = a.person_id AND r.team_id = $1 AND r.program_id = $2\n           WHERE a.game_id = ANY($3)",
   "describe": {
     "columns": [
       {
@@ -17,6 +17,11 @@
         "ordinal": 2,
         "name": "status!",
         "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "note",
+        "type_info": "Text"
       }
     ],
     "parameters": {
@@ -29,8 +34,9 @@
     "nullable": [
       false,
       false,
-      null
+      null,
+      true
     ]
   },
-  "hash": "51a858bb68d82810f4aa9332540e8336bbb4e1bb6560382c37d148da0284a52e"
+  "hash": "a1b6274fb7c1300fee47965325ebd170dd32ad3b04bf00e7871086089be2111c"
 }

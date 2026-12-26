@@ -467,7 +467,9 @@ pub async fn team_inside(
                     .collect()
             };
             let (going, out) = (list("in"), list("out"));
-            let mine = me_person.and_then(|p| here.iter().find(|a| a.person_id == p).map(|a| a.status.clone()));
+            let mine_row = me_person.and_then(|p| here.iter().find(|a| a.person_id == p));
+            let mine = mine_row.map(|a| a.status.clone());
+            let my_note = mine_row.and_then(|a| a.note.clone());
             let home = g.home_team_id == team.id;
             let opponent = if home { g.away_team.clone() } else { Some(g.home_team.clone()) };
             let mut v = json!({
@@ -477,12 +479,19 @@ pub async fn team_inside(
                 "home": home,
                 "opponent": opponent,
                 "mine": mine,
+                "my_note": my_note,
                 "in_count": going.len(),
                 "out_count": out.len(),
             });
             if manager && let Some(o) = v.as_object_mut() {
                 o.insert("in".into(), json!(going));
                 o.insert("out".into(), json!(out));
+                // Coaches see each player's note next to their answer.
+                let notes: HashMap<Uuid, &str> = here
+                    .iter()
+                    .filter_map(|a| Some((*roster_of.get(&a.person_id)?, a.note.as_deref()?)))
+                    .collect();
+                o.insert("answer_notes".into(), json!(notes));
             }
             v
         })
@@ -503,6 +512,8 @@ pub async fn team_inside(
 #[serde(deny_unknown_fields)]
 pub struct AnswerIn {
     status: Availability,
+    /// Optional, one line, up to 80 characters ("Running 10 minutes late").
+    note: Option<String>,
 }
 
 /// `PUT /api/v1/games/{id}/availability`: a player says in or out, for themselves only.
@@ -521,8 +532,9 @@ pub async fn set_availability(
     if !db::game_day::can_answer(pool, game, person).await? {
         return Err(not_found());
     }
-    db::game_day::set_answer(pool, game, person, input.status.as_db()).await?;
-    Ok(Json(json!({ "status": input.status })).into_response())
+    let note = super::reminders::answer_note(input.note.as_deref())?;
+    db::game_day::set_answer(pool, game, person, input.status.as_db(), note.as_deref()).await?;
+    Ok(Json(json!({ "status": input.status, "note": note })).into_response())
 }
 
 // ---------- scorekeeping ----------

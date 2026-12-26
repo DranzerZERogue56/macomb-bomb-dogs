@@ -21,7 +21,7 @@
 		roster: Line[];
 		games: ScheduleGame[];
 	};
-	type InsideGame = { id: string; starts_at: string; venue: string; home: boolean; opponent: string | null; mine: 'in' | 'out' | null };
+	type InsideGame = { id: string; starts_at: string; venue: string; home: boolean; opponent: string | null; mine: 'in' | 'out' | null; my_note: string | null };
 	type Note = { id: string; game_id: string | null; body: string; created_at: string };
 	type Inside = { role: 'player' | 'manager'; me: string | null; names: { roster_id: string; full_name: string }[]; notes: Note[]; games: InsideGame[] };
 	type TeamOffer = {
@@ -237,6 +237,9 @@
 		const me = await loadMe().catch(() => null);
 		if (!me || me.two_step_needed) return goto('/login');
 		email = me.email;
+		api<{ reminders: boolean; announcements: boolean }>('GET', '/api/v1/me/email-prefs', undefined, { noCache: true })
+			.then((p) => (prefs = p))
+			.catch(() => undefined);
 		const [b] = await Promise.all([
 			api<BodyReply>('GET', '/api/v1/me/body', undefined, { noCache: true }).catch(() => ({ player: false, height_in: null, weight_lb: null })),
 			loadOffers(),
@@ -247,12 +250,27 @@
 		loading = false;
 	});
 
+	let answerNote = $state<Record<string, string>>({});
+	// Optional emails (game reminders, announcements). Schedule changes always send.
+	let prefs = $state<{ reminders: boolean; announcements: boolean } | null>(null);
+	let prefsSaved = $state('');
+	async function savePrefs() {
+		if (!prefs) return;
+		prefsSaved = '';
+		try {
+			prefs = await api<{ reminders: boolean; announcements: boolean }>('PUT', '/api/v1/me/email-prefs', prefs);
+			prefsSaved = 'Saved.';
+		} catch (e) {
+			error = (e as ApiError).message;
+		}
+	}
 	async function say(g: InsideGame, status: 'in' | 'out') {
 		error = '';
 		busy = g.id;
 		try {
-			await api('PUT', `/api/v1/games/${g.id}/availability`, { status });
-			if (inside) inside.games = inside.games.map((x) => (x.id === g.id ? { ...x, mine: status } : x));
+			const r = await api<{ note: string | null }>('PUT', `/api/v1/games/${g.id}/availability`, { status, note: answerNote[g.id] ?? g.my_note ?? '' });
+			navigator.vibrate?.(15);
+			if (inside) inside.games = inside.games.map((x) => (x.id === g.id ? { ...x, mine: status, my_note: r.note } : x));
 		} catch (e) {
 			error = (e as ApiError).message;
 		}
@@ -427,6 +445,10 @@
 							<span class="answer">
 								<button class={['btn', g.mine === 'in' ? 'btn-gold' : 'btn-quiet']} aria-pressed={g.mine === 'in'} disabled={busy === g.id} onclick={() => say(g, 'in')}>I’m in</button>
 								<button class={['btn', g.mine === 'out' ? 'btn-gold' : 'btn-quiet']} aria-pressed={g.mine === 'out'} disabled={busy === g.id} onclick={() => say(g, 'out')}>I’m out</button>
+								<label class="note-in">
+									<span class="visually-hidden">Note with your answer</span>
+									<input value={answerNote[g.id] ?? g.my_note ?? ''} oninput={(e) => (answerNote[g.id] = e.currentTarget.value)} maxlength="80" placeholder="Add a note (optional)" />
+								</label>
 							</span>
 						</li>
 					{/each}
@@ -446,6 +468,15 @@
 					</button>
 				{/if}
 			</section>
+
+			{#if prefs}
+				<section class="panel glass" aria-labelledby="emails">
+					<h2 id="emails">Emails</h2>
+					<label class="switch"><input type="checkbox" bind:checked={prefs.reminders} onchange={savePrefs} /> Game reminders the day before, with one-tap I’m in / I’m out</label>
+					<label class="switch"><input type="checkbox" bind:checked={prefs.announcements} onchange={savePrefs} /> News from the league and your team</label>
+					<p class="sub">Emails about game changes, cancellations and your orders always come. {#if prefsSaved}<span role="status">{prefsSaved}</span>{/if}</p>
+				</section>
+			{/if}
 
 			{#if results.length}
 				<section class="panel glass" aria-labelledby="results">
@@ -695,6 +726,7 @@
 	}
 	.answer {
 		display: flex;
+		flex-wrap: wrap;
 		gap: var(--space-2);
 	}
 	.answer :global(.btn),
@@ -837,5 +869,26 @@
 	}
 	.leave-row a {
 		color: var(--gold);
+	}
+	.note-in {
+		flex-basis: 100%;
+	}
+	.note-in input {
+		width: 100%;
+		min-height: 40px;
+	}
+	.switch {
+		display: flex;
+		gap: var(--space-2);
+		align-items: flex-start;
+		min-height: 44px;
+		cursor: pointer;
+	}
+	.switch input {
+		width: 22px;
+		height: 22px;
+		accent-color: var(--gold);
+		flex: none;
+		margin-top: 2px;
 	}
 </style>

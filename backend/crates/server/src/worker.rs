@@ -42,6 +42,19 @@ fn game_id(payload: &serde_json::Value) -> Result<Uuid, String> {
         .ok_or_else(|| "payload has no game_id".to_owned())
 }
 
+/// Percent-encodes everything but letters, digits and `-._~`, for a link.
+fn url_encode(text: &str) -> String {
+    text.bytes()
+        .map(|b| {
+            if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
+                char::from(b).to_string()
+            } else {
+                format!("%{b:02X}")
+            }
+        })
+        .collect()
+}
+
 fn order_id(payload: &serde_json::Value) -> Result<Uuid, String> {
     payload
         .get("order_id")
@@ -78,6 +91,7 @@ impl Worker {
                 db::jobs::NOTIFY_ADDED => self.notify_added(&job.payload).await,
                 db::jobs::NOTIFY_MOVE => self.notify_move(&job.payload).await,
                 db::jobs::NOTIFY_ADMINS => self.notify_admins(&job.payload).await,
+                db::jobs::SEND_GAME_REMINDER => self.send_game_reminder(&job.payload).await,
                 other => Err(format!("unknown job kind {other}")),
             };
             match result {
@@ -128,7 +142,18 @@ impl Worker {
                 .await?;
             }
         }
+        // Day-before reminders: each game is marked in the same step its
+        // email is queued, so it goes out once even with two servers.
+        for game in db::reminders::claim_due(&mut tx).await? {
+            db::jobs::enqueue(
+                &mut tx,
+                db::jobs::SEND_GAME_REMINDER,
+                &serde_json::json!({ "game_id": game }),
+            )
+            .await?;
+        }
         tx.commit().await?;
+        db::reminders::forget_old(&self.pools.write).await?;
         db::jobs::requeue_stale(&self.pools.write).await?;
         db::idempotency::delete_old(&self.pools.write).await?;
         db::rate_limit::delete_old(&self.pools.write).await?;
@@ -593,6 +618,85 @@ impl Worker {
                         "Hi,\n\n{body}\n\n{}/admin\n\nLiberty Basketball Association",
                         self.site_url
                     ),
+                })
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// The day-before reminder: game, time, gym and map, the player's answer,
+    /// one-tap In / Out links and a link to stop these emails.
+    async fn send_game_reminder(&self, payload: &serde_json::Value) -> Result<(), String> {
+        let id = game_id(payload)?;
+        let pool = &self.pools.write;
+        let e = |e: sqlx::Error| e.to_string();
+        let Some(g) = db::game_day::game(pool, id).await.map_err(e)? else {
+            return Ok(());
+        };
+        if g.status != "scheduled" || g.starts_at <= OffsetDateTime::now_utc() {
+            return Ok(());
+        }
+        let when = db::schedule::local_label(pool, g.starts_at)
+            .await
+            .map_err(e)?;
+        let matchup = format!(
+            "{} vs {}",
+            g.home_team,
+            g.away_team.as_deref().unwrap_or("TBA")
+        );
+        let map = format!(
+            "https://www.google.com/maps/search/?api=1&query={}",
+            url_encode(&g.venue)
+        );
+        for r in db::reminders::recipients(pool, id).await.map_err(e)? {
+            // Fresh links for each email; only fingerprints are saved.
+            let (answer, answer_hash) = new_token();
+            let (stop, stop_hash) = new_token();
+            let mut tx = pool.begin().await.map_err(e)?;
+            db::reminders::add_answer_token(&mut tx, &answer_hash, id, r.person_id, g.starts_at)
+                .await
+                .map_err(e)?;
+            db::reminders::add_unsubscribe_token(
+                &mut tx,
+                &stop_hash,
+                r.person_id,
+                db::reminders::REMINDERS,
+            )
+            .await
+            .map_err(e)?;
+            tx.commit().await.map_err(e)?;
+            let first = r.full_name.split_whitespace().next().unwrap_or("there");
+            let said = match (r.status.as_deref(), r.note.as_deref()) {
+                (Some("in"), Some(n)) => format!("Right now you're in (\"{n}\")."),
+                (Some("in"), None) => "Right now you're in.".to_owned(),
+                (Some("out"), Some(n)) => format!("Right now you're out (\"{n}\")."),
+                (Some("out"), None) => "Right now you're out.".to_owned(),
+                _ => "You haven't said yet whether you're coming.".to_owned(),
+            };
+            let (hello, who) = if r.guardian {
+                ("Hi,".to_owned(), format!("{first} has a game coming up."))
+            } else {
+                (
+                    format!("Hi {first},"),
+                    "You have a game coming up.".to_owned(),
+                )
+            };
+            let said = if r.guardian {
+                said.replace("you're", &format!("{first} is"))
+                    .replace("You haven't said", &format!("{first} hasn't said"))
+            } else {
+                said
+            };
+            let site = &self.site_url;
+            let body = format!(
+                "{hello}\n\n{who}\n\n{matchup}\n{when}\n{}\nMap: {map}\n\n{said}\n\nI'm in: {site}/answer#{answer}&in\nI'm out: {site}/answer#{answer}&out\n\nGame page: {site}/game?id={id}\nPut every game in your phone's calendar from your profile: {site}/profile\n\nStop game reminders: {site}/unsubscribe#{stop}\n\nLiberty Basketball Association",
+                g.venue
+            );
+            self.mailer
+                .send(OutgoingEmail {
+                    to: r.email.clone(),
+                    subject: format!("Game reminder: {matchup}, {when}"),
+                    body,
                 })
                 .await?;
         }

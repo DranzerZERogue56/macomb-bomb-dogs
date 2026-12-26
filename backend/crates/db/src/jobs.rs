@@ -18,6 +18,8 @@ pub const NOTIFY_OFFER_GUARDIAN: &str = "notify_offer_guardian";
 pub const NOTIFY_MOVE: &str = "notify_move";
 pub const NOTIFY_ADDED: &str = "notify_added";
 pub const NOTIFY_ADMINS: &str = "notify_admins";
+pub const SEND_GAME_REMINDER: &str = "send_game_reminder";
+pub const SEND_ANNOUNCEMENT: &str = "send_announcement";
 
 /// Adds a job inside the caller's transaction, so the job exists only if the
 /// work that needs it was saved.
