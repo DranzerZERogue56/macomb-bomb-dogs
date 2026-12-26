@@ -777,6 +777,20 @@ Plan: `.plans/league-engagement-spec.md`, phase A.
 - **Safe file:** `domain::ical` escapes text and folds long lines, with random-input tests that prove no team or gym name can break the file or add its own fields.
 - **Pages:** "Add to calendar" (iPhone/Mac, Google Calendar, copy link) on the schedule (all games or the picked team), team pages and the profile (private link). Gym names link to a Maps search for the gym name (teams come from several states, so no state is guessed; a full address typed into the gym field lands exactly).
 
+## 13o. Who can do what, set in stone (built 2026-12-25)
+
+| Level | Who | Can | Can't |
+|---|---|---|---|
+| IT admin | Ben (builds the site) | Everything a league admin can. Changes the code and GitHub (outside the website). | Be removed by anyone in the website, including by mistake. |
+| League admin | The league owner | Everything in the website: teams, schedule, scores, shop, forms, orders, admins. Add and remove league and team admins. | Remove or change the IT admin. Touch the code or GitHub (no repo access). |
+| Team admin (coach) | Each team's coaches | Their own team: roster (add, edit, remove players), offers, moves, notes, photos, videos, scorekeepers, ticket caps for their games. Ask the league for game changes, new games and score fixes (whole score or single baskets). | Anything for another team (looks like it doesn't exist), or any league-wide work (refused). |
+
+- IT admins live in `it_admins` (migration 0013). The website's database login can only read it; only `lba-server grant-admin <email> it` (owner login) adds one, and removing one needs the owner login too.
+- An IT admin always keeps their league admin role: the API refuses, and a database trigger refuses even if the API were wrong. Team roles given to the IT admin can only be dropped by the IT admin.
+- Team limits are checked twice: each route checks the team, and row security in the database hides other teams' rows.
+- `tests/roles.rs` proves it: 19 league-only actions refused for a coach, 17 other-team actions refused with nothing changed, the IT admin can't be removed from the website or the database login.
+- GitHub side (not in the website): only Ben has write access to the repo, and `production` is protected.
+
 ## 14. Decisions
 
 **Made by Ben, 2026-12-21:**

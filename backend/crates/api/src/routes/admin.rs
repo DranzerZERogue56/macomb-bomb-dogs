@@ -97,6 +97,7 @@ pub async fn overview(State(state): State<AppState>, admin: Admin) -> Result<Res
     let programs = db::admin::programs(&state.pools.write).await?;
     Ok(Json(json!({
         "is_league_admin": admin.is_league(),
+        "is_it_admin": admin.is_it(),
         "teams": mine,
         "all_teams": all,
         "programs": programs,
@@ -1046,7 +1047,8 @@ pub async fn grant(
         .into_response())
 }
 
-/// `DELETE /api/v1/admin/admins/{role_id}`: the last league admin can't be removed.
+/// `DELETE /api/v1/admin/admins/{role_id}`: the last league admin can't be
+/// removed, and nobody here can remove the IT admin.
 pub async fn revoke(
     State(state): State<AppState>,
     admin: Admin,
@@ -1055,6 +1057,16 @@ pub async fn revoke(
     admin.require_league()?;
     admin.require_fresh()?;
     let mut tx = db::admin::begin(&state.pools.write, &admin.scope()).await?;
+    let (_, role, it_admin) = db::admin::role_owner(&mut tx, id)
+        .await?
+        .ok_or(AppError::NotFound("Not found."))?;
+    // The IT admin's league access is set in stone (the database refuses
+    // too); their other roles are theirs to change (design §13o).
+    if it_admin && (role == "league_admin" || !admin.is_it()) {
+        return Err(AppError::Forbidden(
+            "The IT admin's access can only be changed from the server.",
+        ));
+    }
     let account = db::admin::revoke_role(&mut tx, id)
         .await?
         .ok_or(AppError::NotFound("Not found."))?;

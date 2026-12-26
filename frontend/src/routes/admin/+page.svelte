@@ -116,6 +116,7 @@
 	{:else if !overview}
 		<div class="skeleton" style="height: 10rem"></div>
 	{:else}
+		<p class="level">You're signed in as {overview.is_it_admin ? 'the IT admin: full control, and nobody here can remove it' : overview.is_league_admin ? 'a league admin: full control of the league' : `team admin for ${overview.teams.map((t) => t.name).join(' and ')}`}.</p>
 		<div class="tabs" role="tablist" aria-label="Admin sections" tabindex="-1" onkeydown={onKey}>
 			{#each tabs as t (t.id)}
 				<button id="tab-{t.id}" role="tab" aria-selected={tab === t.id} aria-controls="panel" tabindex={tab === t.id ? 0 : -1} onclick={() => pick(t.id)}>{t.label}</button>
@@ -262,5 +263,10 @@
 	.panel :global(fieldset) {
 		border: 0;
 		padding: 0;
+	}
+	.level {
+		margin: 0 0 var(--s2, 16px);
+		color: var(--muted, #c9c2b6);
+		font-size: 0.95rem;
 	}
 </style>

@@ -476,6 +476,13 @@ impl TestDb {
             .unwrap()
             .expect("account exists");
     }
+
+    pub async fn grant_it(&self, email: &str) {
+        db::admin::bootstrap_it_admin(&self.owner, email)
+            .await
+            .unwrap()
+            .expect("account exists");
+    }
 }
 
 /// A new account with an admin role and two-step login on, logged in.

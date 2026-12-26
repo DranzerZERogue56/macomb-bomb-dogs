@@ -5,7 +5,7 @@
 	import { onMount, untrack } from 'svelte';
 
 	let { overview }: { overview: Overview } = $props();
-	type Row = { id: string; email: string; role: string; team_id: string | null; team_name: string | null; mfa_enabled: boolean };
+	type Row = { id: string; email: string; role: string; team_id: string | null; team_name: string | null; mfa_enabled: boolean; it_admin: boolean };
 	let rows = $state<Row[]>([]);
 	let add = $state({ email: '', role: 'team_admin', team_id: untrack(() => overview.all_teams[0]?.id ?? '') });
 	let message = $state('');
@@ -33,6 +33,9 @@
 		}
 	}
 
+	// The IT admin's league access is set in stone; their team roles only they can drop.
+	const locked = (r: Row) => r.it_admin && (r.role === 'league_admin' || !overview.is_it_admin);
+
 	async function revoke(r: Row) {
 		if (!confirm(`Remove ${r.email} as ${r.role === 'league_admin' ? 'league admin' : `admin of ${r.team_name}`}?`)) return;
 		error = null;
@@ -47,6 +50,7 @@
 </script>
 
 <h2>Admins</h2>
+<p class="sub">IT admin: full control, set from the server. League admins: full control of the league. Team admins: their own team only.</p>
 {#if message}<p class="notice good" role="status">{message}</p>{/if}
 {#if error}<p class="notice bad" role="alert">{error.fields[0]?.message ?? error.message}</p>{/if}
 <ul class="rows">
@@ -54,9 +58,13 @@
 		<li class="row">
 			<div>
 				<strong>{r.email}</strong>
-				<span class="sub">{r.role === 'league_admin' ? 'League admin' : `Team admin, ${r.team_name}`}. {r.mfa_enabled ? 'Two-step login on.' : 'Two-step login not set up yet.'}</span>
+				<span class="sub">{r.role === 'league_admin' ? (r.it_admin ? 'IT admin (also league admin)' : 'League admin') : `Team admin, ${r.team_name}`}. {r.mfa_enabled ? 'Two-step login on.' : 'Two-step login not set up yet.'}</span>
 			</div>
-			<button class="btn btn-quiet small" onclick={() => revoke(r)}>Remove</button>
+			{#if locked(r)}
+				<span class="sub">Can only be changed from the server</span>
+			{:else}
+				<button class="btn btn-quiet small" onclick={() => revoke(r)}>Remove</button>
+			{/if}
 		</li>
 	{/each}
 </ul>

@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.account_id, r.role::text AS \"role!\",\n                  EXISTS (SELECT 1 FROM it_admins i WHERE i.account_id = r.account_id) AS \"it_admin!\"\n           FROM account_roles r WHERE r.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "account_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "role!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "it_admin!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "c39bac615e833f7c7c9c92a05d8c00a907f37c9c4f8e9b5faa7deb1fa83456ad"
+}

@@ -426,6 +426,8 @@ pub struct RoleRow {
     pub team_id: Option<Uuid>,
     pub team_slug: Option<String>,
     pub team_name: Option<String>,
+    /// The account is an IT admin (design §13o); the same on every row.
+    pub it_admin: bool,
 }
 
 pub async fn roles(
@@ -434,7 +436,8 @@ pub async fn roles(
 ) -> Result<Vec<RoleRow>, sqlx::Error> {
     sqlx::query_as!(
         RoleRow,
-        r#"SELECT r.id, r.role::text AS "role!", r.team_id, t.slug AS "team_slug?", t.name AS "team_name?"
+        r#"SELECT r.id, r.role::text AS "role!", r.team_id, t.slug AS "team_slug?", t.name AS "team_name?",
+                  EXISTS (SELECT 1 FROM it_admins i WHERE i.account_id = r.account_id) AS "it_admin!"
            FROM account_roles r LEFT JOIN teams t ON t.id = r.team_id
            WHERE r.account_id = $1
            ORDER BY r.role DESC, t.name
