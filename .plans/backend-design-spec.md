@@ -791,6 +791,16 @@ Plan: `.plans/league-engagement-spec.md`, phase A.
 - `tests/roles.rs` proves it: 19 league-only actions refused for a coach, 17 other-team actions refused with nothing changed, the IT admin can't be removed from the website or the database login.
 - GitHub side (not in the website): only Ben has write access to the repo, and `production` is protected.
 
+## 13p. Game page: tabs, plays, leaders, recap, game photos (built 2026-12-25)
+
+- `GET /api/v1/games/{id}/plays` (public): every basket in order, taken-away ones left out, with the quarter, side, points, short name (members' pages swap in full names) and the score after it. Cached 2 seconds while live.
+- `GET /api/v1/games/{id}` adds `leaders` (top scorer per team, most 3-pointers), `recap` (only once final) and `photos` (from that game).
+- The recap is written by `domain::recap` from the numbers: who won and how ("edged" for 1-3 points, "rolled past" for 20+), each team's top scorer, and the quarter the winner won by 5 or more. Tested with fixed cases and random input.
+- Migration 0014: `photos.game_id`. The upload checks the game is one of that team's games (clear message), and a database trigger refuses a mismatch too.
+- Page: the scoreboard stays on screen; tabs Summary, Box score, Plays, Film (only if there is game film). Plays opens first while live, Summary otherwise; the tab is in the address so it can be shared. Share button uses the phone's share sheet, or copies the link.
+- Motion: the score rolls up with a gold flash when it changes, new plays slide in, the LIVE dot pulses, "Updated Xs ago". All of it stops when the device asks for less motion.
+- Admin Photos: optional "From which game?" step.
+
 ## 14. Decisions
 
 **Made by Ben, 2026-12-21:**

@@ -47,6 +47,7 @@ pub fn router(state: AppState) -> Router {
         .route("/calendar/me/{file}", get(calendar::mine))
         .route("/me/calendar", post(calendar::new_link))
         .route("/games/{id}", get(game_day::game_page))
+        .route("/games/{id}/plays", get(game_day::plays))
         .route("/teams/{slug}", get(game_day::team_page))
         .route("/teams/{slug}/inside", get(game_day::team_inside))
         .route("/games/{id}/availability", put(game_day::set_availability))

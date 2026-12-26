@@ -14,6 +14,20 @@
 	let photos = $state<Photo[]>([]);
 	let file = $state<File | null>(null);
 	let alt = $state('');
+	// Optional: which game the photo is from (shows on that game's page too).
+	type TeamGame = { id: string; home_team_id: string; away_team_id: string | null; home_team: string; away_team: string | null; starts_at: string; status: string };
+	let allGames = $state<TeamGame[]>([]);
+	let gameId = $state('');
+	let teamGames = $derived(
+		allGames
+			.filter((g) => (g.home_team_id === teamId || g.away_team_id === teamId) && g.status !== 'scheduled' && g.status !== 'cancelled')
+			.sort((a, b) => b.starts_at.localeCompare(a.starts_at))
+			.slice(0, 30)
+	);
+	api<{ games: TeamGame[] }>('GET', '/api/v1/admin/games')
+		.then((r) => (allGames = r.games))
+		.catch(() => undefined);
+	const gameLabel = (g: TeamGame) => `${new Date(g.starts_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}: ${g.home_team} vs ${g.away_team ?? 'TBA'}`;
 	let busy = $state(false);
 	let dragging = $state(false);
 	let fileInput: HTMLInputElement | undefined = $state();
@@ -58,6 +72,7 @@
 	}
 	$effect(() => {
 		void teamId;
+		gameId = '';
 		load();
 	});
 
@@ -72,7 +87,7 @@
 		}
 		busy = true;
 		try {
-			const added = await api<Omit<Photo, 'alt_text'>>('POST', `/api/v1/admin/teams/${teamId}/photos?alt_text=${encodeURIComponent(alt)}`, undefined, { raw: { body: file, type: file.type } });
+			const added = await api<Omit<Photo, 'alt_text'>>('POST', `/api/v1/admin/teams/${teamId}/photos?alt_text=${encodeURIComponent(alt)}${gameId ? `&game_id=${gameId}` : ''}`, undefined, { raw: { body: file, type: file.type } });
 			photos = [{ ...added, alt_text: alt }, ...photos.filter((x) => x.id !== added.id)];
 			message = 'Photo added. It may take a minute to show on the public page.';
 			alt = '';
@@ -153,6 +168,18 @@
 		<input id="photo-alt" bind:value={alt} maxlength="200" required placeholder="The team after the home opener" />
 		<span class="sub count" aria-live="polite">{alt.length} / 200</span>
 	</section>
+
+	{#if teamGames.length}
+		<section class="step" aria-labelledby="step-game">
+			<h4 id="step-game"><span class="num" aria-hidden="true">3</span> From which game? (optional)</h4>
+			<p class="sub">Pick a game and the photo also shows on that game’s page.</p>
+			<label class="visually-hidden" for="photo-game">From which game?</label>
+			<select id="photo-game" bind:value={gameId}>
+				<option value="">Not from a game</option>
+				{#each teamGames as g (g.id)}<option value={g.id}>{gameLabel(g)}</option>{/each}
+			</select>
+		</section>
+	{/if}
 
 	<div class="form-actions"><button class="btn btn-action" disabled={busy || !file || !alt.trim()}>{busy ? 'Uploading…' : 'Upload photo'}</button></div>
 </form>

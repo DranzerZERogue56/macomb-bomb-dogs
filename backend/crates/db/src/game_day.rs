@@ -732,3 +732,72 @@ pub async fn update_roster_entry(
     .fetch_optional(conn)
     .await
 }
+
+/// One basket on the play-by-play, oldest first. Taken-away baskets are left out.
+#[derive(Debug, Clone)]
+pub struct Play {
+    pub id: Uuid,
+    pub team_id: Uuid,
+    pub period: i16,
+    pub points: i16,
+    /// Empty for points credited to the team, not a player.
+    pub roster_id: Option<Uuid>,
+    pub public_name: Option<String>,
+    pub created_at: OffsetDateTime,
+}
+
+pub async fn plays(exec: impl PgExecutor<'_>, game: Uuid) -> Result<Vec<Play>, sqlx::Error> {
+    sqlx::query_as!(
+        Play,
+        r#"SELECT s.id, s.team_id, s.period, s.points, r.id AS "roster_id?", r.public_name AS "public_name?", s.created_at
+           FROM score_events s
+           JOIN games g ON g.id = s.game_id
+           LEFT JOIN public_roster r ON r.person_id = s.person_id AND r.team_id = s.team_id
+                                    AND r.program_id = g.program_id
+           WHERE s.game_id = $1 AND s.voided_at IS NULL
+           ORDER BY s.created_at, s.id
+           LIMIT 1000"#,
+        game
+    )
+    .fetch_all(exec)
+    .await
+}
+
+/// A photo from one game.
+#[derive(Debug, Clone)]
+pub struct GamePhoto {
+    pub id: Uuid,
+    pub storage_key: String,
+    pub width: i32,
+    pub height: i32,
+    pub alt_text: String,
+}
+
+pub async fn game_photos(
+    exec: impl PgExecutor<'_>,
+    game: Uuid,
+) -> Result<Vec<GamePhoto>, sqlx::Error> {
+    sqlx::query_as!(
+        GamePhoto,
+        "SELECT id, storage_key, width, height, alt_text FROM photos
+         WHERE game_id = $1 ORDER BY created_at, id LIMIT 60",
+        game
+    )
+    .fetch_all(exec)
+    .await
+}
+
+/// Whether the team plays in the game.
+pub async fn game_has_team(
+    exec: impl PgExecutor<'_>,
+    game: Uuid,
+    team: Uuid,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM games WHERE id = $1 AND $2 IN (home_team_id, away_team_id)) AS "yes!""#,
+        game,
+        team
+    )
+    .fetch_one(exec)
+    .await
+}

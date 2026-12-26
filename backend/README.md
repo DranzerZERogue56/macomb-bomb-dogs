@@ -84,7 +84,8 @@ Settings: `STRIPE_SECRET_KEY` (test keys only until Phase 5) and `STRIPE_WEBHOOK
 | Method | Path | What it does |
 |---|---|---|
 | GET | `/api/v1/games?team=slug` | Schedule, optionally one team's |
-| GET | `/api/v1/games/{id}` | Scoreboard, quarter by quarter, box score (guest names only) |
+| GET | `/api/v1/games/{id}` | Scoreboard, quarter by quarter, box score, leaders, recap once final, game photos (guest names only) |
+| GET | `/api/v1/games/{id}/plays` | Every basket in order with the score after it (guest names only) |
 | GET | `/api/v1/teams/{slug}` | Roster with short names, season stats, games |
 | GET | `/api/v1/teams/{slug}/inside` | The team's own players and managers: whole names, notes, who's in |
 | PUT | `/api/v1/games/{id}/availability` | A player says in or out for themselves |

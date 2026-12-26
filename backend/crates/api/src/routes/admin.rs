@@ -1095,9 +1095,11 @@ pub async fn revoke(
 #[serde(deny_unknown_fields)]
 pub struct PhotoQuery {
     alt_text: String,
+    /// Optional: the game the photo is from.
+    game_id: Option<Uuid>,
 }
 
-/// `POST /api/v1/admin/teams/{id}/photos?alt_text=...`: the body is the raw
+/// `POST /api/v1/admin/teams/{id}/photos?alt_text=...&game_id=...`: the body is the raw
 /// image (JPEG, PNG or WebP, up to 10 MB).
 pub async fn upload_photo(
     State(state): State<AppState>,
@@ -1123,7 +1125,16 @@ pub async fn upload_photo(
     if body.is_empty() {
         return Err(AppError::field("photo", "Please choose a photo."));
     }
-    let hash = crate::tokens::sha256(&[body.as_ref(), alt.as_bytes(), team.as_bytes()].concat());
+    let game = q.game_id;
+    if let Some(g) = game
+        && !db::game_day::game_has_team(&state.pools.write, g, team).await?
+    {
+        return Err(AppError::field("game_id", "Pick one of this team's games."));
+    }
+    let game_bytes = game.map(|g| *g.as_bytes()).unwrap_or_default();
+    let hash = crate::tokens::sha256(
+        &[body.as_ref(), alt.as_bytes(), team.as_bytes(), &game_bytes].concat(),
+    );
     idempotent::run(&state, &admin.owner(), "admin.upload_photo", key, &hash, || async {
         let processed = {
             let _slot = tokio::time::timeout(std::time::Duration::from_secs(5), state.image_slots.clone().acquire_owned())
@@ -1148,6 +1159,7 @@ pub async fn upload_photo(
                 bytes: i32::try_from(processed.jpeg.len()).unwrap_or(i32::MAX),
                 alt_text: &alt,
                 uploaded_by: admin.session.account().uuid(),
+                game,
             };
             let id = db::admin::insert_photo(&mut tx, &photo).await?;
             db::audit::record(&mut tx, &admin.actor(), "photo.uploaded", "photo", id.uuid(), &["team_id", "alt_text"], &rid()).await?;
