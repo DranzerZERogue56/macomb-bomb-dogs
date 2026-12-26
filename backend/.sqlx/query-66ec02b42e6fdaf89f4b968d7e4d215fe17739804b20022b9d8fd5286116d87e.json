@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH fin AS (\n             SELECT id, home_team_id, away_team_id FROM games\n             WHERE program_id = $1 AND status = 'final' AND away_team_id IS NOT NULL\n           ), tg AS (\n             SELECT team_id, count(*) AS n FROM (\n               SELECT home_team_id AS team_id FROM fin UNION ALL SELECT away_team_id FROM fin) x\n             GROUP BY team_id\n           ), st AS (\n             SELECT s.team_id, s.person_id,\n                    count(DISTINCT s.game_id) AS played,\n                    sum(s.points)::bigint AS points,\n                    count(*) FILTER (WHERE s.points = 3) AS fg3,\n                    count(*) FILTER (WHERE s.points = 1) AS ftm\n             FROM score_events s JOIN fin ON fin.id = s.game_id\n             WHERE s.voided_at IS NULL AND s.person_id IS NOT NULL\n             GROUP BY s.team_id, s.person_id\n           )\n           SELECT r.id AS \"roster_id!\", r.public_name AS \"public_name!\", r.team_id AS \"team_id!\",\n                  t.slug AS team_slug, coalesce(r.adult, false) AS \"adult!\",\n                  coalesce(tg.n, 0) AS \"team_games!\", coalesce(st.played, 0) AS \"played!\",\n                  coalesce(st.points, 0) AS \"points!\", coalesce(st.fg3, 0) AS \"fg3!\",\n                  coalesce(st.ftm, 0) AS \"ftm!\"\n           FROM public_roster r\n           JOIN teams t ON t.id = r.team_id\n           LEFT JOIN tg ON tg.team_id = r.team_id\n           LEFT JOIN st ON st.team_id = r.team_id AND st.person_id = r.person_id\n           WHERE r.program_id = $1\n           LIMIT 2000",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "roster_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "public_name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "team_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "team_slug",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "adult!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "team_games!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "played!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "points!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "fg3!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 9,
+        "name": "ftm!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "66ec02b42e6fdaf89f4b968d7e4d215fe17739804b20022b9d8fd5286116d87e"
+}

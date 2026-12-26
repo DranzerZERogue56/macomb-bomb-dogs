@@ -17,6 +17,8 @@ export type Standing = {
 	/** Half games (3 is 1.5 games behind). */
 	behind_halves: number;
 	next_game: ScheduleGame | null;
+	/** Last five results, newest first. */
+	last5: ('W' | 'L' | 'T')[];
 };
 
 export type Standings = { program: { slug: string; name: string } | null; standings: Standing[] };

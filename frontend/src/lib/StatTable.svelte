@@ -3,7 +3,7 @@
 	players and managers pass `names` with whole names, and `me` to mark their row.
 -->
 <script lang="ts">
-	import { perGame, positionName, type Line } from './games.ts';
+	import { perGame, playerHref, positionName, type Line } from './games.ts';
 
 	let {
 		lines,
@@ -50,7 +50,7 @@
 				<tr class={[me === l.roster_id && 'me']}>
 					<td class="num tabular">{l.number ?? ''}</td>
 					<th scope="row" class="player">
-						{names[l.roster_id] ?? l.name}{#if me === l.roster_id}<span class="you">&nbsp;(you)</span>{/if}
+						{#if l.adult}<a href={playerHref(l.roster_id)}>{names[l.roster_id] ?? l.name}</a>{:else}{names[l.roster_id] ?? l.name}{/if}{#if me === l.roster_id}<span class="you">&nbsp;(you)</span>{/if}
 					</th>
 					<td class="tabular pts">{l.points}</td>
 					<td>{#if l.position}<abbr title={positionName[l.position]}>{l.position}</abbr>{/if}</td>
@@ -166,5 +166,10 @@
 		text-align: left;
 		padding: var(--space-4);
 		color: var(--muted);
+	}
+	.player a {
+		color: inherit;
+		text-decoration-color: var(--gold);
+		text-underline-offset: 3px;
 	}
 </style>

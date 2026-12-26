@@ -20,6 +20,9 @@
 		position: string | null;
 		height_in: number | null;
 		weight_lb: number | null;
+		adult: boolean;
+		highlight_youtube_id: string | null;
+		highlight_title: string | null;
 	};
 	type Agent = { registration_id: string; full_name: string; is_minor: boolean; height_in: number | null; weight_lb: number | null; offered: boolean };
 	type Offer = { id: string; full_name: string; jersey_number: number | null; position: string | null; note: string | null; status: string; created_at: string };
@@ -112,6 +115,7 @@
 					inch: p.height_in === null ? '' : String(p.height_in % 12),
 					lb: p.weight_lb?.toString() ?? ''
 				};
+				clip[p.id] = { link: p.highlight_youtube_id ? `https://youtu.be/${p.highlight_youtube_id}` : '', title: p.highlight_title ?? '' };
 			}
 			for (const a of agents) draft[a.registration_id] ??= { num: '', pos: '', note: '' };
 		} catch (e) {
@@ -141,6 +145,30 @@
 				weight_lb: e.lb.trim() ? Number(e.lb) : null
 			});
 			message = `${p.full_name} saved.`;
+			await load();
+		} catch (err) {
+			error = explain(err);
+		}
+	}
+
+	// Highlight clip on the player's public card (adults only).
+	let clip = $state<Record<string, { link: string; title: string }>>({});
+	async function saveClip(p: Player) {
+		error = null;
+		const c = clip[p.id];
+		try {
+			await api('PUT', `/api/v1/admin/roster/${p.id}/highlight`, { link: c.link, title: c.title });
+			message = `Highlight saved for ${p.full_name}.`;
+			await load();
+		} catch (err) {
+			error = explain(err);
+		}
+	}
+	async function removeClip(p: Player) {
+		error = null;
+		try {
+			await api('DELETE', `/api/v1/admin/roster/${p.id}/highlight`);
+			message = `Highlight removed for ${p.full_name}.`;
 			await load();
 		} catch (err) {
 			error = explain(err);
@@ -425,6 +453,20 @@
 			<button class="btn btn-gold small" onclick={() => saveDetails(p)}>Save</button>
 			<button class="btn btn-quiet small" onclick={() => remove(p)}>Remove</button>
 		</div>
+		{#if p.adult && clip[p.id]}
+			<details class="clip" open={!!p.highlight_youtube_id}>
+				<summary>Highlight clip {p.highlight_youtube_id ? '(set)' : ''}</summary>
+				<p class="sub">A YouTube link that plays on {p.full_name}’s player card.</p>
+				<div class="edits">
+					<label class="field">YouTube link <input type="url" bind:value={clip[p.id].link} placeholder="https://youtu.be/..." /></label>
+					<label class="field">Title <input bind:value={clip[p.id].title} maxlength="120" placeholder="Game-winner against Gary" /></label>
+				</div>
+				<div class="buttons">
+					<button class="btn btn-gold small" disabled={!clip[p.id].link.trim() || !clip[p.id].title.trim()} onclick={() => saveClip(p)}>Save clip</button>
+					{#if p.highlight_youtube_id}<button class="btn btn-quiet small" onclick={() => removeClip(p)}>Remove clip</button>{/if}
+				</div>
+			</details>
+		{/if}
 	</li>
 {/snippet}
 
@@ -494,5 +536,18 @@
 	.tag {
 		font-size: var(--step--1);
 		font-weight: 700;
+	}
+	.clip {
+		flex-basis: 100%;
+		display: grid;
+		gap: var(--space-2);
+	}
+	.clip summary {
+		cursor: pointer;
+		color: var(--gold);
+		font-weight: 700;
+		min-height: 44px;
+		display: flex;
+		align-items: center;
 	}
 </style>

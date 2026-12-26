@@ -49,7 +49,7 @@ fn path_uuid(
     p.map(|Path(id)| id).map_err(|_| not_found())
 }
 
-fn position_short(p: Option<&str>) -> Option<&'static str> {
+pub(super) fn position_short(p: Option<&str>) -> Option<&'static str> {
     p.and_then(|p| Position::from_db(p).ok())
         .map(Position::short)
 }
@@ -116,6 +116,8 @@ struct LineOut {
     /// `6' 2"`, adults only.
     height: Option<String>,
     weight_lb: Option<i16>,
+    /// Has a public player card.
+    adult: bool,
     ftm: i64,
     fg2: i64,
     fg3: i64,
@@ -134,6 +136,7 @@ impl From<&StatLine> for LineOut {
                 .and_then(|h| Height::new(i64::from(h)).ok())
                 .map(Height::label),
             weight_lb: l.weight_lb,
+            adult: l.adult,
             ftm: l.ftm,
             fg2: l.fg2,
             fg3: l.fg3,

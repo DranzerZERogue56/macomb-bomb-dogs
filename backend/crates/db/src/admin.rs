@@ -271,6 +271,10 @@ pub struct RosterRow {
     pub position: Option<String>,
     pub height_in: Option<i16>,
     pub weight_lb: Option<i16>,
+    /// 18 or over: gets a public card, so a highlight clip can be set.
+    pub adult: bool,
+    pub highlight_youtube_id: Option<String>,
+    pub highlight_title: Option<String>,
 }
 
 /// A team's roster for one program, with contact details. Only call this for
@@ -283,8 +287,11 @@ pub async fn roster(
     sqlx::query_as!(
         RosterRow,
         r#"SELECT r.id, p.id AS person_id, p.full_name, p.email, p.phone, p.walk_on, r.jersey_number,
-                r.position::text AS "position?", p.height_in, p.weight_lb
+                r.position::text AS "position?", p.height_in, p.weight_lb,
+                (p.walk_on OR coalesce(p.date_of_birth <= current_date - interval '18 years', false)) AS "adult!",
+                h.youtube_id AS "highlight_youtube_id?", h.title AS "highlight_title?"
          FROM roster_entries r JOIN people p ON p.id = r.person_id
+         LEFT JOIN player_highlights h ON h.person_id = r.person_id AND h.program_id = r.program_id
          WHERE r.team_id = $1 AND r.program_id = $2
          ORDER BY r.jersey_number NULLS LAST, p.full_name
          LIMIT 200"#,

@@ -17,6 +17,7 @@ pub mod links;
 pub mod moves;
 pub mod offers;
 pub mod orders;
+pub mod players;
 pub mod pool;
 pub mod programs;
 pub mod public;

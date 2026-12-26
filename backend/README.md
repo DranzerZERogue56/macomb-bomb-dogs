@@ -85,6 +85,9 @@ Settings: `STRIPE_SECRET_KEY` (test keys only until Phase 5) and `STRIPE_WEBHOOK
 |---|---|---|
 | GET | `/api/v1/games?team=slug` | Schedule, optionally one team's |
 | GET | `/api/v1/games/{id}` | Scoreboard, quarter by quarter, box score, leaders, recap once final, game photos (guest names only) |
+| GET | `/api/v1/leaders` | Top 5 per game this season: points, 3-pointers, free throws (short names) |
+| GET | `/api/v1/players/{roster_id}` | An adult player's card: averages, game log, career, highlight |
+| PUT/DELETE | `/api/v1/admin/roster/{id}/highlight` | Set or remove a player's highlight clip (their team's admins or the league) |
 | GET | `/api/v1/games/{id}/plays` | Every basket in order with the score after it (guest names only) |
 | GET | `/api/v1/teams/{slug}` | Roster with short names, season stats, games |
 | GET | `/api/v1/teams/{slug}/inside` | The team's own players and managers: whole names, notes, who's in |
