@@ -378,6 +378,7 @@ pub async fn update_game(
     )
     .await?;
     tx.commit().await?;
+    super::game_day::forget_game(&state, id, true).await;
     Ok(Json(json!({ "id": id })).into_response())
 }
 

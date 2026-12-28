@@ -36,8 +36,9 @@ mod videos;
 pub fn router(state: AppState) -> Router {
     let limits = state.config.limits.clone();
 
-    // JSON routes: 32 KB bodies at most.
-    let json_routes = Router::new()
+    // Public pages anyone may share: served from the Redis cache when it's
+    // on (design §17). Only add routes whose answer is the same for everyone.
+    let cached_routes = Router::new()
         .route("/teams", get(public::teams))
         .route("/teams/{slug}/photos", get(admin::team_photos))
         .route("/games", get(public::games))
@@ -50,11 +51,19 @@ pub fn router(state: AppState) -> Router {
         .route("/videos", get(videos::list))
         .route("/calendar/league.ics", get(calendar::league))
         .route("/calendar/teams/{file}", get(calendar::team))
-        .route("/calendar/me/{file}", get(calendar::mine))
-        .route("/me/calendar", post(calendar::new_link))
         .route("/games/{id}", get(game_day::game_page))
         .route("/games/{id}/plays", get(game_day::plays))
         .route("/teams/{slug}", get(game_day::team_page))
+        .route_layer(middleware::from_fn_with_state(
+            state.clone(),
+            crate::cache::layer,
+        ));
+
+    // JSON routes: 32 KB bodies at most.
+    let json_routes = Router::new()
+        .merge(cached_routes)
+        .route("/calendar/me/{file}", get(calendar::mine))
+        .route("/me/calendar", post(calendar::new_link))
         .route("/teams/{slug}/inside", get(game_day::team_inside))
         .route("/games/{id}/availability", put(game_day::set_availability))
         .route("/games/{id}/scorebook", get(game_day::scorebook))
@@ -308,6 +317,10 @@ pub fn router(state: AppState) -> Router {
         .nest("/api/v1", api)
         .fallback(|| async { AppError::NotFound("Not found.") })
         .layer(DefaultBodyLimit::max(limits.body_limit_bytes))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            crate::cache::after_admin_write,
+        ))
         .layer(middleware::from_fn(mw::json_errors))
         .layer(cors)
         .layer(headers)

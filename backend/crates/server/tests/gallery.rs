@@ -53,6 +53,8 @@ async fn the_gallery_lists_every_teams_photos_newest_first() {
         .await
         .unwrap();
     }
+    // Added behind the server's back; a real upload does this itself.
+    srv.cache.forget_all().await;
     let (r, headers) = srv.get("/api/v1/photos").await;
     assert!(headers.get("cache-control").is_some());
     let photos = r.body["photos"].as_array().unwrap();

@@ -2,6 +2,7 @@
 //! order (design §2): request ID, logging, time limit, size limit, overload
 //! protection, CORS, security headers, cross-site check, rate limit, exact
 //! request shape, checked types, permission check, one transaction, reply shape.
+pub mod cache;
 pub mod config;
 pub mod crypto;
 pub mod error;

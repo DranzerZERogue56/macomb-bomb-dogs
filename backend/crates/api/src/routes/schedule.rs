@@ -855,6 +855,7 @@ pub async fn correct(
                 .await?
                 .ok_or(AppError::NotFound("Not found."))?;
             tx.commit().await?;
+            super::game_day::forget_game(&state, game, true).await;
             Ok((
                 StatusCode::CREATED,
                 json!({ "id": id, "home_score": now.home_score, "away_score": now.away_score }),

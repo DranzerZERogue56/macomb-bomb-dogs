@@ -19,6 +19,19 @@ services:
       timeout: 3s
       retries: 30
 
+  # Shared page cache (design §17). Holds copies only, so nothing is lost if
+  # it's wiped; capped at 64 MB and drops the least-used copies when full.
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "127.0.0.1:${LBA_REDIS_PORT:-6379}:6379"   # this computer only
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   dev:
     profiles: ["tools"]
     build:
@@ -26,6 +39,8 @@ services:
       dockerfile: dev.Dockerfile
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     working_dir: /work/backend
     volumes:
@@ -36,6 +51,7 @@ services:
       DATABASE_URL: postgres://lba_migrate:dev_only_migrate@db:5432/lba
       TEST_ADMIN_URL: postgres://postgres:dev_only_postgres@db:5432/postgres
       TEST_DB_HOST: db:5432
+      TEST_REDIS_URL: redis://redis:6379
       CARGO_TERM_COLOR: always
 
 volumes:

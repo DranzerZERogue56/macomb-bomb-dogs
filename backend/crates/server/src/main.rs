@@ -104,7 +104,9 @@ async fn run() -> Result<(), String> {
                 pools.clone(),
                 settings.config.clone(),
                 settings.turnstile()?,
-            );
+            )
+            .with_cache(settings.cache()?);
+            tracing::info!(cache = settings.redis_url.is_some(), "page cache");
             let listener = TcpListener::bind(&settings.bind_addr)
                 .await
                 .map_err(|e| e.to_string())?;

@@ -691,6 +691,7 @@ pub async fn add_basket(
         .await?;
         let now = db::game_day::game(&mut *tx, game).await?.ok_or_else(not_found)?;
         tx.commit().await?;
+        forget_game(&state, game, false).await;
         Ok((
             StatusCode::CREATED,
             json!({ "id": basket.uuid(), "home_score": now.home_score, "away_score": now.away_score }),
@@ -735,6 +736,7 @@ pub async fn undo_basket(
         .await?
         .ok_or_else(not_found)?;
     tx.commit().await?;
+    forget_game(&state, game, false).await;
     Ok(Json(json!({ "home_score": now.home_score, "away_score": now.away_score })).into_response())
 }
 
@@ -793,9 +795,26 @@ pub async fn clock(
         )
         .await?;
         tx.commit().await?;
+        forget_game(&state, game, true).await;
         Ok((StatusCode::OK, scorebook_body(&state, game, league).await?))
     })
     .await
+}
+
+/// Drops the saved copies of a game's public pages after a score change, so
+/// watchers see it on their next refresh (design §17). When the game starts
+/// or ends, the home page, standings and leaders change too.
+pub(crate) async fn forget_game(state: &AppState, game: Uuid, lists: bool) {
+    let mut paths = vec![
+        format!("/api/v1/games/{game}"),
+        format!("/api/v1/games/{game}/plays"),
+    ];
+    if lists {
+        paths.extend(
+            ["/api/v1/games/next", "/api/v1/standings", "/api/v1/leaders"].map(str::to_owned),
+        );
+    }
+    state.cache.forget(&paths).await;
 }
 
 // ---------- admins: scorekeepers, notes, roster details ----------

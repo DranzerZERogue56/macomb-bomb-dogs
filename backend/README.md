@@ -13,6 +13,10 @@ Design: [`.plans/backend-design-spec.md`](../.plans/backend-design-spec.md). Eve
 | After changing any SQL query | `docker compose run --rm dev cargo sqlx prepare --workspace -- --all-targets` and commit `.sqlx/` |
 | Stop and wipe everything | `docker compose down -v` |
 
+## Page cache (Redis)
+
+Public pages are cached in Redis so a crowd watching one game doesn't repeat the same database work (design §17). Start it with `docker compose up -d redis` and give the server `REDIS_URL=redis://redis:6379` (from inside Docker). Without it everything still works, just without the cache.
+
 ## Crates
 
 - `domain`: checked types and rules. No network, no database.

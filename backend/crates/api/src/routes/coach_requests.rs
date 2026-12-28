@@ -635,6 +635,7 @@ pub async fn answer_fix(
     )
     .await?;
     tx.commit().await?;
+    super::game_day::forget_game(&state, now.id, true).await;
     Ok(Json(json!({
         "id": id,
         "approved": input.approve,

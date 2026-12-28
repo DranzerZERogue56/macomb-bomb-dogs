@@ -19,6 +19,10 @@ pub struct Settings {
     pub run_worker: bool,
     pub league_email: String,
     pub turnstile_secret: Option<String>,
+    /// Redis for the shared page cache (design §17). Empty: no cache.
+    pub redis_url: Option<String>,
+    /// Key prefix in Redis, so two sites (or two versions) never mix copies.
+    pub cache_prefix: String,
     pub config: Config,
 }
 
@@ -97,6 +101,14 @@ fn number<T: std::str::FromStr>(name: &str, default: T) -> Result<T, String> {
 }
 
 impl Settings {
+    /// The page cache: Redis when `REDIS_URL` is set, otherwise off.
+    pub fn cache(&self) -> Result<api::cache::Cache, String> {
+        match &self.redis_url {
+            None => Ok(api::cache::Cache::Off),
+            Some(url) => api::cache::Cache::redis(url, &self.cache_prefix),
+        }
+    }
+
     pub fn from_env() -> Result<Self, String> {
         let environment = match var("APP_ENV").as_deref() {
             Some("production") => Environment::Production,
@@ -123,6 +135,8 @@ impl Settings {
             league_email: var("LEAGUE_CONTACT_EMAIL")
                 .unwrap_or_else(|| "league@example.invalid".into()),
             turnstile_secret: var("TURNSTILE_SECRET"),
+            redis_url: var("REDIS_URL"),
+            cache_prefix: var("CACHE_PREFIX").unwrap_or_else(|| "lba:v1".into()),
             config: Config {
                 environment,
                 server_name: var("SERVER_NAME").unwrap_or_else(|| "server-a".into()),

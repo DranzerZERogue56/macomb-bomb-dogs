@@ -122,20 +122,16 @@ pub struct TestServer {
     pub mail: Arc<Mutex<Vec<OutgoingEmail>>>,
     pub worker: Worker,
     pub client: reqwest::Client,
+    /// The server's page cache, for tests that change the database directly.
+    pub cache: api::cache::Cache,
 }
 
 pub async fn server(db: &TestDb, name: &str) -> TestServer {
     server_with(db, name, Turnstile::AlwaysPass, loose_limits()).await
 }
 
-pub async fn server_with(
-    db: &TestDb,
-    name: &str,
-    turnstile: Turnstile,
-    limits: Limits,
-) -> TestServer {
-    let pools = db.pools().await;
-    let config = Config {
+pub fn test_config(name: &str, limits: Limits) -> Config {
+    Config {
         environment: Environment::Test,
         server_name: name.into(),
         allowed_origins: vec![ORIGIN.into()],
@@ -146,8 +142,25 @@ pub async fn server_with(
         media_dir: std::env::temp_dir().join(format!("lba-media-{}", uuid::Uuid::now_v7())),
         payments: api::payments::Payments::Fake,
         stripe_webhook_secret: api::payments::WebhookSecret(WEBHOOK_SECRET.into()),
+    }
+}
+
+pub async fn server_with(
+    db: &TestDb,
+    name: &str,
+    turnstile: Turnstile,
+    limits: Limits,
+) -> TestServer {
+    let pools = db.pools().await;
+    let config = test_config(name, limits);
+    // Each test server gets its own corner of the shared test Redis.
+    let cache = match std::env::var("TEST_REDIS_URL") {
+        Ok(url) if !url.is_empty() => {
+            api::cache::Cache::redis(&url, &format!("test:{}", uuid::Uuid::now_v7())).unwrap()
+        }
+        _ => api::cache::Cache::Off,
     };
-    let state = server::state(pools.clone(), config, turnstile);
+    let state = server::state(pools.clone(), config, turnstile).with_cache(cache.clone());
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(server::serve(listener, state, std::future::pending()));
@@ -164,6 +177,7 @@ pub async fn server_with(
         mail,
         worker,
         client: reqwest::Client::new(),
+        cache,
     }
 }
 

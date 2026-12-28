@@ -95,10 +95,17 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 2s --health-timeout 3s --health-retries 30
+      redis:
+        image: redis:7.4-alpine   # same version as compose.yml
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s --health-timeout 3s --health-retries 30
     env:
       DATABASE_URL: postgres://lba_migrate:dev_only_migrate@localhost:5432/lba
       TEST_ADMIN_URL: postgres://postgres:dev_only_postgres@localhost:5432/postgres
       TEST_DB_HOST: localhost:5432
+      TEST_REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@v4
       - name: Skip if no backend yet
