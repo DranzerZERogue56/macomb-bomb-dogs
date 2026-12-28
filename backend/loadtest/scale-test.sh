@@ -55,5 +55,5 @@ sleep 12
 docker start "$victim" >/dev/null
 rc=0; wait "$load" || rc=$?
 failed="$(grep -E 'http_req_failed\.' "$out" | sed 's/^ *http_req_failed[.]*: *//')"
-check "no failures while a server stopped and came back ($failed)" "$([ "$rc" = 0 ] && echo "$failed" | grep -q '^0\.00%' && echo yes || echo no)"
+check "almost no failures while a server stopped and came back ($failed)" "$([ "$rc" = 0 ] && echo "$failed" | grep -q '^0\.00%' && echo yes || echo no)"
 exit $fail

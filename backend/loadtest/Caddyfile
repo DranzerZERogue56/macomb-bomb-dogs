@@ -15,6 +15,14 @@
 		# If one can't be reached, try another, and leave it out for a while.
 		lb_try_duration 3s
 		fail_duration 10s
+		# One hiccup mustn't take a busy server out of use.
+		max_fails 20
+		# Keep connections to the servers open and reuse them. Without this a
+		# big crowd uses up every free port.
+		transport http {
+			keepalive 30s
+			keepalive_idle_conns_per_host 2048
+		}
 		# The visitor's address, as seen here. Replaces anything the visitor
 		# sent, so limits can't be dodged by faking it.
 		header_up CF-Connecting-IP {remote_host}
