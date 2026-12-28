@@ -881,6 +881,23 @@ Migration 0020 adds indexes for the queries that grow with the league's history.
 
 ---
 
+## 20. Load testing
+
+`sh backend/loadtest/run.sh [servers]` builds the release server, starts a separate copy of the site (its own database and Redis, behind a load balancer), and runs **k6** (free, in Docker) with 10, 100 and 1,000 pretend visitors. Each looks at a public page, waits 1-3 seconds and looks at another; 60% watch a live game. It removes everything afterwards. `LOAD_REDIS_URL= sh loadtest/run.sh` runs without the cache; `LEVELS="5000"` changes the crowd.
+
+**Results, 2026-12-28**, one development PC (12 cores) running the test, database and servers together; each server held to 1 core, the database to 2. Times are for 95 of 100 requests.
+
+| Visitors | Requests a second | 1 server, cache | 1 server, no cache |
+|---|---|---|---|
+| 10 | 4 | 6 ms, 0 failed | 10 ms, 0 failed |
+| 100 | 44 | 3 ms, 0 failed | 8 ms, 0 failed |
+| 1,000 | 440 | 1.4 ms, 0 failed | 8 ms, 0 failed |
+| 5,000 | 2,200 | 2.4 ms, 0 failed | 3.6 s, **22% failed** |
+
+**What this does not show:** internet delay, a crowd saving things at once (scoring, sign-ups), or the real host's machines. Run it again against the real setup before a big night.
+
+---
+
 ## 14. Decisions
 
 **Made by Ben, 2026-12-21:**

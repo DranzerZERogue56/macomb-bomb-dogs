@@ -1,0 +1,22 @@
+# Load balancer in front of any number of servers (design §20). It looks up
+# the name "server" every 2 seconds, so servers can be added or removed while
+# it runs.
+{
+	auto_https off
+	admin off
+}
+:8088 {
+	reverse_proxy {
+		dynamic a server 8080 {
+			refresh 2s
+		}
+		# Send each request to whichever server has the fewest in hand.
+		lb_policy least_conn
+		# If one can't be reached, try another, and leave it out for a while.
+		lb_try_duration 3s
+		fail_duration 10s
+		# The visitor's address, as seen here. Replaces anything the visitor
+		# sent, so limits can't be dodged by faking it.
+		header_up CF-Connecting-IP {remote_host}
+	}
+}

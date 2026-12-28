@@ -1,0 +1,83 @@
+# A stand-alone copy of the site for load testing (design §20): database,
+# Redis, the release build of the server behind a load balancer, and k6.
+# It has its own database and never touches the development one.
+#   sh loadtest/run.sh            one server, then report
+#   sh loadtest/run.sh 3          three servers
+name: lba-load
+services:
+  db:
+    image: postgres:17-bookworm
+    environment: { POSTGRES_PASSWORD: dev_only_postgres }
+    volumes: [ "./db/roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro" ]
+    cpus: 2
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d lba"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
+
+  migrate:
+    image: lba-load-server
+    build: .
+    command: ["migrate"]
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      DATABASE_URL: postgres://lba_app:dev_only_app@db:5432/lba
+      MIGRATE_DATABASE_URL: postgres://lba_migrate:dev_only_migrate@db:5432/lba
+      ALLOWED_ORIGINS: http://lba.test
+      PUBLIC_SITE_URL: http://lba.test
+
+  seed:
+    image: postgres:17-bookworm
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    volumes:
+      - "./db/seed-dev.sql:/seed.sql:ro"
+      - "./loadtest/seed.sql:/load.sql:ro"
+    environment: { PGPASSWORD: dev_only_migrate }
+    command: ["psql", "-q", "-v", "ON_ERROR_STOP=1", "-h", "db", "-U", "lba_migrate", "-d", "lba", "-f", "/seed.sql", "-f", "/load.sql"]
+
+  # Run several with `--scale server=3`. Each is held to one CPU core, like a
+  # small hosted machine, so adding servers shows what it really adds.
+  server:
+    image: lba-load-server
+    depends_on:
+      seed: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    cpus: 1
+    environment:
+      APP_ENV: dev
+      DATABASE_URL: postgres://lba_app:dev_only_app@db:5432/lba
+      READ_DATABASE_URL: postgres://lba_read:dev_only_read@db:5432/lba
+      ALLOWED_ORIGINS: http://lba.test
+      PUBLIC_SITE_URL: http://lba.test
+      # Every pretend visitor comes from the same machine, so the per-address
+      # limits are loosened. Never use this on the real site.
+      RELAXED_LIMITS: "true"
+      DB_POOL_MAX: "10"
+      READ_POOL_MAX: "10"
+      REDIS_URL: ${LOAD_REDIS_URL-redis://redis:6379}
+      TRUST_CF_CONNECTING_IP: "true"
+      RUST_LOG: warn
+    volumes: [ "media:/data/media" ]
+
+  lb:
+    image: caddy:2
+    volumes: [ "./loadtest/Caddyfile:/etc/caddy/Caddyfile:ro" ]
+    depends_on: [ server ]
+
+  k6:
+    image: grafana/k6:1.3.0
+    profiles: ["tools"]
+    volumes: [ "./loadtest:/scripts:ro" ]
+    environment:
+      BASE_URL: http://lb:8088
+
+volumes:
+  media:
