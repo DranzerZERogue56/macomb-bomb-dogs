@@ -6,32 +6,68 @@
       {
         "ordinal": 0,
         "name": "id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "id"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "starts_at",
-        "type_info": "Timestamptz"
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "starts_at"
+          }
+        }
       },
       {
         "ordinal": 2,
         "name": "venue",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "venue"
+          }
+        }
       },
       {
         "ordinal": 3,
         "name": "home_team_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "home_team_id"
+          }
+        }
       },
       {
         "ordinal": 4,
         "name": "home_team",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "teams",
+            "name": "name"
+          }
+        }
       },
       {
         "ordinal": 5,
         "name": "away_team?",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "teams",
+            "name": "name"
+          }
+        }
       }
     ],
     "parameters": {

@@ -1,6 +1,6 @@
 //! Steps every request passes through (design §2).
 use crate::error::REQUEST_ID;
-use crate::extract::client_ip;
+use crate::extract::{client_ip, limit_key};
 use crate::{AppError, AppState};
 use axum::extract::{Request, State};
 use axum::http::{HeaderValue, Method, header};
@@ -78,7 +78,7 @@ pub async fn ip_limit(State(state): State<AppState>, req: Request, next: Next) -
         Ok(ip) => ip,
         Err(e) => return e.into_response(),
     };
-    if state.ip_limiter.check_key(&ip).is_err() {
+    if state.ip_limiter.check_key(&limit_key(ip)).is_err() {
         return AppError::RateLimited.into_response();
     }
     next.run(Request::from_parts(parts, body)).await
@@ -96,4 +96,20 @@ pub async fn json_errors(req: Request, next: Next) -> Response {
         return AppError::TooLarge.into_response();
     }
     res
+}
+
+/// Runs a request to the end even if the visitor goes away or time runs out,
+/// so a save is never cut off half way (design §22). The body is read first,
+/// while the request can still be cancelled, so a slow sender can't hold on.
+/// Goes inside the body size limit.
+pub async fn finish_saves(req: Request, next: Next) -> Response {
+    let (parts, body) = req.into_parts();
+    let Ok(body) = axum::body::to_bytes(body, usize::MAX).await else {
+        return AppError::TooLarge.into_response();
+    };
+    let req = Request::from_parts(parts, axum::body::Body::from(body));
+    match tokio::spawn(next.run(req)).await {
+        Ok(res) => res,
+        Err(e) => AppError::Internal(e.to_string()).into_response(),
+    }
 }

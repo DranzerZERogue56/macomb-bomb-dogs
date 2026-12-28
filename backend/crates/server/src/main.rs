@@ -8,6 +8,8 @@ use server::worker::Worker;
 use std::process::ExitCode;
 use tokio::net::TcpListener;
 
+const WORKER_DIED: &str = "the background worker stopped unexpectedly";
+
 #[tokio::main]
 async fn main() -> ExitCode {
     let json_logs = std::env::var("APP_ENV").as_deref() == Ok("production");
@@ -93,8 +95,10 @@ async fn run() -> Result<(), String> {
             let pools = server::pools(&settings).await.map_err(|e| e.to_string())?;
             let (tx, rx) = tokio::sync::watch::channel(false);
             let worker = worker(&settings, pools);
-            let handle = tokio::spawn(worker.run(rx));
-            shutdown_signal().await;
+            let mut handle = tokio::spawn(worker.run(rx));
+            if server::stop_or_worker_ended(shutdown_signal(), Some(&mut handle)).await {
+                return Err(WORKER_DIED.into());
+            }
             let _ = tx.send(true);
             handle.await.map_err(|e| e.to_string())
         }
@@ -112,15 +116,26 @@ async fn run() -> Result<(), String> {
                 .map_err(|e| e.to_string())?;
             tracing::info!(addr = %settings.bind_addr, server = %settings.config.server_name, "listening");
             let (tx, rx) = tokio::sync::watch::channel(false);
-            let worker_handle = settings
+            let mut worker_handle = settings
                 .run_worker
                 .then(|| tokio::spawn(worker(&settings, pools).run(rx)));
-            server::serve(listener, state, shutdown_signal())
+            // If the worker dies, stop too, so the host starts a fresh copy.
+            let (died_tx, died_rx) = tokio::sync::oneshot::channel();
+            let stop = async move {
+                let died =
+                    server::stop_or_worker_ended(shutdown_signal(), worker_handle.as_mut()).await;
+                let _ = died_tx.send((died, worker_handle));
+            };
+            server::serve(listener, state, stop)
                 .await
                 .map_err(|e| e.to_string())?;
             let _ = tx.send(true);
-            if let Some(h) = worker_handle {
-                let _ = h.await;
+            match died_rx.await {
+                Ok((true, _)) => return Err(WORKER_DIED.into()),
+                Ok((false, Some(h))) => {
+                    let _ = h.await;
+                }
+                _ => {}
             }
             Ok(())
         }

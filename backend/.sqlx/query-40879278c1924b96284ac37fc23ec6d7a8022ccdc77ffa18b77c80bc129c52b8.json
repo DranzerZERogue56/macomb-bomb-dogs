@@ -6,7 +6,8 @@
       {
         "ordinal": 0,
         "name": "lba_answer_offer",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": "Expression"
       }
     ],
     "parameters": {

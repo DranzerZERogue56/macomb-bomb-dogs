@@ -6,12 +6,24 @@
       {
         "ordinal": 0,
         "name": "capacity",
-        "type_info": "Int4"
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "ticket_inventory",
+            "name": "capacity"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "available",
-        "type_info": "Int4"
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "ticket_inventory",
+            "name": "available"
+          }
+        }
       }
     ],
     "parameters": {

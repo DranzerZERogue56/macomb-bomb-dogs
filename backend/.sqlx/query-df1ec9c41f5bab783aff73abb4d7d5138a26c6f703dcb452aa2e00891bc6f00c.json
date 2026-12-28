@@ -6,7 +6,8 @@
       {
         "ordinal": 0,
         "name": "lba_request_move",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": "Expression"
       }
     ],
     "parameters": {

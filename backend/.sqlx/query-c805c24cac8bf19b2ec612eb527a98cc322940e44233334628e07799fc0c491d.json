@@ -6,37 +6,69 @@
       {
         "ordinal": 0,
         "name": "line_no",
-        "type_info": "Int2"
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "order_lines",
+            "name": "line_no"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "kind!",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": "Expression"
       },
       {
         "ordinal": 2,
         "name": "name",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "order_lines",
+            "name": "name"
+          }
+        }
       },
       {
         "ordinal": 3,
         "name": "unit_cents",
-        "type_info": "Int8"
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "order_lines",
+            "name": "unit_cents"
+          }
+        }
       },
       {
         "ordinal": 4,
         "name": "qty",
-        "type_info": "Int4"
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "order_lines",
+            "name": "qty"
+          }
+        }
       },
       {
         "ordinal": 5,
         "name": "line_cents",
-        "type_info": "Int8"
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "order_lines",
+            "name": "line_cents"
+          }
+        }
       },
       {
         "ordinal": 6,
         "name": "target",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": "Expression"
       }
     ],
     "parameters": {

@@ -36,6 +36,15 @@ pub fn client_ip(parts: &Parts, state: &AppState) -> Result<IpAddr, AppError> {
         .ok_or_else(|| AppError::Internal("no connection info".into()))
 }
 
+/// The address limits are counted against. An IPv6 network (/64) is one
+/// home or phone with countless addresses, so it counts as one visitor.
+pub fn limit_key(ip: IpAddr) -> IpAddr {
+    match ip.to_canonical() {
+        IpAddr::V6(v6) => IpAddr::V6((u128::from(v6) & !u128::from(u64::MAX)).into()),
+        v4 => v4,
+    }
+}
+
 /// The browser's description of itself, cut to 400 characters (design F2).
 #[derive(Debug, Clone)]
 pub struct UserAgent(pub String);

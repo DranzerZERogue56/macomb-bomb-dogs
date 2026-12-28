@@ -566,7 +566,7 @@ async fn the_score_is_always_the_sum_of_its_baskets() {
         format!("SELECT lba_game_clock('{g}', (SELECT id FROM accounts WHERE email = 'jordan-not-here@example.com'), 'end')"),
     ] {
         let before = db.count(&check).await;
-        let r = sqlx::raw_sql(&sql).execute(&app).await;
+        let r = sqlx::raw_sql(sqlx::AssertSqlSafe(sql.clone())).execute(&app).await;
         let rows = r.as_ref().map(|d| d.rows_affected()).unwrap_or(0);
         assert!(r.is_err() || rows == 0, "database allowed: {sql}");
         assert_eq!(db.count(&check).await, before);
@@ -588,9 +588,9 @@ async fn the_score_is_always_the_sum_of_its_baskets() {
         ))
         .await;
     assert!(some > 0);
-    let r = sqlx::raw_sql(&format!(
+    let r = sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
         "UPDATE score_events SET voided_at = now(), voided_by = created_by WHERE game_id = '{g}' AND voided_at IS NULL"
-    ))
+    )))
     .execute(&app)
     .await;
     assert!(r.is_err(), "can't undo after the final whistle");

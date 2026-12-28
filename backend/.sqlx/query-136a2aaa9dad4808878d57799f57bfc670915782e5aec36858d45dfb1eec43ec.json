@@ -6,82 +6,163 @@
       {
         "ordinal": 0,
         "name": "id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "schedule_requests",
+            "name": "id"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "game_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "schedule_requests",
+            "name": "game_id"
+          }
+        }
       },
       {
         "ordinal": 2,
         "name": "team_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "schedule_requests",
+            "name": "team_id"
+          }
+        }
       },
       {
         "ordinal": 3,
         "name": "team",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "teams",
+            "name": "name"
+          }
+        }
       },
       {
         "ordinal": 4,
         "name": "home_team",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "teams",
+            "name": "name"
+          }
+        }
       },
       {
         "ordinal": 5,
         "name": "away_team?",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "teams",
+            "name": "name"
+          }
+        }
       },
       {
         "ordinal": 6,
         "name": "starts_at",
-        "type_info": "Timestamptz"
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "starts_at"
+          }
+        }
       },
       {
         "ordinal": 7,
         "name": "venue",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "venue"
+          }
+        }
       },
       {
         "ordinal": 8,
         "name": "game_status!",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": "Expression"
       },
       {
         "ordinal": 9,
         "name": "kind!",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": "Expression"
       },
       {
         "ordinal": 10,
         "name": "new_starts_at",
-        "type_info": "Timestamptz"
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "schedule_requests",
+            "name": "new_starts_at"
+          }
+        }
       },
       {
         "ordinal": 11,
         "name": "new_venue",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "schedule_requests",
+            "name": "new_venue"
+          }
+        }
       },
       {
         "ordinal": 12,
         "name": "note",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "schedule_requests",
+            "name": "note"
+          }
+        }
       },
       {
         "ordinal": 13,
         "name": "status!",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": "Expression"
       },
       {
         "ordinal": 14,
         "name": "answer",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "schedule_requests",
+            "name": "answer"
+          }
+        }
       },
       {
         "ordinal": 15,
         "name": "created_at",
-        "type_info": "Timestamptz"
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "schedule_requests",
+            "name": "created_at"
+          }
+        }
       }
     ],
     "parameters": {

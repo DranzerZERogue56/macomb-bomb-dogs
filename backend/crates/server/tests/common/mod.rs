@@ -53,17 +53,21 @@ impl TestDb {
                 .await
                 .unwrap();
                 for name in old {
-                    let _ = sqlx::raw_sql(&format!("DROP DATABASE IF EXISTS {name} WITH (FORCE)"))
-                        .execute(&admin)
-                        .await;
+                    let _ = sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                        "DROP DATABASE IF EXISTS {name} WITH (FORCE)"
+                    )))
+                    .execute(&admin)
+                    .await;
                 }
             })
             .await;
         let name = format!("lba_test_{}", Uuid::now_v7().simple());
-        sqlx::raw_sql(&format!("CREATE DATABASE {name} OWNER lba_migrate"))
-            .execute(&admin)
-            .await
-            .unwrap();
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "CREATE DATABASE {name} OWNER lba_migrate"
+        )))
+        .execute(&admin)
+        .await
+        .unwrap();
         admin.close().await;
         let host = env("TEST_DB_HOST");
         let owner = PgPool::connect(&format!(
@@ -92,7 +96,7 @@ impl TestDb {
     }
 
     pub async fn count(&self, sql: &str) -> i64 {
-        sqlx::query_scalar(sql)
+        sqlx::query_scalar(sqlx::AssertSqlSafe(sql.to_owned()))
             .fetch_one(&self.owner)
             .await
             .unwrap()

@@ -6,47 +6,96 @@
       {
         "ordinal": 0,
         "name": "id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "score_events",
+            "name": "id"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "team_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "score_events",
+            "name": "team_id"
+          }
+        }
       },
       {
         "ordinal": 2,
         "name": "roster_id?",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "public_roster",
+            "name": "id"
+          }
+        }
       },
       {
         "ordinal": 3,
         "name": "public_name?",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_roster",
+            "name": "public_name"
+          }
+        }
       },
       {
         "ordinal": 4,
         "name": "jersey_number?",
-        "type_info": "Int2"
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "public_roster",
+            "name": "jersey_number"
+          }
+        }
       },
       {
         "ordinal": 5,
         "name": "points",
-        "type_info": "Int2"
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "score_events",
+            "name": "points"
+          }
+        }
       },
       {
         "ordinal": 6,
         "name": "period",
-        "type_info": "Int2"
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "score_events",
+            "name": "period"
+          }
+        }
       },
       {
         "ordinal": 7,
         "name": "created_at",
-        "type_info": "Timestamptz"
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "score_events",
+            "name": "created_at"
+          }
+        }
       },
       {
         "ordinal": 8,
         "name": "void!",
-        "type_info": "Bool"
+        "type_info": "Bool",
+        "origin": "Expression"
       }
     ],
     "parameters": {
