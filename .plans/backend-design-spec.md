@@ -945,6 +945,22 @@ Reviewed by an Opus 5.6 agent in phases, each finding fixed with a test.
 | A dead background worker went unnoticed | The server stops, so the host restarts it |
 | No checks while the code sits unchanged | Weekly audit and update checks |
 
+**Phase 2, APIs and data coming in (2026-12-28)**. The site has no MCP server.
+| Found | Fix |
+|---|---|
+| Login limit could be dodged with many addresses in one IPv6 network | Counted by network, like the other limits |
+| Saves run to the end lost their request ID, and abandoned ones weren't counted | Both carried along |
+| Files were loaded whole into memory to send | Sent a piece at a time |
+| Junk bot checks could use up someone's email allowance | Bot check first |
+| Logging in unconfirmed could flood an inbox | Limited like other emails |
+| Contact subject could span lines | One line only |
+| Made-up `?options` filled the page cache | Ignored for pages that take none |
+| A job that kept crashing the server was retried for ever | Fails after its last attempt |
+| PDF script names written in code slipped through | Decoded before checking |
+| Private calendar link appeared in logs | Hidden |
+
+**Waiting for Ben:** one account can hold many tickets by starting orders and not paying.
+
 **Still open:** if the server process is killed between saving and noting the save as done, a retry after 60 s can repeat it.
 
 ---

@@ -262,6 +262,18 @@ pub async fn after_admin_write(
     res
 }
 
+/// The name a page is cached under. Only some pages read the part after `?`;
+/// for the rest it is left out, so made-up options can't fill the cache.
+fn cached_as(uri: &axum::http::Uri) -> String {
+    let takes_options = ["/games", "/announcements", "/videos", "/files"]
+        .iter()
+        .any(|end| uri.path() == format!("/api/v1{end}"));
+    match uri.query() {
+        Some(q) if takes_options => format!("{}?{q}", uri.path()),
+        _ => uri.path().to_owned(),
+    }
+}
+
 /// The middleware for public GET routes.
 pub async fn layer(State(state): State<crate::AppState>, req: Request, next: Next) -> Response {
     let Cache::Redis(inner) = &state.cache else {
@@ -275,9 +287,7 @@ pub async fn layer(State(state): State<crate::AppState>, req: Request, next: Nex
         .extensions()
         .get::<axum::extract::OriginalUri>()
         .map_or_else(|| req.uri().clone(), |o| o.0.clone());
-    let path = uri
-        .path_and_query()
-        .map_or_else(|| uri.path().to_owned(), |p| p.as_str().to_owned());
+    let path = cached_as(&uri);
     let key = inner.key(&path);
     let Some(mut conn) = inner.conn().await else {
         inner.stats.direct.fetch_add(1, Ordering::Relaxed);

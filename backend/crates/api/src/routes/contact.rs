@@ -6,7 +6,7 @@ use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::Response;
-use domain::{Email, FreeText, PersonName};
+use domain::{Email, FreeText, Invalid, PersonName};
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize, Serialize)]
@@ -20,6 +20,14 @@ pub struct ContactIn {
     turnstile_token: String,
 }
 
+fn one_line(raw: &str) -> Result<FreeText<120>, Invalid> {
+    let text = FreeText::<120>::parse(raw)?;
+    if text.as_str().contains('\n') {
+        return Err(Invalid("Keep this to one line."));
+    }
+    Ok(text)
+}
+
 /// `POST /api/v1/contact`
 pub async fn create(
     State(state): State<AppState>,
@@ -31,7 +39,8 @@ pub async fn create(
     let mut c = Checker::default();
     let name = c.check("full_name", PersonName::parse(&input.full_name));
     let email = c.check("email", Email::parse(&input.email));
-    let subject = c.check("subject", FreeText::<120>::parse(&input.subject));
+    // It becomes an email subject, so it has to be a single line.
+    let subject = c.check("subject", one_line(&input.subject));
     let message = c.check("message", FreeText::<2000>::parse(&input.message));
     c.finish()?;
     let (Some(name), Some(email), Some(subject), Some(message)) = (name, email, subject, message)

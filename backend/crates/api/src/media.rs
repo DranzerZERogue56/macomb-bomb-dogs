@@ -64,6 +64,13 @@ impl MediaStore {
         tokio::fs::read(self.path(key)?).await.ok()
     }
 
+    /// The file opened for sending, with its size.
+    pub async fn open(&self, key: &str) -> Option<(tokio::fs::File, u64)> {
+        let file = tokio::fs::File::open(self.path(key)?).await.ok()?;
+        let size = file.metadata().await.ok()?.len();
+        Some((file, size))
+    }
+
     pub async fn delete(&self, key: &str) -> Result<(), String> {
         let path = self.path(key).ok_or("bad key")?;
         match tokio::fs::remove_file(path).await {
@@ -93,13 +100,35 @@ pub fn check_pdf(bytes: &[u8]) -> Result<(), &'static str> {
     if !looks_like_pdf(bytes) {
         return Err("That file isn't a PDF.");
     }
-    let has = |needle: &[u8]| bytes.windows(needle.len()).any(|w| w == needle);
+    let plain = decoded_names(bytes);
+    let has = |needle: &[u8]| plain.windows(needle.len()).any(|w| w == needle);
     if has(b"/JavaScript") || has(b"/Launch") {
         return Err(
             "That PDF contains scripts, so it can't be shared. Save it as a plain PDF and try again.",
         );
     }
     Ok(())
+}
+
+/// PDF lets any letter of a name be written as `#4A`; turn those back.
+fn decoded_names(bytes: &[u8]) -> Vec<u8> {
+    let hex = |b: u8| char::from(b).to_digit(16);
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut rest = bytes;
+    while let Some((&first, tail)) = rest.split_first() {
+        if first == b'#'
+            && let [a, b, after @ ..] = tail
+            && let (Some(a), Some(b)) = (hex(*a), hex(*b))
+            && let Ok(byte) = u8::try_from(a * 16 + b)
+        {
+            out.push(byte);
+            rest = after;
+            continue;
+        }
+        out.push(first);
+        rest = tail;
+    }
+    out
 }
 
 /// What the first bytes say the file is.

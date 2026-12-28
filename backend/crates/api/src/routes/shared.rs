@@ -10,6 +10,14 @@ pub fn owner_for_ip(ip: IpAddr) -> String {
     format!("ip:{}", hex::encode(h.get(..16).unwrap_or(&h)))
 }
 
+/// An address is counted by its network (see `limit_key`).
+fn counted(kind: &str, value: &str) -> String {
+    match value.parse() {
+        Ok(ip) if kind == "ip" => crate::extract::limit_key(ip).to_string(),
+        _ => value.to_owned(),
+    }
+}
+
 /// Fingerprint of the request minus one-time values, for idempotency (design C10).
 pub fn request_hash<T: serde::Serialize>(value: &T) -> Result<Vec<u8>, AppError> {
     serde_json::to_vec(value)
@@ -25,11 +33,7 @@ pub async fn limit_hourly(
     value: &str,
     limit: i32,
 ) -> Result<(), AppError> {
-    // An address is counted by its network (see `limit_key`).
-    let value = match value.parse() {
-        Ok(ip) if kind == "ip" => crate::extract::limit_key(ip).to_string(),
-        _ => value.to_owned(),
-    };
+    let value = counted(kind, value);
     let allowed = db::rate_limit::hit(
         &state.pools.write,
         bucket,
@@ -54,10 +58,11 @@ pub async fn limit_window(
     window_secs: i64,
     limit: i32,
 ) -> Result<(), AppError> {
+    let value = counted(kind, value);
     let allowed = db::rate_limit::hit(
         &state.pools.write,
         bucket,
-        &subject(kind, value),
+        &subject(kind, &value),
         window_secs,
         limit,
     )

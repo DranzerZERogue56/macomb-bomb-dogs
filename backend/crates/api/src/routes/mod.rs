@@ -236,7 +236,10 @@ pub fn router(state: AppState) -> Router {
         .route("/admin/admins", get(admin::admins).post(admin::grant))
         .route("/admin/admins/{id}", delete(admin::revoke))
         .route("/admin/photos/{id}", delete(admin::delete_photo))
-        .layer(middleware::from_fn(mw::finish_saves))
+        .layer(middleware::from_fn_with_state(
+            state.save_slots.clone(),
+            mw::finish_saves,
+        ))
         .layer(DefaultBodyLimit::max(limits.body_limit_bytes))
         .layer(RequestBodyLimitLayer::new(limits.body_limit_bytes));
 
@@ -245,7 +248,10 @@ pub fn router(state: AppState) -> Router {
     let upload_routes = Router::new()
         .route("/admin/teams/{id}/photos", post(admin::upload_photo))
         .route("/admin/files", post(uploads::upload_file))
-        .layer(middleware::from_fn(mw::finish_saves))
+        .layer(middleware::from_fn_with_state(
+            state.save_slots.clone(),
+            mw::finish_saves,
+        ))
         .layer(DefaultBodyLimit::max(photo_limit))
         .layer(RequestBodyLimitLayer::new(photo_limit));
 
@@ -315,7 +321,10 @@ pub fn router(state: AppState) -> Router {
     // the proof (design I8). Bodies up to 256 KB.
     let stripe = Router::new()
         .route("/api/v1/stripe/webhook", post(checkout::webhook))
-        .layer(middleware::from_fn(mw::finish_saves))
+        .layer(middleware::from_fn_with_state(
+            state.save_slots.clone(),
+            mw::finish_saves,
+        ))
         .layer(DefaultBodyLimit::max(STRIPE_BODY_LIMIT))
         .layer(RequestBodyLimitLayer::new(STRIPE_BODY_LIMIT));
 

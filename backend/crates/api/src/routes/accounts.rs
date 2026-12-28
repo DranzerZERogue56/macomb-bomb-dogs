@@ -139,6 +139,8 @@ pub async fn create(
         state.config.limits.account_create_per_ip_per_hour,
     )
     .await?;
+    // The bot check comes first, so junk can't use up someone's allowance.
+    state.turnstile.verify(&input.turnstile_token, ip).await?;
     limit_hourly(
         &state,
         "account-email",
@@ -147,7 +149,6 @@ pub async fn create(
         state.config.limits.reset_per_email_per_hour,
     )
     .await?;
-    state.turnstile.verify(&input.turnstile_token, ip).await?;
 
     // Hashed whether or not the account exists, so both take as long.
     let hash = hash_password(&state, password.expose().to_owned()).await?;
@@ -251,6 +252,8 @@ pub async fn reset_request(
         state.config.limits.link_per_ip_per_hour,
     )
     .await?;
+    // The bot check comes first, so junk can't use up someone's allowance.
+    state.turnstile.verify(&input.turnstile_token, ip).await?;
     limit_hourly(
         &state,
         "account-email",
@@ -259,7 +262,6 @@ pub async fn reset_request(
         state.config.limits.reset_per_email_per_hour,
     )
     .await?;
-    state.turnstile.verify(&input.turnstile_token, ip).await?;
     let mut tx = state.pools.write.begin().await?;
     if let Some(id) = db::accounts::id_for_email(&mut *tx, email.as_str()).await? {
         queue_account_email(&mut tx, id, db::accounts::RESET_PASSWORD).await?;
@@ -394,9 +396,24 @@ pub async fn login(
         return Err(AppError::Forbidden("That email and password don't match."));
     };
     if !row.verified {
-        let mut tx = state.pools.write.begin().await?;
-        queue_account_email(&mut tx, row.id, db::accounts::VERIFY_ACCOUNT).await?;
-        tx.commit().await?;
+        // Counted with the other emails to this address.
+        let more = match &email {
+            Some(e) => limit_hourly(
+                &state,
+                "account-email",
+                "email",
+                e.as_str(),
+                state.config.limits.reset_per_email_per_hour,
+            )
+            .await
+            .is_ok(),
+            None => false,
+        };
+        if more {
+            let mut tx = state.pools.write.begin().await?;
+            queue_account_email(&mut tx, row.id, db::accounts::VERIFY_ACCOUNT).await?;
+            tx.commit().await?;
+        }
         return Err(AppError::Conflict(
             "Please confirm your email first. We've sent you a new link.",
         ));
