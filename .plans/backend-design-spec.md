@@ -894,7 +894,25 @@ Migration 0020 adds indexes for the queries that grow with the league's history.
 | 1,000 | 440 | 1.4 ms, 0 failed | 8 ms, 0 failed |
 | 5,000 | 2,200 | 2.4 ms, 0 failed | 3.6 s, **22% failed** |
 
+**More servers, 5,000 visitors.** With the cache, three servers did the same 2,200 requests a second as one, a little faster (1.5 ms). Without it, one server and three both answered only about 1,100 a second (one server turned the rest away; three kept them waiting 4.5 s). The database is the limit there, so the cache helps more than extra servers do.
+
 **What this does not show:** internet delay, a crowd saving things at once (scoring, sign-ups), or the real host's machines. Run it again against the real setup before a big night.
+
+---
+
+## 21. Several servers behind a load balancer
+
+`backend/loadtest/Caddyfile` is the load balancer (Caddy, free). It finds every copy of the server by name, so copies can be added or removed while it runs, sends each request to the least busy one, and tries another if one can't be reached. `compose.load.yml` runs it: `docker compose -f compose.load.yml up -d --scale server=3 lb`.
+
+`sh backend/loadtest/scale-test.sh` proves it with three copies: all take requests; one is stopped and restarted under 1,000 visitors with no failed requests (25,501 sent, 2026-12-28); an upload processed by any copy is served by all; a faked visitor address is ignored.
+
+**What several servers must share**
+- **Database and Redis:** one of each.
+- **Uploaded files:** one folder (`MEDIA_DIR`). Copies on one machine share a volume. On separate machines this needs shared file storage, which is **not built yet**.
+- **Visitor addresses:** set `TRUST_CF_CONNECTING_IP=true` only when the load balancer sets that header itself. With Cloudflare in front of Caddy, pass Cloudflare's header through instead of replacing it.
+- **Database connections:** servers × (`DB_POOL_MAX` + `READ_POOL_MAX`) must stay under the database's limit.
+
+Each server is named after its machine unless `SERVER_NAME` is set.
 
 ---
 
@@ -924,7 +942,7 @@ Migration 0020 adds indexes for the queries that grow with the league's history.
 
 ## 15. Starting a second server: ready-made plan
 
-**In plain words.** We launch with one server. Everything is built so a second one can be switched on in a few minutes **with no code changes**. A test runs two servers side by side on every pull request, so this stays true as the code grows.
+**In plain words.** (See §21 for any number of servers, and for uploaded files, which must be shared.) We launch with one server. Everything is built so a second one can be switched on in a few minutes **with no code changes**. A test runs two servers side by side on every pull request, so this stays true as the code grows.
 
 ### Already true from day one (and checked)
 
