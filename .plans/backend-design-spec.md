@@ -896,6 +896,20 @@ Migration 0020 adds indexes for the queries that grow with the league's history.
 
 **More servers, 5,000 visitors.** With the cache, three servers did the same 2,200 requests a second as one, a little faster (1.5 ms). Without it, one server and three both answered only about 1,100 a second (one server turned the rest away; three kept them waiting 4.5 s). The database is the limit there, so the cache helps more than extra servers do.
 
+**Where it breaks, with the cache** (arriving over 30-40 s):
+
+| Visitors | 1 server | 3 servers |
+|---|---|---|
+| 10,000 | 3,900 a second, 0 failed | |
+| 12,500 | **29% failed** | |
+| 15,000 | **47% failed** | |
+| 20,000 | | 7,200 a second, 0 failed |
+| 30,000 and 40,000 | | 3% and 12% failed, but the test PC ran out first: the test tool used 11 of 12 cores while each server was at 60% |
+
+So one 1-core server holds **10,000 visitors** and fails by 12,500. Three hold at least 20,000. Past the limit the server answers "busy" (503): when it is that short of CPU it waits too long for Redis, asks the database instead, and falls further behind. Giving the cache a short second copy inside each server would soften this; not built.
+
+**A fault these runs found, now fixed:** the load balancer opened a new connection for almost every request, ran out of ports, and then treated the only server as down.
+
 **What this does not show:** internet delay, a crowd saving things at once (scoring, sign-ups), or the real host's machines. Run it again against the real setup before a big night.
 
 ---
@@ -904,7 +918,7 @@ Migration 0020 adds indexes for the queries that grow with the league's history.
 
 `backend/loadtest/Caddyfile` is the load balancer (Caddy, free). It finds every copy of the server by name, so copies can be added or removed while it runs, sends each request to the least busy one, and tries another if one can't be reached. `compose.load.yml` runs it: `docker compose -f compose.load.yml up -d --scale server=3 lb`.
 
-`sh backend/loadtest/scale-test.sh` proves it with three copies: all take requests; one is stopped and restarted under 1,000 visitors with no failed requests (25,501 sent, 2026-12-28); an upload processed by any copy is served by all; a faked visitor address is ignored.
+`sh backend/loadtest/scale-test.sh` proves it with three copies: all take requests; one is stopped and restarted under 1,000 visitors with almost no failed requests (2026-12-28: none of 25,501 in one run, 2 of 25,438 in another); an upload processed by any copy is served by all; a faked visitor address is ignored.
 
 **What several servers must share**
 - **Database and Redis:** one of each.

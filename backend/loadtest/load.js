@@ -14,7 +14,7 @@ export const options = {
 		visitors: {
 			executor: 'ramping-vus',
 			stages: [
-				{ duration: '10s', target: Number(__ENV.VUS || 10) },
+				{ duration: __ENV.RAMP || '10s', target: Number(__ENV.VUS || 10) },
 				{ duration: __ENV.DURATION || '45s', target: Number(__ENV.VUS || 10) }
 			],
 			gracefulRampDown: '5s'

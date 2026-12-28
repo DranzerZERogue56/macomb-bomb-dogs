@@ -16,7 +16,7 @@ sleep 5
 echo "servers=$n cache=$([ -n "${LOAD_REDIS_URL-on}" ] && echo on || echo off)"
 for v in ${LEVELS:-10 100 1000}; do
   echo "--- $v visitors"
-  dc run --rm -T -e VUS="$v" -e DURATION="${DURATION:-45s}" k6 run /scripts/load.js 2>&1 \
+  dc run --rm -T -e VUS="$v" -e DURATION="${DURATION:-45s}" -e RAMP="${RAMP:-10s}" k6 run /scripts/load.js 2>&1 \
     | grep -E "http_reqs|http_req_duration\.|http_req_duration\.\.|http_req_failed|from_cache|checks_succeeded|thresholds.*crossed" \
     | sed 's/^ */  /' || true
 done
