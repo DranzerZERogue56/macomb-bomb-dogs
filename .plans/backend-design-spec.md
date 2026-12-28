@@ -930,6 +930,25 @@ Each server is named after its machine unless `SERVER_NAME` is set.
 
 ---
 
+## 22. Security review
+
+Reviewed by an Opus 5.6 agent in phases, each finding fixed with a test.
+
+**Phase 1, languages and versions (2026-12-28)**
+| Found | Fix |
+|---|---|
+| Database library could hand out a connection with a transaction still open; a rare race could spin a CPU | sqlx 0.8 → 0.9 |
+| A visitor leaving, or a timeout, could cut a save off half way and let a retry do it twice | Saves run to the end (`finish_saves`) |
+| Server base image (Debian 12) no longer gets fixes | Debian 13 |
+| Per-address limit list grew for ever; one IPv6 network had endless addresses | Swept every minute; counted by network (/64) |
+| Connections sending headers slowly stayed open | Closed after 60 s |
+| A dead background worker went unnoticed | The server stops, so the host restarts it |
+| No checks while the code sits unchanged | Weekly audit and update checks |
+
+**Still open:** if the server process is killed between saving and noting the save as done, a retry after 60 s can repeat it.
+
+---
+
 ## 14. Decisions
 
 **Made by Ben, 2026-12-21:**

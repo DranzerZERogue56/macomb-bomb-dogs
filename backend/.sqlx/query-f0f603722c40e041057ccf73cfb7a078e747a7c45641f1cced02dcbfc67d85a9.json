@@ -6,42 +6,90 @@
       {
         "ordinal": 0,
         "name": "game_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "score_fix_requests",
+            "name": "game_id"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "team_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "score_fix_requests",
+            "name": "team_id"
+          }
+        }
       },
       {
         "ordinal": 2,
         "name": "old_event",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "score_fix_requests",
+            "name": "old_event"
+          }
+        }
       },
       {
         "ordinal": 3,
         "name": "new_team_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "score_fix_requests",
+            "name": "new_team_id"
+          }
+        }
       },
       {
         "ordinal": 4,
         "name": "new_person_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "score_fix_requests",
+            "name": "new_person_id"
+          }
+        }
       },
       {
         "ordinal": 5,
         "name": "new_points",
-        "type_info": "Int2"
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "score_fix_requests",
+            "name": "new_points"
+          }
+        }
       },
       {
         "ordinal": 6,
         "name": "new_period",
-        "type_info": "Int2"
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "score_fix_requests",
+            "name": "new_period"
+          }
+        }
       },
       {
         "ordinal": 7,
         "name": "reason",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "score_fix_requests",
+            "name": "reason"
+          }
+        }
       }
     ],
     "parameters": {

@@ -6,17 +6,30 @@
       {
         "ordinal": 0,
         "name": "secret_ciphertext",
-        "type_info": "Bytea"
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "mfa_totp",
+            "name": "secret_ciphertext"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "secret_nonce",
-        "type_info": "Bytea"
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "mfa_totp",
+            "name": "secret_nonce"
+          }
+        }
       },
       {
         "ordinal": 2,
         "name": "enabled!",
-        "type_info": "Bool"
+        "type_info": "Bool",
+        "origin": "Expression"
       }
     ],
     "parameters": {

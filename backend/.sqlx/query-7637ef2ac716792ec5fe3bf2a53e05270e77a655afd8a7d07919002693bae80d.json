@@ -6,7 +6,8 @@
       {
         "ordinal": 0,
         "name": "lba_return_product",
-        "type_info": "Void"
+        "type_info": "Void",
+        "origin": "Expression"
       }
     ],
     "parameters": {

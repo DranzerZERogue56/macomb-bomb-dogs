@@ -44,6 +44,11 @@ impl AppState {
         }
     }
 
+    /// Drops addresses not seen lately, so the list can't grow for ever.
+    pub fn forget_idle_visitors(&self) {
+        self.ip_limiter.retain_recent();
+    }
+
     #[must_use]
     pub fn with_cache(mut self, cache: crate::cache::Cache) -> Self {
         self.cache = cache;

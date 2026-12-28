@@ -16,4 +16,7 @@ check "network or database code in the domain crate (§2)" 'use (sqlx|axum|tokio
 if grep -nE '^(sqlx|axum|tokio|reqwest|tower)' crates/domain/Cargo.toml; then
   echo "::error::banned: the domain crate may not depend on network or database crates (§2)"; fail=1
 fi
+if grep -nE 'distroless/[a-z]+-debian(11|12)' Dockerfile; then
+  echo "::error::banned: that base image no longer gets security fixes"; fail=1
+fi
 exit $fail

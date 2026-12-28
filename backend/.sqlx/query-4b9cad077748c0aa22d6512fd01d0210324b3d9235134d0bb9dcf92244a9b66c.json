@@ -6,12 +6,24 @@
       {
         "ordinal": 0,
         "name": "reminders",
-        "type_info": "Bool"
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "email_prefs",
+            "name": "reminders"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "announcements",
-        "type_info": "Bool"
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "email_prefs",
+            "name": "announcements"
+          }
+        }
       }
     ],
     "parameters": {

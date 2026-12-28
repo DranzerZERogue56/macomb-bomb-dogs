@@ -6,72 +6,141 @@
       {
         "ordinal": 0,
         "name": "id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "programs",
+            "name": "id"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "kind!",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": "Expression"
       },
       {
         "ordinal": 2,
         "name": "slug",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "programs",
+            "name": "slug"
+          }
+        }
       },
       {
         "ordinal": 3,
         "name": "name",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "programs",
+            "name": "name"
+          }
+        }
       },
       {
         "ordinal": 4,
         "name": "status!",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": "Expression"
       },
       {
         "ordinal": 5,
         "name": "starts_on",
-        "type_info": "Date"
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "programs",
+            "name": "starts_on"
+          }
+        }
       },
       {
         "ordinal": 6,
         "name": "registration_opens_at",
-        "type_info": "Timestamptz"
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "programs",
+            "name": "registration_opens_at"
+          }
+        }
       },
       {
         "ordinal": 7,
         "name": "registration_closes_at",
-        "type_info": "Timestamptz"
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "programs",
+            "name": "registration_closes_at"
+          }
+        }
       },
       {
         "ordinal": 8,
         "name": "fee_cents",
-        "type_info": "Int8"
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "programs",
+            "name": "fee_cents"
+          }
+        }
       },
       {
         "ordinal": 9,
         "name": "capacity",
-        "type_info": "Int4"
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "programs",
+            "name": "capacity"
+          }
+        }
       },
       {
         "ordinal": 10,
         "name": "spots_left",
-        "type_info": "Int4"
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "programs",
+            "name": "spots_left"
+          }
+        }
       },
       {
         "ordinal": 11,
         "name": "venue",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "programs",
+            "name": "venue"
+          }
+        }
       },
       {
         "ordinal": 12,
         "name": "details",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "programs",
+            "name": "details"
+          }
+        }
       },
       {
         "ordinal": 13,
         "name": "required_documents!",
-        "type_info": "TextArray"
+        "type_info": "TextArray",
+        "origin": "Expression"
       }
     ],
     "parameters": {

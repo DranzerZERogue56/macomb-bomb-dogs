@@ -8,7 +8,7 @@ ENV SQLX_OFFLINE=true
 RUN cargo build --release --locked --bin lba-server
 RUN mkdir -p /out/media
 
-FROM gcr.io/distroless/cc-debian12:nonroot
+FROM gcr.io/distroless/cc-debian13:nonroot
 COPY --from=build /src/target/release/lba-server /usr/local/bin/lba-server
 USER nonroot
 # An empty folder the server may write to; a volume mounted here keeps that ownership.

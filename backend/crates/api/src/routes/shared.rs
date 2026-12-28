@@ -25,10 +25,15 @@ pub async fn limit_hourly(
     value: &str,
     limit: i32,
 ) -> Result<(), AppError> {
+    // An address is counted by its network (see `limit_key`).
+    let value = match value.parse() {
+        Ok(ip) if kind == "ip" => crate::extract::limit_key(ip).to_string(),
+        _ => value.to_owned(),
+    };
     let allowed = db::rate_limit::hit(
         &state.pools.write,
         bucket,
-        &subject(kind, value),
+        &subject(kind, &value),
         3600,
         limit,
     )
