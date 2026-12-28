@@ -139,7 +139,11 @@ impl Settings {
             cache_prefix: var("CACHE_PREFIX").unwrap_or_else(|| "lba:v1".into()),
             config: Config {
                 environment,
-                server_name: var("SERVER_NAME").unwrap_or_else(|| "server-a".into()),
+                // Copies of a server started by Docker or a host each have their
+                // own HOSTNAME, so they can be told apart without settings.
+                server_name: var("SERVER_NAME")
+                    .or_else(|| var("HOSTNAME"))
+                    .unwrap_or_else(|| "server-a".into()),
                 allowed_origins,
                 public_site_url: need("PUBLIC_SITE_URL")?,
                 trust_cf_connecting_ip: var("TRUST_CF_CONNECTING_IP").as_deref() == Some("true"),

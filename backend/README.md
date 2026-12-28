@@ -17,6 +17,8 @@ Design: [`.plans/backend-design-spec.md`](../.plans/backend-design-spec.md). Eve
 
 `sh loadtest/run.sh` (10, 100 and 1,000 visitors with k6; design §20).
 
+`sh loadtest/scale-test.sh` checks three servers behind the load balancer (design §21).
+
 ## Page cache (Redis)
 
 Public pages are cached in Redis so a crowd watching one game doesn't repeat the same database work (design §17). Start it with `docker compose up -d redis` and give the server `REDIS_URL=redis://redis:6379` (from inside Docker). Without it everything still works, just without the cache.
