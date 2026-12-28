@@ -6,6 +6,7 @@
 	import Builder from '#lib/admin/Builder.svelte';
 	import Calendar from '#lib/admin/Calendar.svelte';
 	import Desk from '#lib/admin/Desk.svelte';
+	import Documents from '#lib/admin/Documents.svelte';
 	import Requests from '#lib/admin/Requests.svelte';
 	import Scores from '#lib/admin/Scores.svelte';
 	import Forms from '#lib/admin/Forms.svelte';
@@ -41,6 +42,7 @@
 		{ id: 'teams', label: 'Teams' },
 		{ id: 'photos', label: 'Photos' },
 		{ id: 'videos', label: 'Videos' },
+		{ id: 'documents', label: 'Documents' },
 		...(overview?.is_league_admin
 			? [
 					{ id: 'seasons', label: 'Seasons' },
@@ -149,6 +151,7 @@
 				{:else if tab === 'teams'}<Teams {overview} {reload} />
 				{:else if tab === 'photos'}<Photos {overview} />
 				{:else if tab === 'videos'}<Videos {overview} />
+				{:else if tab === 'documents'}<Documents {overview} />
 				{:else if tab === 'seasons'}<Programs {overview} {reload} />
 				{:else if tab === 'shop'}<Products />
 				{:else if tab === 'orders'}<Orders />

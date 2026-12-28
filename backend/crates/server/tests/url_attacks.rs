@@ -49,7 +49,10 @@ async fn idor_other_teams_things_cant_be_touched() {
             &[],
         )
         .await;
-    let photo = r.body["id"].as_str().unwrap().to_owned();
+    let photo = processed(&srv, &mut league, &r).await["result_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     srv.post("/api/v1/registrations", &adult("jordan@example.com"), key())
         .await;
     srv.drain_jobs().await;

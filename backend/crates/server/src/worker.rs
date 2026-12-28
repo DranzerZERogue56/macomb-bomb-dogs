@@ -23,6 +23,10 @@ pub struct Worker {
     pub league_email: String,
     /// For refunds the server has to make itself (design P4).
     pub payments: api::payments::Payments,
+    /// Where finished uploads are saved (design §18).
+    pub media: api::media::MediaStore,
+    /// So a finished upload shows on public pages at once.
+    pub cache: api::cache::Cache,
 }
 
 fn registration_id(payload: &serde_json::Value) -> Result<RegistrationId, String> {
@@ -93,6 +97,7 @@ impl Worker {
                 db::jobs::NOTIFY_ADMINS => self.notify_admins(&job.payload).await,
                 db::jobs::SEND_GAME_REMINDER => self.send_game_reminder(&job.payload).await,
                 db::jobs::SEND_ANNOUNCEMENT => self.send_announcement(&job.payload).await,
+                db::jobs::PROCESS_UPLOAD => self.process_upload(&job.payload).await,
                 other => Err(format!("unknown job kind {other}")),
             };
             match result {
@@ -155,6 +160,7 @@ impl Worker {
         }
         tx.commit().await?;
         db::reminders::forget_old(&self.pools.write).await?;
+        db::uploads::tidy(&self.pools.write).await?;
         db::jobs::requeue_stale(&self.pools.write).await?;
         db::idempotency::delete_old(&self.pools.write).await?;
         db::rate_limit::delete_old(&self.pools.write).await?;

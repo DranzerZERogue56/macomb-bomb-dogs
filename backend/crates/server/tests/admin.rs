@@ -501,13 +501,16 @@ async fn photos_are_checked_and_cleaned() {
             &[],
         )
         .await;
-    assert_eq!(r.status, 201, "{}", r.body);
+    // Saved and answered straight away; nothing is public until it's processed.
+    assert_eq!(db.count("SELECT count(*) FROM photos").await, 0);
+    let done = processed(&srv, &mut coach, &r).await;
+    assert_eq!(done["status"], "ready", "{done}");
     assert_eq!(
-        (r.body["width"].as_i64(), r.body["height"].as_i64()),
+        (done["width"].as_i64(), done["height"].as_i64()),
         (Some(1600), Some(800))
     );
-    let url = r.body["url"].as_str().unwrap().to_owned();
-    let photo_id = r.body["id"].as_str().unwrap().to_owned();
+    let url = done["url"].as_str().unwrap().to_owned();
+    let photo_id = done["result_id"].as_str().unwrap().to_owned();
     let file = srv
         .client
         .get(format!("{}{}", srv.base, url))

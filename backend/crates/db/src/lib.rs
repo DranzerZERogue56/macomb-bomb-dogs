@@ -27,6 +27,7 @@ pub mod registrations;
 pub mod reminders;
 pub mod schedule;
 pub mod standings;
+pub mod uploads;
 pub mod videos;
 
 pub use pool::{Pools, connect};

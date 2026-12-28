@@ -31,6 +31,7 @@ mod reminders;
 mod schedule;
 mod shared;
 mod standings;
+mod uploads;
 mod videos;
 
 pub fn router(state: AppState) -> Router {
@@ -49,6 +50,7 @@ pub fn router(state: AppState) -> Router {
         .route("/players/{id}", get(players::card))
         .route("/photos", get(public::gallery))
         .route("/videos", get(videos::list))
+        .route("/files", get(uploads::list))
         .route("/calendar/league.ics", get(calendar::league))
         .route("/calendar/teams/{file}", get(calendar::team))
         .route("/games/{id}", get(game_day::game_page))
@@ -227,6 +229,10 @@ pub fn router(state: AppState) -> Router {
             "/admin/announcements/{id}",
             delete(announcements::take_down),
         )
+        .route("/admin/uploads", get(uploads::recent))
+        .route("/admin/uploads/{id}", get(uploads::status))
+        .route("/admin/files", get(uploads::manageable))
+        .route("/admin/files/{id}", delete(uploads::delete_file))
         .route("/admin/admins", get(admin::admins).post(admin::grant))
         .route("/admin/admins/{id}", delete(admin::revoke))
         .route("/admin/photos/{id}", delete(admin::delete_photo))
@@ -237,6 +243,7 @@ pub fn router(state: AppState) -> Router {
     let photo_limit = limits.photo_max_bytes;
     let upload_routes = Router::new()
         .route("/admin/teams/{id}/photos", post(admin::upload_photo))
+        .route("/admin/files", post(uploads::upload_file))
         .layer(DefaultBodyLimit::max(photo_limit))
         .layer(RequestBodyLimitLayer::new(photo_limit));
 

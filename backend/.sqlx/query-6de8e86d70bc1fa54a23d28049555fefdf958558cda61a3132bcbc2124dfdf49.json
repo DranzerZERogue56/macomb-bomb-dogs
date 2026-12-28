@@ -1,0 +1,84 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.id, u.team_id, u.kind, u.status, u.error, u.label, u.result_id,\n                  coalesce(p.storage_key, f.storage_key) AS \"storage_key?\",\n                  p.width AS \"width?\", p.height AS \"height?\", u.created_at\n           FROM uploads u\n           LEFT JOIN photos p ON p.id = u.result_id\n           LEFT JOIN team_files f ON f.id = u.result_id\n           WHERE ($1 OR u.team_id = ANY($2)) AND ($3::uuid IS NULL OR u.id = $3)\n           ORDER BY u.created_at DESC\n           LIMIT 20",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "error",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "label",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "result_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 7,
+        "name": "storage_key?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "width?",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "height?",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 10,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bool",
+        "UuidArray",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      true,
+      null,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "6de8e86d70bc1fa54a23d28049555fefdf958558cda61a3132bcbc2124dfdf49"
+}

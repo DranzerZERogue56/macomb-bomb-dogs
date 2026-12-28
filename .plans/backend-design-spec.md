@@ -850,6 +850,21 @@ Plan: `.plans/league-engagement-spec.md`, phase A.
 
 ---
 
+## 18. Upload queue and documents
+
+**In plain words.** Uploading a photo or PDF answers straight away. A background worker checks and converts the file while the person keeps using the site.
+
+- **Quick checks while they wait:** permission, size (10 MB), and that the first bytes really match the type. Obvious fakes are refused at once.
+- **Queue:** the raw file is saved in the `uploads` table with a job in the same step, so neither exists without the other. Any server's worker can take it. At most 20 can be waiting per team.
+- **Worker:** photos are decoded, straightened, shrunk and re-saved as before. PDFs are refused if they openly contain scripts or launch programs (a basic filter, not a virus scan). The raw bytes are then deleted.
+- **Running a job twice** keeps one result. Uploads stuck for an hour are marked failed; finished upload rows are removed after 2 days.
+- **Status:** `GET /api/v1/admin/uploads[/{id}]`: `queued`, `ready` or `failed` with a reason. The admin pages show "Processing…" and keep working.
+- **Documents:** public PDFs for the league (league admins) or one team (that team's coaches). `GET /api/v1/files[?team=]`, `GET/DELETE /api/v1/admin/files`, `POST /api/v1/admin/files?title=&team_id=`. Always offered as a download. Shown on the home page and team pages.
+- **Videos** stay YouTube links: no video files are uploaded.
+- **More than one server:** finished files are on disk (`MEDIA_DIR`), so servers must share that folder (§20).
+
+---
+
 ## 14. Decisions
 
 **Made by Ben, 2026-12-21:**

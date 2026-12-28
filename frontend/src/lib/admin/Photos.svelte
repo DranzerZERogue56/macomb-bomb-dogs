@@ -4,6 +4,7 @@
 	import { API_URL } from '#lib/api.ts';
 	import { api, ApiError } from '#lib/http.ts';
 	import { explain, type Overview } from './shared.svelte.ts';
+	import { waitForUpload } from './uploads.ts';
 	import { untrack } from 'svelte';
 
 	let { overview }: { overview: Overview } = $props();
@@ -76,6 +77,17 @@
 		load();
 	});
 
+	/** Photos still being processed; the form stays usable meanwhile. */
+	let processing = $state<{ id: string; label: string }[]>([]);
+	async function follow(id: string, label: string) {
+		processing = [...processing, { id, label }];
+		const done = await waitForUpload(id);
+		processing = processing.filter((p) => p.id !== id);
+		if (done?.status === 'failed') error = new ApiError(422, 'failed', `“${label}”: ${done.error}`);
+		else if (done) message = 'Photo added.';
+		await load();
+	}
+
 	async function upload(e: SubmitEvent) {
 		e.preventDefault();
 		if (!file) return;
@@ -87,9 +99,9 @@
 		}
 		busy = true;
 		try {
-			const added = await api<Omit<Photo, 'alt_text'>>('POST', `/api/v1/admin/teams/${teamId}/photos?alt_text=${encodeURIComponent(alt)}${gameId ? `&game_id=${gameId}` : ''}`, undefined, { raw: { body: file, type: file.type } });
-			photos = [{ ...added, alt_text: alt }, ...photos.filter((x) => x.id !== added.id)];
-			message = 'Photo added. It may take a minute to show on the public page.';
+			const queued = await api<{ id: string }>('POST', `/api/v1/admin/teams/${teamId}/photos?alt_text=${encodeURIComponent(alt)}${gameId ? `&game_id=${gameId}` : ''}`, undefined, { raw: { body: file, type: file.type } });
+			message = '';
+			void follow(queued.id, alt);
 			alt = '';
 			file = null;
 			(e.target as HTMLFormElement).reset();
@@ -118,6 +130,7 @@
 </label>
 {#if message}<p class="notice good" role="status">{message}</p>{/if}
 {#if error}<p class="notice bad" role="alert">{error.fields[0]?.message ?? error.message}</p>{/if}
+{#each processing as p (p.id)}<p class="notice" role="status">Processing “{p.label}”… You can keep working.</p>{/each}
 <form class="add upload" onsubmit={upload}>
 	<div class="upload-head">
 		<h3>Add a photo to {team?.name ?? 'this team'}</h3>
