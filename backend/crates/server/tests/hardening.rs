@@ -11,14 +11,18 @@ mod common;
 use axum::Router;
 use axum::body::Body;
 use axum::extract::Request;
-use axum::middleware::from_fn;
+use axum::middleware::{from_fn, from_fn_with_state};
 use axum::routing::post;
-use common::{TestDb, loose_limits, test_config};
+use common::{ORIGIN, PASSWORD, TestDb, loose_limits, server, server_with, test_config};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tower::ServiceExt;
+
+fn slots(n: usize) -> Arc<tokio::sync::Semaphore> {
+    Arc::new(tokio::sync::Semaphore::new(n))
+}
 
 /// A visitor who leaves (or a timeout) must not cut a save off half way.
 #[tokio::test]
@@ -33,7 +37,7 @@ async fn a_save_finishes_even_if_the_visitor_leaves() {
                 flag.store(true, Ordering::SeqCst);
             }),
         )
-        .layer(from_fn(api::middleware::finish_saves));
+        .layer(from_fn_with_state(slots(4), api::middleware::finish_saves));
     let req = Request::post("/save").body(Body::empty()).unwrap();
     let gave_up = tokio::time::timeout(Duration::from_millis(20), app.oneshot(req)).await;
     assert!(gave_up.is_err(), "the visitor left first");
@@ -105,4 +109,178 @@ async fn a_dead_worker_is_noticed() {
     let mut alive = tokio::spawn(std::future::pending::<()>());
     assert!(!server::stop_or_worker_ended(async {}, Some(&mut alive)).await);
     alive.abort();
+}
+
+// ---------- phase 2: data coming in ----------
+
+/// An abandoned save still takes up its place until it ends.
+#[tokio::test]
+async fn abandoned_saves_still_count() {
+    let app: Router = Router::new()
+        .route(
+            "/save",
+            post(|| async { tokio::time::sleep(Duration::from_millis(300)).await }),
+        )
+        .layer(from_fn_with_state(slots(1), api::middleware::finish_saves));
+    let req = || Request::post("/save").body(Body::empty()).unwrap();
+    let _ = tokio::time::timeout(Duration::from_millis(20), app.clone().oneshot(req())).await;
+    let second = app.oneshot(req()).await.unwrap();
+    assert_eq!(second.status(), 503);
+}
+
+#[tokio::test]
+async fn a_save_keeps_its_request_id() {
+    let app: Router = Router::new()
+        .route("/save", post(|| async { api::error::current_request_id() }))
+        .layer(from_fn_with_state(slots(1), api::middleware::finish_saves))
+        .layer(from_fn(api::middleware::request_id));
+    let req = Request::post("/save").body(Body::empty()).unwrap();
+    let res = app.oneshot(req).await.unwrap();
+    let header = res.headers()["x-request-id"].to_str().unwrap().to_owned();
+    let body = axum::body::to_bytes(res.into_body(), 100).await.unwrap();
+    assert_eq!(body, header.as_bytes());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn login_limit_counts_an_ipv6_network_once() {
+    let db = TestDb::new().await;
+    let mut limits = loose_limits();
+    limits.login_per_ip_per_15_min = 3;
+    let mut config = test_config("six", limits);
+    config.trust_cf_connecting_ip = true;
+    let state = server::state(
+        db.pools().await,
+        config,
+        api::turnstile::Turnstile::AlwaysPass,
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(server::serve(listener, state, std::future::pending()));
+    let client = reqwest::Client::new();
+    let mut last = 0;
+    for i in 1..=4 {
+        last = client
+            .post(format!("{base}/api/v1/session"))
+            .header("origin", ORIGIN)
+            .header("cf-connecting-ip", format!("2001:db8:1:2::{i}"))
+            .json(
+                &serde_json::json!({ "email": format!("n{i}@example.com"), "password": PASSWORD }),
+            )
+            .send()
+            .await
+            .unwrap()
+            .status()
+            .as_u16();
+    }
+    assert_eq!(last, 429);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn junk_bot_checks_dont_use_up_an_email_allowance() {
+    let db = TestDb::new().await;
+    let mut limits = loose_limits();
+    limits.reset_per_email_per_hour = 2;
+    let bad = server_with(
+        &db,
+        "a",
+        api::turnstile::Turnstile::AlwaysFail,
+        limits.clone(),
+    )
+    .await;
+    let good = server_with(&db, "b", api::turnstile::Turnstile::AlwaysPass, limits).await;
+    let body = serde_json::json!({ "email": "target@example.com", "turnstile_token": "t" });
+    for _ in 0..3 {
+        let r = bad
+            .post("/api/v1/accounts/password-reset", &body, common::key())
+            .await;
+        assert_eq!(r.status, 403, "{}", r.body);
+    }
+    let r = good
+        .post("/api/v1/accounts/password-reset", &body, common::key())
+        .await;
+    assert_eq!(r.status, 202, "{}", r.body);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn logging_in_unconfirmed_cant_flood_an_inbox() {
+    let db = TestDb::new().await;
+    let mut limits = loose_limits();
+    limits.reset_per_email_per_hour = 2;
+    let srv = server_with(&db, "a", api::turnstile::Turnstile::AlwaysPass, limits).await;
+    let email = "victim@example.com";
+    let r = srv
+        .post(
+            "/api/v1/accounts",
+            &serde_json::json!({ "email": email, "password": PASSWORD, "turnstile_token": "t" }),
+            common::key(),
+        )
+        .await;
+    assert_eq!(r.status, 202, "{}", r.body);
+    for _ in 0..5 {
+        let (r, _) = srv.login(email, PASSWORD).await;
+        assert_eq!(r.status, 409, "{}", r.body);
+    }
+    srv.drain_jobs().await;
+    let sent = srv
+        .mail
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|m| m.to == email)
+        .count();
+    assert!(sent <= 2, "{sent} emails");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_contact_subject_is_one_line() {
+    let db = TestDb::new().await;
+    let srv = server(&db, "a").await;
+    let r = srv
+        .post(
+            "/api/v1/contact",
+            &serde_json::json!({ "full_name": "Jo Bloggs", "email": "jo@example.com",
+                "subject": "Hi\nBcc: x@example.com", "message": "Hello", "turnstile_token": "t" }),
+            common::key(),
+        )
+        .await;
+    assert_eq!(r.status, 422, "{}", r.body);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn made_up_options_share_one_cached_page() {
+    let db = TestDb::new().await;
+    let srv = server(&db, "a").await;
+    srv.get("/api/v1/teams?x=1").await;
+    let (_, headers) = srv.get("/api/v1/teams?x=2").await;
+    assert_eq!(headers["x-cache"], "hit");
+}
+
+#[tokio::test]
+async fn a_job_that_kept_dying_gives_up() {
+    let db = TestDb::new().await;
+    sqlx::query(
+        "INSERT INTO jobs (id, kind, payload, status, attempts, locked_at)
+         VALUES (gen_random_uuid(), 'notify_contact', '{}', 'running', 5, now() - interval '1 hour')",
+    )
+    .execute(&db.owner)
+    .await
+    .unwrap();
+    db::jobs::requeue_stale(&db.owner).await.unwrap();
+    assert_eq!(
+        db.count("SELECT count(*) FROM jobs WHERE status = 'failed'")
+            .await,
+        1
+    );
+}
+
+#[test]
+fn scripts_hidden_in_a_pdf_are_still_refused() {
+    let pdf = b"%PDF-1.4 /J#61vaScript (x) %%EOF";
+    assert!(api::media::check_pdf(pdf).is_err());
+}
+
+#[test]
+fn private_calendar_links_stay_out_of_the_log() {
+    let shown = api::middleware::shown_path("/api/v1/calendar/me/secret-token.ics");
+    assert!(!shown.contains("secret-token"));
 }

@@ -102,7 +102,9 @@ pub async fn fail(
 /// Jobs whose server died mid-way go back in the queue after 5 minutes.
 pub async fn requeue_stale(pool: &PgPool) -> Result<u64, sqlx::Error> {
     Ok(sqlx::query!(
-        "UPDATE jobs SET status = 'queued', locked_at = NULL
+        "UPDATE jobs SET
+           status = CASE WHEN attempts >= max_attempts THEN 'failed'::job_status ELSE 'queued'::job_status END,
+           locked_at = NULL
          WHERE status = 'running' AND locked_at < now() - interval '5 minutes'"
     )
     .execute(pool)

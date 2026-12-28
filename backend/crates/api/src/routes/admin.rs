@@ -9,7 +9,7 @@ use crate::media;
 use crate::session::Admin;
 use crate::{AppError, AppState, idempotent};
 use axum::Json;
-use axum::body::Bytes;
+use axum::body::{Body, Bytes};
 use axum::extract::{Path, RawQuery, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use time::format_description::well_known::Rfc3339;
 use time::{Date, OffsetDateTime};
+use tokio_util::io::ReaderStream;
 use uuid::Uuid;
 
 pub(super) fn rid() -> String {
@@ -1221,18 +1222,22 @@ pub async fn media_file(
     if !db::admin::photo_exists(&state.pools.read, &key).await? {
         return Err(AppError::NotFound("Not found."));
     }
-    let bytes = state
+    let (file, size) = state
         .media
-        .read(&key)
+        .open(&key)
         .await
         .ok_or(AppError::NotFound("Not found."))?;
     Ok((
         [
-            (header::CONTENT_TYPE, "image/jpeg"),
-            (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
-            (header::CONTENT_DISPOSITION, "inline"),
+            (header::CONTENT_TYPE, "image/jpeg".to_owned()),
+            (
+                header::CACHE_CONTROL,
+                "public, max-age=31536000, immutable".to_owned(),
+            ),
+            (header::CONTENT_DISPOSITION, "inline".to_owned()),
+            (header::CONTENT_LENGTH, size.to_string()),
         ],
-        bytes,
+        Body::from_stream(ReaderStream::new(file)),
     )
         .into_response())
 }
@@ -1243,7 +1248,7 @@ async fn document(state: &AppState, key: &str) -> Result<Response, AppError> {
     let title = db::uploads::file_title(&state.pools.read, key)
         .await?
         .ok_or_else(gone)?;
-    let bytes = state.media.read(key).await.ok_or_else(gone)?;
+    let (file, size) = state.media.open(key).await.ok_or_else(gone)?;
     let name: String = title
         .chars()
         .map(|c| {
@@ -1273,8 +1278,9 @@ async fn document(state: &AppState, key: &str) -> Result<Response, AppError> {
                 header::CONTENT_DISPOSITION,
                 format!("attachment; filename=\"{name}.pdf\""),
             ),
+            (header::CONTENT_LENGTH, size.to_string()),
         ],
-        bytes,
+        Body::from_stream(ReaderStream::new(file)),
     )
         .into_response())
 }

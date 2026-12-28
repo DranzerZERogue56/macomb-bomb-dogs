@@ -1,19 +1,21 @@
 //! Steps every request passes through (design §2).
-use crate::error::REQUEST_ID;
+use crate::error::{REQUEST_ID, current_request_id};
 use crate::extract::{client_ip, limit_key};
 use crate::{AppError, AppState};
 use axum::extract::{Request, State};
 use axum::http::{HeaderValue, Method, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use std::sync::Arc;
+use tokio::sync::Semaphore;
+use tracing::{Instrument, Span};
 
 /// Gives every request a fresh ID (never one the visitor sent), makes it
 /// available to error replies and logs, and returns it in `X-Request-Id`.
 pub async fn request_id(req: Request, next: Next) -> Response {
     let id = uuid::Uuid::now_v7().to_string();
-    let span = tracing::info_span!("request", request_id = %id, method = %req.method(), path = %req.uri().path());
+    let span = tracing::info_span!("request", request_id = %id, method = %req.method(), path = %shown_path(req.uri().path()));
     let mut res = {
-        use tracing::Instrument;
         REQUEST_ID
             .scope(id.clone(), next.run(req))
             .instrument(span)
@@ -102,14 +104,44 @@ pub async fn json_errors(req: Request, next: Next) -> Response {
 /// so a save is never cut off half way (design §22). The body is read first,
 /// while the request can still be cancelled, so a slow sender can't hold on.
 /// Goes inside the body size limit.
-pub async fn finish_saves(req: Request, next: Next) -> Response {
+pub async fn finish_saves(
+    State(slots): State<Arc<Semaphore>>,
+    req: Request,
+    next: Next,
+) -> Response {
+    // Looking things up saves nothing, so it may be cut off.
+    if req.method() == Method::GET || req.method() == Method::HEAD {
+        return next.run(req).await;
+    }
     let (parts, body) = req.into_parts();
     let Ok(body) = axum::body::to_bytes(body, usize::MAX).await else {
         return AppError::TooLarge.into_response();
     };
     let req = Request::from_parts(parts, axum::body::Body::from(body));
-    match tokio::spawn(next.run(req)).await {
+    // Held by the save itself, so abandoned ones still count as in progress.
+    let Ok(slot) = slots.try_acquire_owned() else {
+        return AppError::Busy.into_response();
+    };
+    let id = current_request_id();
+    let work = REQUEST_ID
+        .scope(id, next.run(req))
+        .instrument(Span::current());
+    let save = tokio::spawn(async move {
+        let res = work.await;
+        drop(slot);
+        res
+    });
+    match save.await {
         Ok(res) => res,
         Err(e) => AppError::Internal(e.to_string()).into_response(),
+    }
+}
+
+/// The address as written to the log: a private calendar link is a password.
+pub fn shown_path(path: &str) -> &str {
+    if path.contains("/calendar/me/") {
+        "/api/v1/calendar/me/(hidden)"
+    } else {
+        path
     }
 }
