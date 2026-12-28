@@ -1,0 +1,9 @@
+# Read by Cloudflare Pages (design U9). What pages may load is set inside each
+# page (vite.config.ts); "who may frame us" only works as a header.
+/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains

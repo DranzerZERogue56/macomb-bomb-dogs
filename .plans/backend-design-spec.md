@@ -961,6 +961,14 @@ Reviewed by an Opus 5.6 agent in phases, each finding fixed with a test.
 
 **Waiting for Ben:** one account can hold many tickets by starting orders and not paying.
 
+**Phase 3, addresses (URLs) (2026-12-28)**. No way found to reach another person's data by changing an address.
+| Found | Fix |
+|---|---|
+| A removed photo could stay reachable for a year | Copies last one hour (also purge Cloudflare once hosted) |
+| Games in a "Draft (hidden)" season showed publicly | Hidden until the season is open |
+| Website pages had no security headers | Added (`static/_headers`, and the load rules in each page) |
+| Building without the server address sent logins to the visitor's own computer | The build refuses (`VITE_API_URL`) |
+
 **Still open:** if the server process is killed between saving and noting the save as done, a retry after 60 s can repeat it.
 
 ---

@@ -43,6 +43,7 @@ pub async fn next_game(pool: &PgPool) -> Result<Option<Game>, sqlx::Error> {
                   h.slug AS home_slug, h.name AS home_team, a.slug AS "away_slug?", a.name AS "away_team?",
                   g.home_score, g.away_score
            FROM games g
+           JOIN programs p ON p.id = g.program_id AND p.status <> 'draft'
            JOIN teams h ON h.id = g.home_team_id
            LEFT JOIN teams a ON a.id = g.away_team_id
            WHERE g.status IN ('scheduled', 'live') AND g.starts_at > now() - interval '3 hours'
@@ -68,7 +69,7 @@ pub async fn games(
                   h.slug AS home_slug, h.name AS home_team, a.slug AS "away_slug?", a.name AS "away_team?",
                   g.home_score, g.away_score
            FROM games g
-           JOIN programs p ON p.id = g.program_id
+           JOIN programs p ON p.id = g.program_id AND p.status <> 'draft'
            JOIN teams h ON h.id = g.home_team_id
            LEFT JOIN teams a ON a.id = g.away_team_id
            WHERE ($1::text IS NULL OR p.slug = $1)

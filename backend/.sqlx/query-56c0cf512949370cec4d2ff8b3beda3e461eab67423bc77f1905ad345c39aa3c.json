@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM games g JOIN programs p ON p.id = g.program_id\n             WHERE g.id = $1 AND p.status = 'draft') AS \"draft!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "draft!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "56c0cf512949370cec4d2ff8b3beda3e461eab67423bc77f1905ad345c39aa3c"
+}

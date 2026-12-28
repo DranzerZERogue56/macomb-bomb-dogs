@@ -54,3 +54,7 @@ npm run build
 You can preview the production build with `npm run preview`.
 
 > To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+
+## Building for real
+
+`VITE_API_URL=https://your-server npm run build`. The build stops if the server address is missing.

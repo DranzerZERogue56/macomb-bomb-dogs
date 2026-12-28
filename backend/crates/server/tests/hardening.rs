@@ -284,3 +284,43 @@ fn private_calendar_links_stay_out_of_the_log() {
     let shown = api::middleware::shown_path("/api/v1/calendar/me/secret-token.ics");
     assert!(!shown.contains("secret-token"));
 }
+
+// ---------- phase 3: addresses ----------
+
+/// A season still in draft is not announced anywhere public.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_draft_season_stays_hidden() {
+    let db = TestDb::new().await;
+    let srv = server(&db, "a").await;
+    let game = "01999999-0000-7000-8000-0000000000d1";
+    sqlx::query(
+        "INSERT INTO games (id, program_id, home_team_id, starts_at, venue)
+         SELECT $1::uuid, p.id, t.id, now() + interval '1 day', 'Secret Gym'
+         FROM programs p, teams t ORDER BY p.id, t.id LIMIT 1",
+    )
+    .bind(game)
+    .execute(&db.owner)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE programs SET status = 'draft'")
+        .execute(&db.owner)
+        .await
+        .unwrap();
+    for path in ["/api/v1/games", "/api/v1/games/next"] {
+        let (r, _) = srv.get(path).await;
+        assert!(
+            !r.body.to_string().contains("Secret Gym"),
+            "{path}: {}",
+            r.body
+        );
+    }
+    let (_, _, feed) = srv.get_text("/api/v1/calendar/league.ics").await;
+    assert!(!feed.contains("Secret Gym"));
+    for path in [
+        format!("/api/v1/games/{game}"),
+        format!("/api/v1/games/{game}/plays"),
+    ] {
+        let (r, _) = srv.get(&path).await;
+        assert_eq!(r.status, 404, "{path}");
+    }
+}

@@ -519,6 +519,8 @@ async fn photos_are_checked_and_cleaned() {
         .unwrap();
     assert_eq!(file.headers()["content-type"], "image/jpeg");
     assert_eq!(file.headers()["x-content-type-options"], "nosniff");
+    // Short, so a photo that is taken down stops opening soon.
+    assert_eq!(file.headers()["cache-control"], "public, max-age=3600");
     assert!(
         file.bytes().await.unwrap().starts_with(&[0xFF, 0xD8, 0xFF]),
         "always saved as a new JPEG"
