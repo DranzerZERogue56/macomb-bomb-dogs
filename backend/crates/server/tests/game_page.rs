@@ -220,7 +220,7 @@ async fn game_photos_must_come_from_that_teams_games() {
             &[],
         )
         .await;
-    assert_eq!(r.status, 201, "{}", r.body);
+    assert_eq!(processed(&srv, &mut coach, &r).await["status"], "ready");
     let (page, _) = srv.get(&format!("/api/v1/games/{}", s.game)).await;
     assert_eq!(
         page.body["photos"].as_array().unwrap().len(),

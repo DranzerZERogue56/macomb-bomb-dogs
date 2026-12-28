@@ -137,6 +137,9 @@ fn worker(settings: &Settings, pools: db::Pools) -> Worker {
         site_url: settings.config.public_site_url.clone(),
         league_email: settings.league_email.clone(),
         payments: settings.config.payments.clone(),
+        media: api::media::MediaStore::Local(settings.config.media_dir.clone()),
+        // A bad REDIS_URL is reported by `serve`; the worker just skips it.
+        cache: settings.cache().unwrap_or_default(),
     }
 }
 

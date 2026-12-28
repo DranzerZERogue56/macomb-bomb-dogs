@@ -11,6 +11,8 @@
 	import { ordinal, pctText, recordText } from '#lib/standings.ts';
 	import { onMount } from 'svelte';
 	import News from '#lib/News.svelte';
+	import Files from '#lib/Files.svelte';
+	import { loadFiles, type Doc } from '#lib/files.ts';
 	import { loadNews, type Post } from '#lib/news.ts';
 
 	type Page = {
@@ -48,6 +50,7 @@
 
 	let slug = $state('');
 	let news = $state<Post[]>([]);
+	let docs = $state<Doc[]>([]);
 	let page = $state<Page | null>(null);
 	let inside = $state<Inside | null>(null);
 	let missing = $state(false);
@@ -82,6 +85,9 @@
 			else failed = true;
 			return;
 		}
+		loadFiles(slug)
+			.then((f) => (docs = f))
+			.catch(() => {});
 		loadNews(slug)
 			.then((p) => (news = p.slice(0, 5)))
 			.catch(() => {});
@@ -257,6 +263,13 @@
 			<section class="panel glass" aria-labelledby="announcements">
 				<h2 id="announcements">Announcements</h2>
 				<News posts={news} />
+			</section>
+		{/if}
+
+		{#if docs.length}
+			<section class="panel glass" aria-labelledby="documents">
+				<h2 id="documents">Documents</h2>
+				<Files files={docs} showTeam />
 			</section>
 		{/if}
 

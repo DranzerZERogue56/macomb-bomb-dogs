@@ -97,6 +97,10 @@ Settings: `STRIPE_SECRET_KEY` (test keys only until Phase 5) and `STRIPE_WEBHOOK
 | DELETE | `/api/v1/admin/announcements/{id}` | Take a post down |
 | GET | `/api/v1/me/next-game` | A player's live or next game, with their answer and check-in |
 | POST | `/api/v1/games/{id}/checkin` | "I'm here", from an hour before tip-off until the game ends |
+| GET | `/api/v1/files` | Public PDF documents (league, plus one team's with `?team=slug`) |
+| GET | `/api/v1/admin/uploads` | How recent uploads went: queued, ready or failed |
+| POST | `/api/v1/admin/files?title=&team_id=` | Upload a PDF (queued) |
+| DELETE | `/api/v1/admin/files/{id}` | Remove a document |
 | GET | `/api/v1/leaders` | Top 5 per game this season: points, 3-pointers, free throws (short names) |
 | GET | `/api/v1/players/{roster_id}` | An adult player's card: averages, game log, career, highlight |
 | PUT/DELETE | `/api/v1/admin/roster/{id}/highlight` | Set or remove a player's highlight clip (their team's admins or the league) |

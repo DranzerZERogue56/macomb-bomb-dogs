@@ -160,6 +160,7 @@ pub async fn server_with(
         }
         _ => api::cache::Cache::Off,
     };
+    let media = api::media::MediaStore::Local(config.media_dir.clone());
     let state = server::state(pools.clone(), config, turnstile).with_cache(cache.clone());
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
@@ -171,6 +172,8 @@ pub async fn server_with(
         site_url: ORIGIN.into(),
         league_email: "league@lba.test".into(),
         payments: api::payments::Payments::Fake,
+        media,
+        cache: cache.clone(),
     };
     TestServer {
         base,
@@ -526,4 +529,15 @@ impl TestServer {
             .body
             .clone()
     }
+}
+
+/// Runs the queued upload and returns how it went (`GET /admin/uploads/{id}`).
+pub async fn processed(srv: &TestServer, user: &mut User<'_>, queued: &Reply) -> Value {
+    assert_eq!(queued.status, 202, "{}", queued.body);
+    assert_eq!(queued.body["status"], "queued");
+    let id = queued.body["id"].as_str().unwrap();
+    srv.drain_jobs().await;
+    let r = user.get(&format!("/api/v1/admin/uploads/{id}")).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    r.body
 }

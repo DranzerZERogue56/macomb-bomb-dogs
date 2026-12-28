@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE uploads SET status = 'failed', data = NULL, error = left($2, 300)\n         WHERE id = $1 AND status = 'queued'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5ca5c9d69471c59d7ee596d2851312e31602170ab5474ba096807af4636dfc7d"
+}

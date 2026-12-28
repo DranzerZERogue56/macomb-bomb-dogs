@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE uploads SET status = 'failed', data = NULL,\n                error = 'We couldn''t process this. Please upload it again.'\n         WHERE status = 'queued' AND created_at < now() - interval '1 hour'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "1806ccd825209ea9190e1d690bb04e695ce6d81d939bf0a83a4e3b0e108b3f62"
+}

@@ -19,10 +19,10 @@ pub enum MediaStore {
     Local(PathBuf),
 }
 
-/// Only names we made: 32 hex characters plus `.jpg`.
+/// Only names we made: 32 hex characters plus `.jpg` or `.pdf`.
 pub fn valid_key(key: &str) -> bool {
     key.len() == 36
-        && key.ends_with(".jpg")
+        && (key.ends_with(".jpg") || key.ends_with(".pdf"))
         && key.get(..32).is_some_and(|h| {
             h.bytes()
                 .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
@@ -72,6 +72,34 @@ impl MediaStore {
             Err(e) => Err(e.to_string()),
         }
     }
+}
+
+pub fn new_pdf_key() -> String {
+    format!("{}.pdf", hex::encode(crate::crypto::random_bytes::<16>()))
+}
+
+/// Starts and ends like a PDF. Quick enough to run while the person waits.
+pub fn looks_like_pdf(bytes: &[u8]) -> bool {
+    let tail = bytes
+        .get(bytes.len().saturating_sub(1024)..)
+        .unwrap_or_default();
+    bytes.starts_with(b"%PDF-") && tail.windows(5).any(|w| w == b"%%EOF")
+}
+
+/// Refuses PDFs that openly carry scripts or start other programs. This is a
+/// basic filter, not a virus scan: documents are only ever offered as
+/// downloads, never shown inside the site.
+pub fn check_pdf(bytes: &[u8]) -> Result<(), &'static str> {
+    if !looks_like_pdf(bytes) {
+        return Err("That file isn't a PDF.");
+    }
+    let has = |needle: &[u8]| bytes.windows(needle.len()).any(|w| w == needle);
+    if has(b"/JavaScript") || has(b"/Launch") {
+        return Err(
+            "That PDF contains scripts, so it can't be shared. Save it as a plain PDF and try again.",
+        );
+    }
+    Ok(())
 }
 
 /// What the first bytes say the file is.
@@ -155,6 +183,15 @@ mod tests {
         assert!(!valid_key("../../etc/passwd"));
         assert!(!valid_key("0123456789abcdef0123456789ABCDEF.jpg"));
         assert!(!valid_key("0123456789abcdef0123456789abcdef.png"));
+    }
+
+    #[test]
+    fn pdfs_are_checked() {
+        assert!(check_pdf(b"%PDF-1.7\n1 0 obj<<>>endobj\n%%EOF\n").is_ok());
+        assert!(check_pdf(b"<html>%%EOF").is_err());
+        assert!(check_pdf(b"%PDF-1.7 cut off").is_err());
+        assert!(check_pdf(b"%PDF-1.7 /OpenAction<</S/JavaScript>> %%EOF").is_err());
+        assert!(valid_key(&new_pdf_key()));
     }
 
     #[test]

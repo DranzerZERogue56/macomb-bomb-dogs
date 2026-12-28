@@ -11,6 +11,8 @@
 	import { api, logOut } from '#lib/http.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import News from '#lib/News.svelte';
+	import Files from '#lib/Files.svelte';
+	import { loadFiles, type Doc } from '#lib/files.ts';
 	import MyNextGame, { type MyGame } from '#lib/MyNextGame.svelte';
 	import { loadNews, type Post } from '#lib/news.ts';
 
@@ -63,6 +65,14 @@
 		api<{ game: MyGame | null }>('GET', '/api/v1/me/next-game', undefined, { noCache: true })
 			.then((r) => (mine = r.game))
 			.catch(() => (mine = null));
+	});
+
+	// League documents: only shown when there are some.
+	let docs = $state<Doc[]>([]);
+	$effect(() => {
+		loadFiles()
+			.then((f) => (docs = f.slice(0, 6)))
+			.catch(() => {});
 	});
 
 	// League news: only shown when there is some.
@@ -138,6 +148,13 @@
 		<section class="news-panel glass" aria-labelledby="news-title">
 			<h2 id="news-title">League news</h2>
 			<News posts={news} tagLeague={false} />
+		</section>
+	{/if}
+
+	{#if docs.length}
+		<section class="news-panel glass" aria-labelledby="docs-title">
+			<h2 id="docs-title">League documents</h2>
+			<Files files={docs} />
 		</section>
 	{/if}
 

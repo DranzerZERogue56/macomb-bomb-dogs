@@ -1132,57 +1132,31 @@ pub async fn upload_photo(
     {
         return Err(AppError::field("game_id", "Pick one of this team's games."));
     }
-    let game_bytes = game.map(|g| *g.as_bytes()).unwrap_or_default();
-    let hash = crate::tokens::sha256(
-        &[body.as_ref(), alt.as_bytes(), team.as_bytes(), &game_bytes].concat(),
-    );
-    idempotent::run(&state, &admin.owner(), "admin.upload_photo", key, &hash, || async {
-        let processed = {
-            let _slot = tokio::time::timeout(std::time::Duration::from_secs(5), state.image_slots.clone().acquire_owned())
-                .await
-                .map_err(|_| AppError::Busy)?
-                .map_err(|_| AppError::Busy)?;
-            let bytes = body.clone();
-            tokio::task::spawn_blocking(move || media::process(&bytes, claimed))
-                .await
-                .map_err(|e| AppError::Internal(e.to_string()))?
-                .map_err(|m| AppError::field("photo", m))?
-        };
-        let key_name = media::new_key();
-        state.media.save(&key_name, &processed.jpeg).await.map_err(AppError::Internal)?;
-        let saved = async {
-            let mut tx = db::admin::begin(&state.pools.write, &admin.scope()).await?;
-            let photo = db::admin::NewPhoto {
-                team: TeamId::from_uuid(team),
-                storage_key: &key_name,
-                width: i32::try_from(processed.width).unwrap_or(0),
-                height: i32::try_from(processed.height).unwrap_or(0),
-                bytes: i32::try_from(processed.jpeg.len()).unwrap_or(i32::MAX),
-                alt_text: &alt,
-                uploaded_by: admin.session.account().uuid(),
-                game,
-            };
-            let id = db::admin::insert_photo(&mut tx, &photo).await?;
-            db::audit::record(&mut tx, &admin.actor(), "photo.uploaded", "photo", id.uuid(), &["team_id", "alt_text"], &rid()).await?;
-            tx.commit().await?;
-            Ok::<_, AppError>(id)
+    // Cheap check now, so an obviously wrong file is refused while they watch.
+    match media::sniff(&body) {
+        None => {
+            return Err(AppError::field(
+                "photo",
+                "That file isn't a JPEG, PNG or WebP photo.",
+            ));
         }
-        .await;
-        match saved {
-            Ok(id) => Ok((
-                StatusCode::CREATED,
-                json!({ "id": id, "url": format!("/media/{key_name}"), "width": processed.width, "height": processed.height }),
-            )),
-            Err(e) => {
-                // Don't leave an orphan file behind.
-                if let Err(del) = state.media.delete(&key_name).await {
-                    tracing::warn!(error = %del, "could not remove unsaved photo file");
-                }
-                Err(e)
-            }
+        Some(found) if found != claimed => {
+            return Err(AppError::field(
+                "photo",
+                "The file's contents don't match its type.",
+            ));
         }
-    })
-    .await
+        Some(_) => {}
+    }
+    let file = super::uploads::Incoming {
+        team: Some(team),
+        kind: db::uploads::PHOTO,
+        content_type: claimed.to_mime_type(),
+        label: &alt,
+        game,
+        body: &body,
+    };
+    super::uploads::enqueue(&state, &admin, key, file).await
 }
 
 /// `DELETE /api/v1/admin/photos/{id}`
@@ -1238,7 +1212,13 @@ pub async fn media_file(
     State(state): State<AppState>,
     Path(key): Path<String>,
 ) -> Result<Response, AppError> {
-    if !media::valid_key(&key) || !db::admin::photo_exists(&state.pools.read, &key).await? {
+    if !media::valid_key(&key) {
+        return Err(AppError::NotFound("Not found."));
+    }
+    if key.ends_with(".pdf") {
+        return document(&state, &key).await;
+    }
+    if !db::admin::photo_exists(&state.pools.read, &key).await? {
         return Err(AppError::NotFound("Not found."));
     }
     let bytes = state
@@ -1251,6 +1231,48 @@ pub async fn media_file(
             (header::CONTENT_TYPE, "image/jpeg"),
             (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
             (header::CONTENT_DISPOSITION, "inline"),
+        ],
+        bytes,
+    )
+        .into_response())
+}
+
+/// A public PDF: always a download, named after its title.
+async fn document(state: &AppState, key: &str) -> Result<Response, AppError> {
+    let gone = || AppError::NotFound("Not found.");
+    let title = db::uploads::file_title(&state.pools.read, key)
+        .await?
+        .ok_or_else(gone)?;
+    let bytes = state.media.read(key).await.ok_or_else(gone)?;
+    let name: String = title
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let name = name
+        .split('-')
+        .filter(|p| !p.is_empty())
+        .collect::<Vec<_>>()
+        .join("-");
+    let name = if name.is_empty() {
+        "document".to_owned()
+    } else {
+        name
+    };
+    Ok((
+        [
+            (header::CONTENT_TYPE, "application/pdf".to_owned()),
+            // Short, so a removed document disappears within the hour.
+            (header::CACHE_CONTROL, "public, max-age=3600".to_owned()),
+            (
+                header::CONTENT_DISPOSITION,
+                format!("attachment; filename=\"{name}.pdf\""),
+            ),
         ],
         bytes,
     )

@@ -1,6 +1,7 @@
 //! Server wiring, shared by `main.rs` and the end-to-end tests.
 pub mod mailer;
 pub mod settings;
+pub mod uploads;
 pub mod worker;
 
 use api::{AppState, Config};

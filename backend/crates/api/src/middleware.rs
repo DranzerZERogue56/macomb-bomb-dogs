@@ -41,11 +41,12 @@ pub async fn same_site_json(State(state): State<AppState>, req: Request, next: N
         if !origin_ok {
             return AppError::Forbidden("Saves must come from the LBA website.").into_response();
         }
-        // The one route that takes a raw photo instead of JSON.
+        // The two routes that take a raw file instead of JSON.
         let path = req.uri().path();
-        let photo_upload = *req.method() == Method::POST
-            && path.starts_with("/admin/teams/")
-            && path.ends_with("/photos");
+        let posting = *req.method() == Method::POST;
+        let photo_upload =
+            posting && path.starts_with("/admin/teams/") && path.ends_with("/photos");
+        let pdf_upload = posting && path == "/admin/files";
         let content_type = req
             .headers()
             .get(header::CONTENT_TYPE)
@@ -58,6 +59,8 @@ pub async fn same_site_json(State(state): State<AppState>, req: Request, next: N
                 content_type.as_str(),
                 "image/jpeg" | "image/png" | "image/webp"
             )
+        } else if pdf_upload {
+            content_type == "application/pdf"
         } else {
             content_type == "application/json"
         };
