@@ -329,6 +329,7 @@ async fn height_and_weight_are_public_for_adults_only() {
         .execute(&db.owner)
         .await
         .unwrap();
+    srv.cache.forget_all().await;
     let (r, _) = srv.get("/api/v1/teams/macomb-bomb-dogs").await;
     let line = &r.body["roster"][0];
     assert!(line["height"].is_null(), "{}", r.body);

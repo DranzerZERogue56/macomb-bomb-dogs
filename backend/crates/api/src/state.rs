@@ -20,6 +20,8 @@ pub struct AppState {
     /// At most 2 photo decodes at once per server (each can use up to 256 MiB).
     pub image_slots: Arc<tokio::sync::Semaphore>,
     pub media: crate::media::MediaStore,
+    /// Shared copies of public pages in Redis (design §17). `Off` without Redis.
+    pub cache: crate::cache::Cache,
 }
 
 impl AppState {
@@ -38,6 +40,13 @@ impl AppState {
             password_slots: Arc::new(tokio::sync::Semaphore::new(4)),
             image_slots: Arc::new(tokio::sync::Semaphore::new(2)),
             media,
+            cache: crate::cache::Cache::Off,
         }
+    }
+
+    #[must_use]
+    pub fn with_cache(mut self, cache: crate::cache::Cache) -> Self {
+        self.cache = cache;
+        self
     }
 }

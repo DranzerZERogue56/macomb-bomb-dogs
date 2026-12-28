@@ -835,6 +835,21 @@ Plan: `.plans/league-engagement-spec.md`, phase A.
 - Pages: home shows "Your next game" first for logged-in players (In / Out with note, Maps link, add to calendar, "I'm here"; LIVE with the rolling score during a game; refreshes every 15 seconds when the game is close or live). The game page shows "I'm here" for a player in that game. Events show a fill bar of spots taken (`capacity` added to `GET /api/v1/programs`).
 - Tests: `tests/checkin.rs` covers the window edges (61/59 minutes before, 179/181 minutes after, final), live games coming first, double taps, scorebook marks, other teams, and the database rules.
 
+## 17. Shared page cache (Redis)
+
+**In plain words.** When 1,000 people watch a live game, the database is asked about once every 2 seconds, not 1,000 times. The answer is saved in Redis and everyone gets that copy.
+
+- **What is saved.** Only public pages (teams, games, game page, plays, standings, leaders, player cards, announcements, photos, videos, calendar feeds), and only when the response is marked `public`. Anything that depends on who is logged in is not behind the cache at all.
+- **How long.** The response's own `s-maxage`: 2 seconds while a game is live, 60 seconds otherwise (5 minutes for calendar feeds).
+- **Fresh after scoring.** A basket, undo, clock change, correction, approved fix or game edit deletes that game's saved pages. Starting or ending a game also drops the next-game, standings and leaders copies. Every other successful save in the admin area (announcements, photos, videos, roster, teams) makes all copies out of date at once. Changes made outside the admin area, such as a player accepting a team offer, show within 60 seconds.
+- **A rush on a missing page.** One server takes a short lock and builds it; the others wait up to half a second for that copy.
+- **If Redis is down.** Pages come straight from the database. Redis holds copies only, so wiping or restarting it loses nothing.
+- **Settings.** `REDIS_URL` (empty = no cache), `CACHE_PREFIX`. The `x-cache` response header says `hit`, `miss` or `off`.
+- **Not used for** logins, sessions, rate limits or money: those stay in Postgres (§8).
+- **Going live** needs a hosted Redis. That is a Phase 5 decision.
+
+---
+
 ## 14. Decisions
 
 **Made by Ben, 2026-12-21:**
