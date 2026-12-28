@@ -865,6 +865,22 @@ Plan: `.plans/league-engagement-spec.md`, phase A.
 
 ---
 
+## 19. Indexes, measured
+
+Migration 0020 adds indexes for the queries that grow with the league's history. Times come from `sh scripts/index-bench.sh`, which fills a throwaway database with 20 seasons, about 1.2 million baskets and 200,000 photos, on the development PC.
+
+| Query | Before | After |
+|---|---|---|
+| Gallery: newest 200 photos of all teams | 34 ms | 0.2 ms |
+| Top 10 scorers of a season | 75 ms | 19 ms |
+| One player's 50 latest baskets | 8 ms | 0.1 ms |
+
+- `photos_newest`, `score_events_totals` and `score_events_person_recent` give those results.
+- `photos_uploader` and `uploads_uploader` (who uploaded it, newest first) are in place for looking up one person's files. No page asks for that yet, so they aren't in the table.
+- Most other lookups already had indexes from earlier migrations.
+
+---
+
 ## 14. Decisions
 
 **Made by Ben, 2026-12-21:**
