@@ -35,6 +35,7 @@ services:
     command: ["migrate"]
     depends_on: { db: { condition: service_healthy } }
     environment:
+      APP_ENV: dev
       DATABASE_URL: postgres://lba_app:dev_only_app@db:5432/lba
       MIGRATE_DATABASE_URL: postgres://lba_migrate:dev_only_migrate@db:5432/lba
       ALLOWED_ORIGINS: http://lba.test

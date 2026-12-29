@@ -673,6 +673,25 @@ pub async fn remove_scorekeeper(
     Ok(done.rows_affected() == 1)
 }
 
+/// Someone who stops managing a team stops keeping score for its games too.
+pub async fn drop_scorekeeper_for_team(
+    conn: &mut PgConnection,
+    account: Uuid,
+    team: Uuid,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "DELETE FROM game_scorekeepers s USING games g
+         WHERE s.game_id = g.id AND s.account_id = $1
+           AND (g.home_team_id = $2 OR g.away_team_id = $2)
+           AND g.status IN ('scheduled', 'live')",
+        account,
+        team
+    )
+    .execute(conn)
+    .await
+    .map(|_| ())
+}
+
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct ScoringGame {
     pub id: Uuid,

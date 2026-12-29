@@ -44,10 +44,10 @@ jobs:
     name: Secret scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -58,12 +58,12 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Skip if no frontend yet
         id: has
         working-directory: .
         run: echo "present=$([ -f frontend/package.json ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: steps.has.outputs.present == 'yes'
         with:
           node-version: 22
@@ -115,20 +115,21 @@ jobs:
       TEST_DB_HOST: localhost:5432
       TEST_REDIS_URL: redis://localhost:6379
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Skip if no backend yet
         id: has
         working-directory: .
         run: echo "present=$([ -f backend/Cargo.toml ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
-      - uses: dtolnay/rust-toolchain@1.100.1
+      - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
         if: steps.has.outputs.present == 'yes'
         with:
+          toolchain: 1.100.1
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         if: steps.has.outputs.present == 'yes'
         with:
           workspaces: backend
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2
         if: steps.has.outputs.present == 'yes'
         with:
           tool: sqlx-cli,cargo-deny,cargo-audit
@@ -174,7 +175,7 @@ jobs:
     name: Two-server test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Skip if no backend yet
         id: has
         run: echo "present=$([ -f backend/compose.two-servers.yml ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"

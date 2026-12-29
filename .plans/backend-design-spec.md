@@ -969,6 +969,19 @@ Reviewed by an Opus 5.6 agent in phases, each finding fixed with a test.
 | Website pages had no security headers | Added (`static/_headers`, and the load rules in each page) |
 | Building without the server address sent logins to the visitor's own computer | The build refuses (`VITE_API_URL`) |
 
+**Phase 4, admin powers (2026-12-28)**. A league admin can't remove, demote or take over the IT admin through the website, or grant IT.
+| Found | Fix |
+|---|---|
+| A removed coach could stay a scorekeeper | Removed with the role; admins always use two-step |
+| Roles could go to an account nobody had confirmed | Confirmed accounts only |
+
+**Phase 5, other checks (2026-12-28)**. No live keys or passwords found in the public history.
+| Found | Fix |
+|---|---|
+| A forgotten setting ran a live server in development mode | The server image is production unless told otherwise |
+| A two-step setup key was readable in a public screenshot | Blurred (the old picture is still in history) |
+| Build tools on GitHub could change under us | Pinned to exact versions |
+
 **Still open:** if the server process is killed between saving and noting the save as done, a retry after 60 s can repeat it.
 
 ---
