@@ -555,11 +555,8 @@ async fn require_scorer(state: &AppState, s: &Session, game: Uuid) -> Result<boo
         return Err(not_found());
     }
     let admin = db::game_day::is_game_admin(pool, game, acct).await?;
-    let keeper = db::game_day::scorekeepers(pool, game)
-        .await?
-        .iter()
-        .any(|k| k.account_id == acct);
-    if admin && !keeper {
+    // Admins use two-step even if they are also listed as a scorekeeper.
+    if admin {
         if !s.0.row.mfa_enabled {
             return Err(AppError::TwoStepSetupNeeded);
         }

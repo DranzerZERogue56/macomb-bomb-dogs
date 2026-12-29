@@ -15,6 +15,8 @@ USER nonroot
 COPY --from=build --chown=nonroot:nonroot /out/media /data/media
 # Team photos until Cloudflare R2 (Phase 5). Mount a volume here so they survive restarts.
 ENV MEDIA_DIR=/data/media
+# A server that hasn't been told otherwise runs with the live-site checks on.
+ENV APP_ENV=production
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/lba-server"]
 CMD ["serve"]

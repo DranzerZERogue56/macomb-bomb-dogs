@@ -13,7 +13,9 @@ use axum::body::Body;
 use axum::extract::Request;
 use axum::middleware::{from_fn, from_fn_with_state};
 use axum::routing::post;
-use common::{ORIGIN, PASSWORD, TestDb, loose_limits, server, server_with, test_config};
+use common::{
+    ORIGIN, PASSWORD, TestDb, admin_user, loose_limits, server, server_with, test_config,
+};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -323,4 +325,57 @@ async fn a_draft_season_stays_hidden() {
         let (r, _) = srv.get(&path).await;
         assert_eq!(r.status, 404, "{path}");
     }
+}
+
+// ---------- phase 4: admin powers ----------
+
+#[tokio::test(flavor = "multi_thread")]
+async fn roles_go_only_to_confirmed_accounts() {
+    let db = TestDb::new().await;
+    let srv = server(&db, "a").await;
+    let body = serde_json::json!({ "email": "new@example.com", "password": PASSWORD, "turnstile_token": "t" });
+    srv.post("/api/v1/accounts", &body, common::key()).await;
+    let given = db::admin::bootstrap_grant(&db.owner, "new@example.com", None)
+        .await
+        .unwrap();
+    assert!(given.is_none(), "nobody has confirmed that address yet");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_removed_coach_stops_keeping_score() {
+    let db = TestDb::new().await;
+    let srv = server(&db, "a").await;
+    let _coach = admin_user(&srv, &db, "coach2@lba.test", Some("macomb-bomb-dogs")).await;
+    let mut boss = admin_user(&srv, &db, "boss2@lba.test", None).await;
+    sqlx::query(
+        "INSERT INTO games (id, program_id, home_team_id, starts_at, venue)
+         SELECT gen_random_uuid(), p.id, t.id, now() + interval '1 day', 'Gym'
+         FROM programs p, teams t WHERE t.slug = 'macomb-bomb-dogs' LIMIT 1",
+    )
+    .execute(&db.owner)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO game_scorekeepers (game_id, account_id, added_by)
+         SELECT g.id, a.id, a.id FROM games g, accounts a WHERE a.email = 'coach2@lba.test'",
+    )
+    .execute(&db.owner)
+    .await
+    .unwrap();
+    let role: uuid::Uuid = sqlx::query_scalar(
+        "SELECT r.id FROM account_roles r JOIN accounts a ON a.id = r.account_id
+         WHERE a.email = 'coach2@lba.test'",
+    )
+    .fetch_one(&db.owner)
+    .await
+    .unwrap();
+    let r = boss
+        .send(
+            reqwest::Method::DELETE,
+            &format!("/api/v1/admin/admins/{role}"),
+            Some(&serde_json::json!({})),
+        )
+        .await;
+    assert_eq!(r.status, 204, "{}", r.body);
+    assert_eq!(db.count("SELECT count(*) FROM game_scorekeepers").await, 0);
 }

@@ -71,7 +71,9 @@ async fn run() -> Result<(), String> {
                         );
                         Ok(())
                     }
-                    None => Err("no account with that email; create the account first".into()),
+                    None => {
+                        Err("no confirmed account with that email; create the account first".into())
+                    }
                 };
             }
             let team = match which.as_str() {
@@ -88,7 +90,7 @@ async fn run() -> Result<(), String> {
                     tracing::info!("admin role granted; they must turn on two-step login before doing admin work");
                     Ok(())
                 }
-                None => Err("no account with that email (or no team with that slug); create the account first".into()),
+                None => Err("no confirmed account with that email (or no team with that slug); create the account first".into()),
             }
         }
         "worker" => {

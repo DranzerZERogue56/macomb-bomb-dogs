@@ -1069,6 +1069,7 @@ pub async fn revoke(
             "The IT admin's access can only be changed from the server.",
         ));
     }
+    let team = db::admin::role_team(&mut tx, id).await?;
     let account = db::admin::revoke_role(&mut tx, id)
         .await?
         .ok_or(AppError::NotFound("Not found."))?;
@@ -1076,6 +1077,9 @@ pub async fn revoke(
         return Err(AppError::Conflict(
             "The league needs at least one league admin.",
         ));
+    }
+    if let Some(team) = team {
+        db::game_day::drop_scorekeeper_for_team(&mut tx, account, team).await?;
     }
     db::audit::record(
         &mut tx,

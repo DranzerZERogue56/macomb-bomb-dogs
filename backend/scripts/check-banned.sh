@@ -19,4 +19,7 @@ fi
 if grep -nE 'distroless/[a-z]+-debian(11|12)' Dockerfile; then
   echo "::error::banned: that base image no longer gets security fixes"; fail=1
 fi
+if grep -hE '^\s*(- )?uses: ' ../.github/workflows/*.yml | grep -vE '@[0-9a-f]{40}( |$)'; then
+  echo "::error::banned: actions must be pinned to a commit, not a tag"; fail=1
+fi
 exit $fail

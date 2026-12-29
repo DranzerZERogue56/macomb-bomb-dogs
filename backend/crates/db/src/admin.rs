@@ -729,9 +729,12 @@ pub async fn grant_role(
     team: Option<Uuid>,
     granted_by: &str,
 ) -> Result<Grant, sqlx::Error> {
-    let Some(account) = sqlx::query_scalar!("SELECT id FROM accounts WHERE email = $1", email)
-        .fetch_optional(&mut *conn)
-        .await?
+    let Some(account) = sqlx::query_scalar!(
+        "SELECT id FROM accounts WHERE email = $1 AND email_verified_at IS NOT NULL",
+        email
+    )
+    .fetch_optional(&mut *conn)
+    .await?
     else {
         return Ok(Grant::NoAccount);
     };
@@ -753,6 +756,14 @@ pub async fn grant_role(
     } else {
         Grant::AlreadyHad(account)
     })
+}
+
+/// The team a role is for (empty for league roles).
+pub async fn role_team(conn: &mut PgConnection, id: Uuid) -> Result<Option<Uuid>, sqlx::Error> {
+    sqlx::query_scalar!(r#"SELECT team_id FROM account_roles WHERE id = $1"#, id)
+        .fetch_optional(conn)
+        .await
+        .map(Option::flatten)
 }
 
 /// Whose role this is, and whether they're an IT admin.
@@ -778,9 +789,12 @@ pub async fn bootstrap_it_admin(
     email: &str,
 ) -> Result<Option<Uuid>, sqlx::Error> {
     let mut tx = owner_pool.begin().await?;
-    let Some(account) = sqlx::query_scalar!("SELECT id FROM accounts WHERE email = $1", email)
-        .fetch_optional(&mut *tx)
-        .await?
+    let Some(account) = sqlx::query_scalar!(
+        "SELECT id FROM accounts WHERE email = $1 AND email_verified_at IS NOT NULL",
+        email
+    )
+    .fetch_optional(&mut *tx)
+    .await?
     else {
         return Ok(None);
     };
@@ -834,9 +848,12 @@ pub async fn bootstrap_grant(
         "league_admin"
     };
     let mut tx = owner_pool.begin().await?;
-    let Some(account) = sqlx::query_scalar!("SELECT id FROM accounts WHERE email = $1", email)
-        .fetch_optional(&mut *tx)
-        .await?
+    let Some(account) = sqlx::query_scalar!(
+        "SELECT id FROM accounts WHERE email = $1 AND email_verified_at IS NOT NULL",
+        email
+    )
+    .fetch_optional(&mut *tx)
+    .await?
     else {
         return Ok(None);
     };
