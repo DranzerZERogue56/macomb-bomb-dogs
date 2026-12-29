@@ -14,7 +14,8 @@ use axum::extract::Request;
 use axum::middleware::{from_fn, from_fn_with_state};
 use axum::routing::post;
 use common::{
-    ORIGIN, PASSWORD, TestDb, admin_user, loose_limits, server, server_with, test_config,
+    ORIGIN, PASSWORD, TestDb, admin_user, adult, key, loose_limits, minor, server, server_with,
+    test_config,
 };
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -378,4 +379,154 @@ async fn a_removed_coach_stops_keeping_score() {
         .await;
     assert_eq!(r.status, 204, "{}", r.body);
     assert_eq!(db.count("SELECT count(*) FROM game_scorekeepers").await, 0);
+}
+
+// ---------- Ben's choices after the review ----------
+
+/// Whoever holds the emailed link still has to know the password.
+#[tokio::test(flavor = "multi_thread")]
+async fn confirming_an_account_needs_its_password() {
+    let db = TestDb::new().await;
+    let srv = server(&db, "a").await;
+    let email = "new@example.com";
+    let body = serde_json::json!({ "email": email, "password": PASSWORD, "turnstile_token": "t" });
+    srv.post("/api/v1/accounts", &body, key()).await;
+    srv.drain_jobs().await;
+    let token = srv.token_for(email, "/account/verify#");
+    let wrong = serde_json::json!({ "token": token, "password": "not the right one at all" });
+    let r = srv.post("/api/v1/accounts/verify", &wrong, key()).await;
+    assert_eq!(r.status, 422, "{}", r.body);
+    let right = serde_json::json!({ "token": token, "password": PASSWORD });
+    let r = srv.post("/api/v1/accounts/verify", &right, key()).await;
+    assert_eq!(r.status, 200, "the link still works: {}", r.body);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_signup_cannot_change_a_birth_date() {
+    let db = TestDb::new().await;
+    let srv = server(&db, "a").await;
+    sqlx::query(
+        "INSERT INTO people (id, email, full_name, phone, date_of_birth, email_verified_at)
+         VALUES (gen_random_uuid(), 'jordan@example.com', 'Jordan Rivers', '+15865550123',
+                 '2011-01-01', now())",
+    )
+    .execute(&db.owner)
+    .await
+    .unwrap();
+    let r = srv
+        .post("/api/v1/registrations", &adult("jordan@example.com"), key())
+        .await;
+    assert_eq!(r.status, 202, "{}", r.body);
+    srv.drain_jobs().await;
+    let token = srv.token_for("jordan@example.com", "/confirm#");
+    let r = srv
+        .post(
+            "/api/v1/registrations/confirm",
+            &serde_json::json!({ "token": token }),
+            key(),
+        )
+        .await;
+    assert_eq!(r.status, 409, "{}", r.body);
+    let kept = "SELECT count(*) FROM people WHERE date_of_birth = '2011-01-01'";
+    assert_eq!(db.count(kept).await, 1);
+}
+
+/// A two-step code from long ago is not enough to delete things.
+#[tokio::test(flavor = "multi_thread")]
+async fn deleting_needs_a_recent_code() {
+    let db = TestDb::new().await;
+    let srv = server(&db, "a").await;
+    let mut boss = admin_user(&srv, &db, "boss@lba.test", None).await;
+    sqlx::query("UPDATE sessions SET mfa_verified_at = now() - interval '1 hour'")
+        .execute(&db.owner)
+        .await
+        .unwrap();
+    let id = uuid::Uuid::now_v7();
+    for path in [
+        format!("/api/v1/admin/photos/{id}"),
+        format!("/api/v1/admin/videos/{id}"),
+        format!("/api/v1/admin/files/{id}"),
+    ] {
+        let r = boss.delete(&path).await;
+        assert_eq!(r.status, 403, "{path}: {}", r.body);
+        assert!(
+            r.body.to_string().contains("two_step"),
+            "{path}: {}",
+            r.body
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn old_unfinished_signups_are_blanked() {
+    let db = TestDb::new().await;
+    let srv = server(&db, "a").await;
+    for (body, email) in [
+        (adult("jordan@example.com"), "jordan@example.com"),
+        (
+            minor("casey@example.com", "pat@example.com"),
+            "casey@example.com",
+        ),
+    ] {
+        let r = srv.post("/api/v1/registrations", &body, key()).await;
+        assert_eq!(r.status, 202, "{email}: {}", r.body);
+    }
+    srv.drain_jobs().await;
+    // The child's player record exists (waiting for the parent).
+    let token = srv.token_for("casey@example.com", "/confirm#");
+    let r = srv
+        .post(
+            "/api/v1/registrations/confirm",
+            &serde_json::json!({ "token": token }),
+            key(),
+        )
+        .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+
+    let pool = db.pools().await.write;
+    let expire = "UPDATE registrations SET status = 'expired', expires_at = NULL";
+    sqlx::query(expire).execute(&db.owner).await.unwrap();
+    assert_eq!(
+        db::registrations::erase_unfinished(&pool, 30)
+            .await
+            .unwrap(),
+        0,
+        "not old enough yet"
+    );
+    for sql in [
+        "ALTER TABLE registrations DISABLE TRIGGER registrations_updated",
+        "UPDATE registrations SET updated_at = now() - interval '31 days'",
+        "ALTER TABLE registrations ENABLE TRIGGER registrations_updated",
+    ] {
+        sqlx::query(sql).execute(&db.owner).await.unwrap();
+    }
+    assert_eq!(
+        db::registrations::erase_unfinished(&pool, 30)
+            .await
+            .unwrap(),
+        2
+    );
+    for table in [
+        "registrations",
+        "registration_guardians",
+        "signatures",
+        "people",
+    ] {
+        let sql = format!(
+            "SELECT count(*) FROM {table} t WHERE t::text ~* 'jordan|casey|pat@|5865550|586-555'"
+        );
+        let left: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+            .fetch_one(&db.owner)
+            .await
+            .unwrap();
+        assert_eq!(left, 0, "{table} still has personal details");
+    }
+    assert_eq!(db.count("SELECT count(*) FROM registrations").await, 2);
+    // The website still can't change a signature any other way.
+    assert!(
+        sqlx::query("UPDATE signatures SET typed_name = 'x'")
+            .execute(&db.owner)
+            .await
+            .is_err()
+    );
 }

@@ -959,7 +959,7 @@ Reviewed by an Opus 5.6 agent in phases, each finding fixed with a test.
 | PDF script names written in code slipped through | Decoded before checking |
 | Private calendar link appeared in logs | Hidden |
 
-**Waiting for Ben:** one account can hold many tickets by starting orders and not paying.
+**Ben chose (2026-12-28)**, see the table after phase 5: unpaid orders are now limited.
 
 **Phase 3, addresses (URLs) (2026-12-28)**. No way found to reach another person's data by changing an address.
 | Found | Fix |
@@ -981,6 +981,17 @@ Reviewed by an Opus 5.6 agent in phases, each finding fixed with a test.
 | A forgotten setting ran a live server in development mode | The server image is production unless told otherwise |
 | A two-step setup key was readable in a public screenshot | Blurred (the old picture is still in history) |
 | Build tools on GitHub could change under us | Pinned to exact versions |
+
+**Changes Ben chose (2026-12-28).** These change how the site behaves.
+| Choice | What happens now |
+|---|---|
+| Password on confirm | The emailed link only confirms an account with its password |
+| Lock birth dates | A sign-up with a different birth date for a known email is refused (siblings need their own emails). A real mistake is fixed in the database; there is no screen for it |
+| Limit unpaid orders | 3 unfinished orders per account |
+| Code for deletions | Deleting things and setting tickets needs a two-step code from the last 15 minutes |
+| Score live, game time only | Coaches can start a game from an hour before its start time; league admins any time |
+| Home coach | Only the home team's coach and league admins set a game's tickets |
+| After 30 days | Sign-ups never finished have their personal details blanked; counts and money records stay |
 
 **Still open:** if the server process is killed between saving and noting the save as done, a retry after 60 s can repeat it.
 

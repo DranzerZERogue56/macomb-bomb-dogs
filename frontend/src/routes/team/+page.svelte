@@ -139,7 +139,8 @@
 			await api('DELETE', `/api/v1/admin/notes/${n.id}`);
 			await loadInside();
 		} catch (err) {
-			error = (err as ApiError).message;
+			const a = err as ApiError;
+			error = a.code === 'two_step_again' ? 'For safety, log out and log in again with your two-step code, then delete the note.' : a.message;
 		}
 	}
 

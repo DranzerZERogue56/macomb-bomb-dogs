@@ -793,3 +793,20 @@ async fn refunds_are_recorded_and_capped() {
     .await;
     assert!(over.is_err());
 }
+
+/// Unpaid orders hold stock, so one account only gets a few.
+#[tokio::test]
+async fn only_three_unfinished_orders_at_a_time() {
+    let db = TestDb::new().await;
+    let srv = server(&db, "a").await;
+    let hoodie = product(&db, 4500, Some(10), true).await;
+    let mut u = buyer(&srv, "fan@example.com").await;
+    let cart = json!({ "items": [{"kind":"product","product_id":hoodie,"qty":1}] });
+    for n in 1..=3 {
+        let r = u.post("/api/v1/checkout", &cart).await;
+        assert_eq!(r.status, 201, "order {n}: {}", r.body);
+    }
+    let r = u.post("/api/v1/checkout", &cart).await;
+    assert_eq!(r.status, 409, "{}", r.body);
+    assert_eq!(stock(&db, hoodie).await, 7);
+}

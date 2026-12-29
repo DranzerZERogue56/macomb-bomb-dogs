@@ -223,6 +223,7 @@ pub async fn delete_file(
     admin: Admin,
     Path(id): Path<Uuid>,
 ) -> Result<Response, AppError> {
+    admin.require_fresh()?;
     let mut tx = db::admin::begin(&state.pools.write, &admin.scope()).await?;
     let key = db::uploads::delete_file(&mut tx, id)
         .await?

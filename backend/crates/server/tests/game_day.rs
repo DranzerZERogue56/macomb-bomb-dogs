@@ -22,13 +22,13 @@ struct Setup {
     sam_roster: Uuid,
 }
 
-/// Bomb Dogs (home) vs Falcons tomorrow. Jordan plays for the Bomb Dogs, Sam
+/// Bomb Dogs (home) vs Falcons, starting in half an hour. Jordan plays for the Bomb Dogs, Sam
 /// for the Falcons, Casey (under 18) for the Bomb Dogs.
 async fn setup(db: &TestDb) -> Setup {
     let game = Uuid::now_v7();
     sqlx::query(
         "INSERT INTO games (id, program_id, home_team_id, away_team_id, starts_at, venue)
-         VALUES ($1, $2::uuid, $3::uuid, $4::uuid, now() + interval '1 day', 'Macomb Sports Center')",
+         VALUES ($1, $2::uuid, $3::uuid, $4::uuid, now() + interval '30 minutes', 'Macomb Sports Center')",
     )
     .bind(game)
     .bind(PROGRAM)
@@ -768,4 +768,26 @@ async fn players_answer_only_for_themselves_and_notes_stay_in_the_team() {
             .status,
         404
     );
+}
+
+#[tokio::test]
+async fn coaches_start_on_time_and_only_the_home_coach_sets_tickets() {
+    let db = TestDb::new().await;
+    let srv = server(&db, "a").await;
+    let g = setup(&db).await.game; // Bomb Dogs at home
+    sqlx::query("UPDATE games SET starts_at = now() + interval '1 day'")
+        .execute(&db.owner)
+        .await
+        .unwrap();
+    let mut home = admin_user(&srv, &db, "coach@example.com", Some("macomb-bomb-dogs")).await;
+    db.forget_used_codes().await;
+    let mut away = admin_user(&srv, &db, "falcons@example.com", Some("midwest-falcons")).await;
+    let clock = format!("/api/v1/games/{g}/clock");
+    let r = home.post(&clock, &json!({ "action": "start" })).await;
+    assert_eq!(r.status, 409, "{}", r.body);
+
+    let path = format!("/api/v1/admin/games/{g}/tickets");
+    let body = json!({ "capacity": 100, "max_per_order": 8, "price_cents": 1000 });
+    assert_eq!(away.put(&path, &body).await.status, 403);
+    assert_eq!(home.put(&path, &body).await.status, 200);
 }

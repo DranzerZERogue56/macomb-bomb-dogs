@@ -384,7 +384,14 @@ pub async fn confirm(
             }
             // Clicking our link proves the email is theirs, so the person record
             // may now be created or refreshed from what they typed.
-            db::registrations::confirm_person(&mut tx, &reg).await?;
+            if db::registrations::confirm_person(&mut tx, &reg)
+                .await?
+                .is_none()
+            {
+                return Err(AppError::Conflict(
+                    "There is already a player with this email and a different birth date. Please contact the league.",
+                ));
+            }
             let (to, expires) = if reg.is_minor {
                 (
                     RegistrationStatus::AwaitingGuardian,

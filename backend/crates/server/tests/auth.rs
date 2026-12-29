@@ -34,11 +34,19 @@ async fn account_life_cycle() {
     srv.drain_jobs().await;
     let token = srv.token_for(email, "/account/verify#");
     let r = srv
-        .post("/api/v1/accounts/verify", &json!({ "token": token }), key())
+        .post(
+            "/api/v1/accounts/verify",
+            &json!({ "token": token, "password": PASSWORD }),
+            key(),
+        )
         .await;
     assert_eq!(r.status, 200, "{}", r.body);
     let r = srv
-        .post("/api/v1/accounts/verify", &json!({ "token": token }), key())
+        .post(
+            "/api/v1/accounts/verify",
+            &json!({ "token": token, "password": PASSWORD }),
+            key(),
+        )
         .await;
     assert_eq!(r.status, 404, "links work once");
 

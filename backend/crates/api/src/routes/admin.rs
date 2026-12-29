@@ -398,6 +398,7 @@ pub async fn set_tickets(
     Path(id): Path<Uuid>,
     body: Bytes,
 ) -> Result<Response, AppError> {
+    admin.require_fresh()?;
     let input: TicketsIn = parse_json(&body)?;
     let mut c = Checker::default();
     c.check(
@@ -431,6 +432,17 @@ pub async fn set_tickets(
         ),
     );
     c.finish()?;
+    if !admin.is_league() {
+        let game = db::game_day::game(&state.pools.write, id)
+            .await?
+            .ok_or(AppError::NotFound("Not found."))?;
+        let home = admin.team_ids().contains(&game.home_team_id);
+        if !home {
+            return Err(AppError::Forbidden(
+                "Only the home team's coach can set a game's tickets.",
+            ));
+        }
+    }
     let mut tx = db::admin::begin(&state.pools.write, &admin.scope()).await?;
     let result = db::admin::set_ticket_caps(
         &mut tx,
@@ -494,6 +506,7 @@ pub async fn remove_player(
     admin: Admin,
     Path(id): Path<Uuid>,
 ) -> Result<Response, AppError> {
+    admin.require_fresh()?;
     let mut tx = db::admin::begin(&state.pools.write, &admin.scope()).await?;
     // Row security hides other teams' players, so this deletes nothing for them.
     db::admin::remove_from_roster(&mut tx, RosterEntryId::from_uuid(id))
@@ -1170,6 +1183,7 @@ pub async fn delete_photo(
     admin: Admin,
     Path(id): Path<Uuid>,
 ) -> Result<Response, AppError> {
+    admin.require_fresh()?;
     let mut tx = db::admin::begin(&state.pools.write, &admin.scope()).await?;
     let key = db::admin::delete_photo(&mut tx, PhotoId::from_uuid(id))
         .await?

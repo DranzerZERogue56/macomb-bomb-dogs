@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT date_of_birth AS \"date_of_birth!\" FROM people WHERE email = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "date_of_birth!",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "date_of_birth"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "dcf4a3579de224e29252f70dd5128bbf3ea6162e6a5185586e1de126eacdcce4"
+}

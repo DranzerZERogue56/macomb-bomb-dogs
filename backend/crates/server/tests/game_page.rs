@@ -25,7 +25,7 @@ async fn setup(db: &TestDb) -> Setup {
     let game = Uuid::now_v7();
     sqlx::query(
         "INSERT INTO games (id, program_id, home_team_id, away_team_id, starts_at, venue)
-         VALUES ($1, $2::uuid, $3::uuid, $4::uuid, now() + interval '1 day', 'Macomb Sports Center')",
+         VALUES ($1, $2::uuid, $3::uuid, $4::uuid, now() + interval '30 minutes', 'Macomb Sports Center')",
     )
     .bind(game)
     .bind(PROGRAM)
