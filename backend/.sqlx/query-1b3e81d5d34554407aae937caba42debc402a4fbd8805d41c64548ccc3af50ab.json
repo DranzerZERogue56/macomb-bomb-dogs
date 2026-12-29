@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT g.id, g.starts_at, g.venue, g.status::text AS \"status!\", g.period,\n                  h.slug AS home_slug, h.name AS home_team, a.slug AS \"away_slug?\", a.name AS \"away_team?\",\n                  g.home_score, g.away_score\n           FROM games g\n           JOIN programs p ON p.id = g.program_id\n           JOIN teams h ON h.id = g.home_team_id\n           LEFT JOIN teams a ON a.id = g.away_team_id\n           WHERE ($1::text IS NULL OR p.slug = $1)\n             AND ($2::timestamptz IS NULL OR (g.starts_at, g.id) > ($2, $3::uuid))\n             AND ($5::text IS NULL OR h.slug = $5 OR a.slug = $5)\n           ORDER BY g.starts_at, g.id\n           LIMIT $4",
+  "query": "SELECT g.id, g.starts_at, g.venue, g.status::text AS \"status!\", g.period,\n                  h.slug AS home_slug, h.name AS home_team, a.slug AS \"away_slug?\", a.name AS \"away_team?\",\n                  g.home_score, g.away_score\n           FROM games g\n           JOIN programs p ON p.id = g.program_id AND p.status <> 'draft'\n           JOIN teams h ON h.id = g.home_team_id\n           LEFT JOIN teams a ON a.id = g.away_team_id\n           WHERE g.status IN ('scheduled', 'live') AND g.starts_at > now() - interval '3 hours'\n           ORDER BY g.starts_at, g.id\n           LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -121,13 +121,7 @@
       }
     ],
     "parameters": {
-      "Left": [
-        "Text",
-        "Timestamptz",
-        "Uuid",
-        "Int8",
-        "Text"
-      ]
+      "Left": []
     },
     "nullable": [
       false,
@@ -143,5 +137,5 @@
       true
     ]
   },
-  "hash": "afd0de640a9daf49389af91893a7061363f95337646b60a231a6357a8507af58"
+  "hash": "1b3e81d5d34554407aae937caba42debc402a4fbd8805d41c64548ccc3af50ab"
 }

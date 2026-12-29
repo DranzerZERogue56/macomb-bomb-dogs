@@ -79,6 +79,14 @@ jobs:
         run: npm test --if-present
       - if: steps.has.outputs.present == 'yes'
         run: npm run build
+        env:
+          # A stand-in; the real server address is set when the site is deployed.
+          VITE_API_URL: https://api.example.invalid
+      - name: Pages carry their security headers
+        if: steps.has.outputs.present == 'yes'
+        run: |
+          grep -q "frame-ancestors 'none'" build/_headers
+          grep -q 'http-equiv="content-security-policy"' build/index.html
 
   backend:
     name: Backend

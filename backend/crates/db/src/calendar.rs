@@ -22,6 +22,7 @@ pub async fn games(pool: &PgPool, team_slug: Option<&str>) -> Result<Vec<FeedGam
                   a.name AS "away_team?",
                   (extract(epoch FROM g.updated_at) - extract(epoch FROM g.created_at))::bigint AS "sequence!"
            FROM games g
+           JOIN programs p ON p.id = g.program_id AND p.status <> 'draft'
            JOIN teams h ON h.id = g.home_team_id
            LEFT JOIN teams a ON a.id = g.away_team_id
            WHERE g.starts_at > now() - interval '30 days'

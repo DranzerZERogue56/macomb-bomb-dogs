@@ -14,6 +14,10 @@
 	let loaded = $state(false);
 	function watchLoad(img: HTMLImageElement) {
 		if (img.complete && img.naturalWidth) loaded = true; // already cached / loaded before the page woke up
+		// Added here, not as onload= on the tag: that puts a script in the built page.
+		const done = () => (loaded = true);
+		img.addEventListener('load', done);
+		return () => img.removeEventListener('load', done);
 	}
 
 	let { size = 'mark', decorative = false }: { size?: 'hero' | 'mark'; decorative?: boolean } =
@@ -23,7 +27,6 @@
 {#if brand.logo}
 	<img
 		{@attach watchLoad}
-		onload={() => (loaded = true)}
 		style:--blur-preview={size === 'hero' ? `url(${blurPreview})` : undefined}
 		class={['logo', size, { loaded }]}
 		src={size === 'mark' ? (brand.logoSmall ?? brand.logo) : brand.logo}

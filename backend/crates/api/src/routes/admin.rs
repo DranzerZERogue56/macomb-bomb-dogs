@@ -1232,7 +1232,8 @@ pub async fn media_file(
             (header::CONTENT_TYPE, "image/jpeg".to_owned()),
             (
                 header::CACHE_CONTROL,
-                "public, max-age=31536000, immutable".to_owned(),
+                // Short, so a removed photo disappears within the hour.
+                "public, max-age=3600".to_owned(),
             ),
             (header::CONTENT_DISPOSITION, "inline".to_owned()),
             (header::CONTENT_LENGTH, size.to_string()),

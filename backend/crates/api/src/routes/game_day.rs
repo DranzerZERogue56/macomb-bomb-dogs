@@ -154,6 +154,9 @@ pub async fn game_page(
 ) -> Result<Response, AppError> {
     let id = path_uuid(id)?;
     let pool = &state.pools.read;
+    if db::game_day::is_draft(pool, id).await? {
+        return Err(not_found());
+    }
     let g = db::game_day::game(pool, id).await?.ok_or_else(not_found)?;
     let lines = db::game_day::box_score(pool, id).await?;
     let per = db::game_day::period_line(pool, id).await?;
@@ -291,6 +294,9 @@ pub async fn plays(
 ) -> Result<Response, AppError> {
     let id = path_uuid(id)?;
     let pool = &state.pools.read;
+    if db::game_day::is_draft(pool, id).await? {
+        return Err(not_found());
+    }
     let g = db::game_day::game(pool, id).await?.ok_or_else(not_found)?;
     let rows = db::game_day::plays(pool, id).await?;
     let sides: Vec<(bool, i64)> = rows

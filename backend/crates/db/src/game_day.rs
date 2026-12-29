@@ -29,6 +29,17 @@ pub struct GameDetail {
     pub away_score: Option<i32>,
 }
 
+/// Is this game part of a season that hasn't been announced yet?
+pub async fn is_draft(exec: impl PgExecutor<'_>, id: Uuid) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM games g JOIN programs p ON p.id = g.program_id
+             WHERE g.id = $1 AND p.status = 'draft') AS "draft!""#,
+        id
+    )
+    .fetch_one(exec)
+    .await
+}
+
 pub async fn game(exec: impl PgExecutor<'_>, id: Uuid) -> Result<Option<GameDetail>, sqlx::Error> {
     sqlx::query_as!(
         GameDetail,
