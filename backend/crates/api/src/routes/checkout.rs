@@ -39,6 +39,9 @@ use uuid::Uuid;
 
 /// One thing to buy. Exactly these shapes; any other field (a price, a
 /// "paid" flag, someone else's email) gets the whole request refused (I1).
+/// Unpaid orders one account may hold at once.
+const MAX_UNPAID: i64 = 3;
+
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ItemIn {
@@ -152,6 +155,11 @@ pub async fn create(
 
         let order_id = OrderId::new();
         let mut tx = state.pools.write.begin().await?;
+        if db::orders::unpaid_count(&mut tx, account.uuid()).await? >= MAX_UNPAID {
+            return Err(AppError::Conflict(
+                "You have 3 unfinished orders. Finish or cancel one of them first.",
+            ));
+        }
         let mut priced: Vec<Priced> = Vec::with_capacity(items.len());
         for item in &items {
             let qty = item.qty.as_i32();

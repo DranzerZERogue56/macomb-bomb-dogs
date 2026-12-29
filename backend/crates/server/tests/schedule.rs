@@ -471,7 +471,7 @@ async fn cancelled_games_refund_their_tickets_once() {
 async fn only_the_league_fixes_points_and_always_with_a_reason() {
     let db = TestDb::new().await;
     let srv = server(&db, "a").await;
-    let g = game(&db, 1).await;
+    let g = game(&db, 0).await; // starting now
     let jordan = player_on(
         &db,
         BOMB_DOGS,

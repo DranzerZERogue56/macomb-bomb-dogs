@@ -111,6 +111,7 @@ pub async fn remove(
     admin: Admin,
     Path(id): Path<Uuid>,
 ) -> Result<Response, AppError> {
+    admin.require_fresh()?;
     let mut tx = db::admin::begin(&state.pools.write, &admin.scope()).await?;
     // The database hides other teams' videos, so those look like "not found".
     db::videos::remove(&mut tx, id)

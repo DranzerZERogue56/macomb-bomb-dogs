@@ -132,6 +132,24 @@ pub struct NewOrder {
     pub hold_secs: i32,
 }
 
+/// How many unpaid orders this account is holding stock with. Takes a lock
+/// until the transaction ends, so two checkouts at once can't both slip in.
+pub async fn unpaid_count(conn: &mut PgConnection, account: Uuid) -> Result<i64, sqlx::Error> {
+    sqlx::query!(
+        "SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 0))",
+        account
+    )
+    .execute(&mut *conn)
+    .await?;
+    sqlx::query_scalar!(
+        r#"SELECT count(*) AS "n!" FROM orders
+           WHERE account_id = $1 AND status = 'pending' AND holds_expire_at > now()"#,
+        account
+    )
+    .fetch_one(conn)
+    .await
+}
+
 pub async fn insert_order(conn: &mut PgConnection, o: &NewOrder) -> Result<(), sqlx::Error> {
     sqlx::query!(
         "INSERT INTO orders (id, account_id, total_cents, holds_expire_at)

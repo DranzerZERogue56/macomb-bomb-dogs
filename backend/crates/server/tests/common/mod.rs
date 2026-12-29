@@ -342,7 +342,11 @@ impl TestServer {
         self.drain_jobs().await;
         let token = self.token_for(email, "/account/verify#");
         let r = self
-            .post("/api/v1/accounts/verify", &json!({ "token": token }), key())
+            .post(
+                "/api/v1/accounts/verify",
+                &json!({ "token": token, "password": PASSWORD }),
+                key(),
+            )
             .await;
         assert_eq!(r.status, 200, "{}", r.body);
     }

@@ -120,6 +120,7 @@ pub async fn take_down(
     admin: Admin,
     Path(id): Path<Uuid>,
 ) -> Result<Response, AppError> {
+    admin.require_fresh()?;
     let mut tx = db::admin::begin(&state.pools.write, &admin.scope()).await?;
     if !db::announcements::take_down(&mut tx, id, admin.session.account().uuid()).await? {
         return Err(AppError::NotFound("Not found."));

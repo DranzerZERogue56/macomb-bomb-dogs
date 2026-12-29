@@ -447,3 +447,15 @@ pub async fn roles(
     .fetch_all(exec)
     .await
 }
+
+pub async fn password_hash(
+    exec: impl sqlx::PgExecutor<'_>,
+    id: AccountId,
+) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar!(
+        "SELECT password_hash FROM accounts WHERE id = $1",
+        id.uuid()
+    )
+    .fetch_optional(exec)
+    .await
+}

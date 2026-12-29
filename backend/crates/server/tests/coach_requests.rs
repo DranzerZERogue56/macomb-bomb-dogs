@@ -199,7 +199,7 @@ async fn coaches_propose_games_and_the_league_decides() {
 async fn coaches_ask_for_exact_score_fixes_and_the_league_approves() {
     let db = TestDb::new().await;
     let srv = server(&db, "a").await;
-    let g = game(&db, 1).await;
+    let g = game(&db, 0).await; // starting now
     let jordan = player_on(&db, BOMB_DOGS, "Jordan Rivers", "jordan@example.com", 23).await;
     let riley = player_on(&db, BOMB_DOGS, "Riley Stone", "riley@example.com", 4).await;
     let sam = player_on(&db, FALCONS, "Sam Okafor", "sam@example.com", 7).await;

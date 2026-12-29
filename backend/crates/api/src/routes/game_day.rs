@@ -767,6 +767,16 @@ pub async fn clock(
             "Only league admins can reopen a finished game.",
         ));
     }
+    if matches!(input.action, ClockAction::Start) && !league {
+        let g = db::game_day::game(&state.pools.write, game)
+            .await?
+            .ok_or_else(not_found)?;
+        if g.starts_at > time::OffsetDateTime::now_utc() + time::Duration::hours(1) {
+            return Err(AppError::Conflict(
+                "A game can be started from an hour before its start time.",
+            ));
+        }
+    }
     let owner = format!("acct:{acct}");
     let hash = request_hash(&(game, &input))?;
     idempotent::run(&state, &owner, "game.clock", key, &hash, || async {
@@ -897,6 +907,7 @@ pub async fn remove_scorekeeper(
     admin: Admin,
     ids: Result<Path<(Uuid, Uuid)>, axum::extract::rejection::PathRejection>,
 ) -> Result<Response, AppError> {
+    admin.require_fresh()?;
     let Ok(Path((game, account))) = ids else {
         return Err(not_found());
     };
@@ -982,6 +993,7 @@ pub async fn delete_note(
     admin: Admin,
     id: Result<Path<Uuid>, axum::extract::rejection::PathRejection>,
 ) -> Result<Response, AppError> {
+    admin.require_fresh()?;
     let note = path_uuid(id)?;
     let mut tx = db::admin::begin(&state.pools.write, &admin.scope()).await?;
     // Row security hides other teams' notes, so this deletes nothing for them.

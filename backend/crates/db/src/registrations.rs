@@ -176,7 +176,18 @@ pub async fn move_status(
 pub async fn confirm_person(
     conn: &mut PgConnection,
     r: &Registration,
-) -> Result<PersonId, sqlx::Error> {
+) -> Result<Option<PersonId>, sqlx::Error> {
+    // A different birth date for a known player is refused, not saved: it
+    // decides who needs a parent's permission.
+    let known = sqlx::query_scalar!(
+        r#"SELECT date_of_birth AS "date_of_birth!" FROM people WHERE email = $1 FOR UPDATE"#,
+        r.email
+    )
+    .fetch_optional(&mut *conn)
+    .await?;
+    if known.is_some_and(|d| d != r.date_of_birth) {
+        return Ok(None);
+    }
     let person = sqlx::query_scalar!(
         "INSERT INTO people (id, email, full_name, phone, date_of_birth, email_verified_at)
          VALUES ($1, $2, $3, $4, $5, now())
@@ -199,7 +210,7 @@ pub async fn confirm_person(
     )
     .execute(conn)
     .await?;
-    Ok(PersonId::from_uuid(person))
+    Ok(Some(PersonId::from_uuid(person)))
 }
 
 #[derive(Debug, Clone)]
@@ -262,4 +273,11 @@ pub async fn expire_due(conn: &mut PgConnection, max: i64) -> Result<Vec<Expired
     )
     .fetch_all(conn)
     .await
+}
+
+/// Blanks the personal details of sign-ups left unfinished this many days.
+pub async fn erase_unfinished(pool: &sqlx::PgPool, days: i32) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar!(r#"SELECT lba_erase_unfinished($1) AS "n!""#, days)
+        .fetch_one(pool)
+        .await
 }

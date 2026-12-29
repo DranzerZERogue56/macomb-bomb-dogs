@@ -184,8 +184,10 @@ pub async fn create(
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct TokenIn {
+pub struct VerifyIn {
     token: String,
+    /// So a link can't finish an account somebody else set up in your name.
+    password: String,
 }
 
 /// `POST /api/v1/accounts/verify`
@@ -194,7 +196,7 @@ pub async fn verify(
     ClientIp(ip): ClientIp,
     body: Bytes,
 ) -> Result<Response, AppError> {
-    let input: TokenIn = parse_json(&body)?;
+    let input: VerifyIn = parse_json(&body)?;
     limit_hourly(
         &state,
         "link-ip",
@@ -212,6 +214,14 @@ pub async fn verify(
         .ok_or(AppError::NotFound(
             "This link has expired or was already used.",
         ))?;
+    // A wrong password rolls everything back, so the link can be tried again.
+    let stored = db::accounts::password_hash(&mut *tx, account).await?;
+    if !check_password(&state, input.password, stored).await? {
+        return Err(AppError::field(
+            "password",
+            "That isn't the password this account was made with. If you didn't make it, use \"Forgot password\" to set your own.",
+        ));
+    }
     db::accounts::mark_verified(&mut tx, account).await?;
     db::audit::record(
         &mut tx,

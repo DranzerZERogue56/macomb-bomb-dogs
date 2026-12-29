@@ -165,6 +165,11 @@ impl Worker {
         db::idempotency::delete_old(&self.pools.write).await?;
         db::rate_limit::delete_old(&self.pools.write).await?;
         db::accounts::delete_expired_sessions(&self.pools.write).await?;
+        // Ben's rule: unfinished sign-ups are erased after 30 days.
+        let erased = db::registrations::erase_unfinished(&self.pools.write, 30).await?;
+        if erased > 0 {
+            tracing::info!(erased, "erased unfinished sign-ups");
+        }
         Ok(())
     }
 
