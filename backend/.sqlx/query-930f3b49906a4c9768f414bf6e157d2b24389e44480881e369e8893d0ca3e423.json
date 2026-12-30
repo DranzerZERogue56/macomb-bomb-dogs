@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO orders (id, account_id, total_cents, holds_expire_at)\n         VALUES ($1, $2, $3, now() + ($4::int * interval '1 second'))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "930f3b49906a4c9768f414bf6e157d2b24389e44480881e369e8893d0ca3e423"
+}

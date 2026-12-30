@@ -1,0 +1,177 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, pr.name AS program, p.team_id, t.name AS team, p.opponent_team_id,\n                  o.name AS opponent, p.proposer_home, p.starts_at, p.venue, p.note,\n                  p.status::text AS \"status!\", p.answer, p.game_id, p.created_at\n           FROM game_proposals p\n           JOIN programs pr ON pr.id = p.program_id\n           JOIN teams t ON t.id = p.team_id\n           JOIN teams o ON o.id = p.opponent_team_id\n           ORDER BY (p.status = 'pending') DESC, p.created_at DESC\n           LIMIT 200",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "game_proposals",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "program",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "programs",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "team_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "game_proposals",
+            "name": "team_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "team",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "teams",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "opponent_team_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "game_proposals",
+            "name": "opponent_team_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "opponent",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "teams",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "proposer_home",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "game_proposals",
+            "name": "proposer_home"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "starts_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "game_proposals",
+            "name": "starts_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "venue",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_proposals",
+            "name": "venue"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "note",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_proposals",
+            "name": "note"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "status!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
+        "name": "answer",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_proposals",
+            "name": "answer"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "game_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "game_proposals",
+            "name": "game_id"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "game_proposals",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      null,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "113cc0fbbdec3693bb1462e276735e606baa5346b35a2cfd548ce48e7b384686"
+}

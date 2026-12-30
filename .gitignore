@@ -17,6 +17,7 @@ frontend/dist/
 
 # Backend
 backend/target/
+backend/media/
 target/
 
 # OS / editor
@@ -24,3 +25,9 @@ target/
 Thumbs.db
 .vscode/
 .idea/
+
+# Logs (tools write these here)
+*.log
+
+# Files dropped in by Fleet
+.fleet-uploads/

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE idempotency_keys SET updated_at = now()\n         WHERE owner = $1 AND route = $2 AND key = $3 AND request_sha256 = $4\n           AND status = 'in_progress' AND updated_at < now() - interval '60 seconds'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Uuid",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5905635a09b9140e1b9933a9ee4172516e03493a31131869b7999c293a1e9e7f"
+}

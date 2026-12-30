@@ -1,0 +1,539 @@
+/* LBA design tokens. See .plans/ux-ui-principles-spec.md */
+:root {
+	/* Colours taken from the LBA logo */
+	--floor: #0a0a0a; /* shield black */
+	--panel: rgb(26 21 16 / 0.86);
+	--panel-solid: #1a1510;
+	--gold: #dca04e; /* metallic gold */
+	--gold-glow: rgb(220 160 78 / 0.28);
+	--red: #c20a0b; /* banner red: actions + LIVE only */
+	--red-hover: #9e0809;
+	--deep-red: #5e0303; /* shield edge */
+	--chalk: #f2ece1;
+	--muted: #cfc6b6;
+	--line: rgb(220 160 78 / 0.22);
+	--team: var(--gold); /* overridden per team */
+
+	--font: 'Archivo Variable', system-ui, sans-serif;
+	--radius-panel: 18px;
+	--radius-btn: 12px;
+
+	/* Fluid type: grows smoothly from a 360px phone to a 1280px screen.
+	   rem-based so it still respects the reader's own text-size setting. */
+	--step--1: clamp(0.875rem, 0.84rem + 0.16vw, 0.9375rem);
+	--step-0: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);
+	--step-1: clamp(1.125rem, 1.05rem + 0.35vw, 1.375rem);
+	--step-2: clamp(1.25rem, 1.1rem + 0.7vw, 1.75rem);
+	--step-3: clamp(1.5rem, 1.2rem + 1.4vw, 2.5rem);
+
+	/* Spacing: 8px grid (4px half-step for tight spots).
+	   Rule: space inside a group is never bigger than the space between groups. */
+	--space-1: 0.25rem; /* 4px */
+	--space-2: 0.5rem; /* 8px */
+	--space-3: 0.75rem; /* 12px half-step */
+	--space-4: 1rem; /* 16px: card padding (phone), gap between cards (phone) */
+	--space-5: 1.5rem; /* 24px: card padding + gap between cards (tablet/desktop) */
+	--space-6: 2rem; /* 32px */
+	--space-7: 3rem; /* 48px: between page sections */
+	--space-8: 4rem; /* 64px */
+	--card-pad: var(--space-4);
+	--card-gap: var(--space-4);
+	--page-edge: var(--space-4); /* space from screen edge to content */
+
+	/* 60-30-10 colour rule: black 60 (page), gold 30 (cards, secondary buttons), red 10 (calls to action only) */
+	--gold-surface: linear-gradient(160deg, #e8b466 0%, #d9a04e 50%, #c48a3c 100%);
+	--ink: #0a0a0a; /* text on gold */
+	--ink-soft: #2a1d0c; /* secondary text on gold */
+
+	/* Safe areas: keep content clear of notches, rounded corners and the home bar */
+	--safe-top: env(safe-area-inset-top, 0px);
+	--safe-right: env(safe-area-inset-right, 0px);
+	--safe-bottom: env(safe-area-inset-bottom, 0px);
+	--safe-left: env(safe-area-inset-left, 0px);
+
+	color-scheme: dark;
+}
+@media (min-width: 48rem) {
+	:root {
+		--card-pad: var(--space-5);
+		--card-gap: var(--space-5);
+		--page-edge: var(--space-5);
+	}
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	background: var(--floor);
+	color: var(--chalk);
+	font-family: var(--font);
+	font-size: 100%;
+	line-height: 1.55;
+	-webkit-text-size-adjust: 100%;
+	hanging-punctuation: first last; /* curly quotes hang outside the text edge (Safari) */
+}
+
+body {
+	margin: 0;
+	min-height: 100svh;
+	font-size: var(--step-0);
+}
+
+h1,
+h2,
+h3 {
+	color: var(--gold);
+	line-height: 1.1;
+	margin: 0;
+	font-weight: 800;
+	text-wrap: balance; /* balanced headlines: no single word left alone on a line */
+}
+
+p {
+	margin: 0;
+	text-wrap: pretty; /* avoids one-word last lines in paragraphs */
+	hyphens: auto; /* auto hyphenation for long words on narrow phones (uses lang="en") */
+	-webkit-hyphens: auto;
+	hyphenate-limit-chars: 7 3 3; /* only hyphenate words 7+ letters long */
+}
+
+/* Headings and buttons: trim the empty space above capitals and below the
+   baseline so text sits truly centred in boxes (text-box-trim). */
+h1,
+h2,
+h3,
+.btn {
+	text-box: trim-both cap alphabetic;
+}
+
+a {
+	color: inherit;
+	text-underline-offset: 0.22em; /* underline clears letters like g, y, p */
+	text-decoration-thickness: 0.08em;
+}
+
+/* Superscripts (1st, 2nd, footnotes) don't push lines apart */
+sup,
+sub {
+	font-size: 0.7em;
+	line-height: 0;
+	position: relative;
+	vertical-align: baseline;
+	margin-inline-start: 0.05em;
+}
+sup {
+	top: -0.5em;
+}
+sub {
+	bottom: -0.25em;
+}
+
+/* Numbers line up in columns and don't jiggle when scores change */
+.tabular {
+	font-variant-numeric: tabular-nums;
+}
+
+/* Keyboard shortcut hint */
+kbd {
+	font: inherit;
+	font-size: 0.8125em;
+	font-weight: 700;
+	padding: 0.1em 0.45em;
+	border: 1px solid rgb(220 160 78 / 0.45);
+	border-bottom-width: 2px;
+	border-radius: 6px;
+	color: var(--muted);
+	white-space: nowrap;
+}
+/* Only show shortcut hints to people with a keyboard and mouse */
+@media not ((hover: hover) and (pointer: fine)) {
+	.shortcut-hint {
+		display: none;
+	}
+}
+
+:focus-visible {
+	outline: 3px solid var(--gold);
+	outline-offset: 3px;
+	border-radius: 6px;
+}
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* Shared buttons */
+.btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 52px;
+	padding: 0 var(--space-5);
+	border-radius: var(--radius-btn);
+	font-weight: 700;
+	font-size: 1.0625rem;
+	text-decoration: none;
+	border: 2px solid transparent;
+	transition:
+		background-color 120ms ease,
+		transform 120ms ease,
+		border-color 120ms ease,
+		filter 160ms ease;
+}
+.btn:active {
+	transform: scale(0.97);
+}
+.btn-action,
+.chip-action {
+	/* Red glass, like the banner on the LBA logo: deep red that darkens
+	   toward the bottom, a soft shine across the top, and a thin bevel. */
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
+	color: #fff;
+	text-shadow: 0 1px 1px rgb(40 0 0 / 0.6);
+	background:
+		linear-gradient(180deg, rgb(255 255 255 / 0.16) 0%, rgb(255 255 255 / 0.04) 48%, transparent 50%),
+		linear-gradient(180deg, #a80c0d 0%, #8a0708 55%, #5e0303 100%);
+	border: 1px solid rgb(255 120 110 / 0.35);
+	box-shadow:
+		inset 0 1px 0 rgb(255 200 190 / 0.35),
+		inset 0 -2px 4px rgb(30 0 0 / 0.45),
+		0 4px 14px rgb(0 0 0 / 0.35);
+	transition:
+		filter 160ms ease,
+		transform 120ms ease;
+}
+.btn-action:hover,
+.chip-action:hover,
+a:hover > .chip-action {
+	filter: brightness(1.12);
+}
+.btn-quiet {
+	color: var(--gold);
+	border-color: var(--gold);
+	background: rgb(10 10 10 / 0.6);
+}
+.btn-quiet:hover {
+	background: rgb(220 160 78 / 0.12);
+}
+/* Secondary button: gold glass, like the stars and lettering on the logo */
+.btn-gold {
+	position: relative;
+	color: var(--ink);
+	background:
+		linear-gradient(180deg, rgb(255 255 255 / 0.3) 0%, rgb(255 255 255 / 0.06) 48%, transparent 50%),
+		linear-gradient(180deg, #d9a554 0%, #c38b3c 60%, #9c6a26 100%);
+	border: 1px solid rgb(255 228 175 / 0.5);
+	box-shadow:
+		inset 0 1px 0 rgb(255 245 220 / 0.6),
+		inset 0 -2px 4px rgb(80 45 5 / 0.35),
+		0 4px 14px rgb(0 0 0 / 0.35);
+	transition: filter 160ms ease;
+}
+.btn-gold:hover {
+	filter: brightness(1.08);
+}
+/* Small call-to-action chip (same red glass, smaller) */
+.chip-action {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 44px;
+	padding: 0 var(--space-4);
+	border-radius: 10px;
+	font-weight: 700;
+	text-decoration: none;
+}
+
+/* Gold card: the "30" in 60-30-10. Black text on metallic gold (8.6:1). */
+.gold-card {
+	position: relative;
+	background: var(--gold-surface);
+	color: var(--ink);
+	border: 1px solid rgb(255 228 175 / 0.6);
+	border-radius: 14px;
+	padding: var(--card-pad);
+	box-shadow:
+		inset 0 1px 0 rgb(255 240 210 / 0.7),
+		inset 0 -2px 6px rgb(120 70 10 / 0.25),
+		0 10px 28px rgb(0 0 0 / 0.5);
+}
+.gold-card h2 {
+	color: var(--ink);
+}
+.gold-card .skeleton {
+	background:
+		linear-gradient(100deg, transparent 30%, rgb(255 245 225 / 0.35) 50%, transparent 70%) 0 0 / 250% 100%,
+		rgb(10 10 10 / 0.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+	}
+}
+
+/* Frosted glass panel with a gold edge that bleeds inward.
+   The court shows through, blurred, so text stays readable. */
+.glass {
+	position: relative;
+	background: linear-gradient(160deg, rgb(48 37 22 / 0.3), rgb(12 9 6 / 0.42));
+	border: 1px solid rgb(220 160 78 / 0.5);
+	box-shadow:
+		inset 0 0 0 1px rgb(240 200 140 / 0.08),
+		inset 0 0 26px rgb(220 160 78 / 0.2),
+		inset 0 1px 0 rgb(245 215 165 / 0.35),
+		0 8px 30px rgb(0 0 0 / 0.35);
+	-webkit-backdrop-filter: blur(10px) saturate(150%);
+	backdrop-filter: blur(10px) saturate(150%);
+}
+/* Stronger glow for the one main panel */
+.glass-hero {
+	box-shadow:
+		inset 0 0 0 1px rgb(240 200 140 / 0.1),
+		inset 0 0 40px rgb(220 160 78 / 0.26),
+		inset 0 1px 0 rgb(245 215 165 / 0.45),
+		0 0 0 3px rgb(94 3 3 / 0.55),
+		0 0 48px rgb(220 160 78 / 0.28);
+}
+/* Browsers without blur get a darker, solid panel instead */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+	.glass {
+		background: rgb(22 17 12 / 0.92);
+	}
+}
+/* Continuous (squircle) corners where the browser supports them;
+   ordinary rounded corners everywhere else. */
+@supports (corner-shape: squircle) {
+	.glass,
+	.btn,
+	.skeleton {
+		corner-shape: squircle;
+	}
+}
+
+/* Hit slop: grows the tap area of small inline links to at least 44px tall
+   without changing how they look. */
+.hit-slop {
+	position: relative;
+}
+.hit-slop::after {
+	content: '';
+	position: absolute;
+	inset: -15px -6px; /* ~15px text line + 2 x 15px = 45px tall tap area */
+}
+
+/* Reserved bold width: links that turn bold on hover keep their width,
+   so nothing next to them shifts. Needs data-text="same words". */
+.reserve-bold {
+	display: inline-grid;
+}
+.reserve-bold::after {
+	content: attr(data-text);
+	font-weight: 800;
+	visibility: hidden;
+	height: 0;
+	overflow: hidden;
+	user-select: none;
+	pointer-events: none;
+}
+
+/* Cap a text box at N lines with "…" (show the full text in title=""). */
+.clamp {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: var(--lines, 2);
+	line-clamp: var(--lines, 2);
+	overflow: hidden;
+}
+
+/* Skeleton loading blocks: same size and shape as the real content */
+.skeleton {
+	display: block;
+	border-radius: 8px;
+	background: linear-gradient(
+			100deg,
+			transparent 30%,
+			rgb(240 200 140 / 0.1) 50%,
+			transparent 70%
+		)
+		0 0 / 250% 100%,
+		rgb(220 160 78 / 0.1);
+	animation: shimmer 1.6s ease-in-out infinite;
+}
+@keyframes shimmer {
+	from {
+		background-position: 120% 0, 0 0;
+	}
+	to {
+		background-position: -120% 0, 0 0;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.skeleton {
+		animation: none;
+	}
+}
+
+/* Page-to-page view transitions: a quick cross-fade, header stays put */
+@view-transition {
+	navigation: auto;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation-duration: 180ms;
+}
+
+/* "Reduce transparency" setting: solid panels */
+@media (prefers-reduced-transparency: reduce) {
+	.glass {
+		background: rgb(22 17 12 / 0.95);
+		backdrop-filter: none;
+	}
+}
+
+/* ---------- forms (Phase 3) ---------- */
+.form-page {
+	max-width: 36rem;
+	margin: var(--space-6) auto 0;
+}
+.form-page.wide {
+	max-width: 48rem;
+}
+.form-panel {
+	border-radius: var(--radius-panel);
+	padding: var(--card-pad);
+	display: grid;
+	gap: var(--space-4);
+}
+.form-panel h1 {
+	font-size: var(--step-3);
+	color: var(--gold);
+	line-height: 1.1;
+}
+.form-panel h2 {
+	font-size: var(--step-1);
+	color: var(--gold);
+}
+.form-panel p {
+	color: var(--muted);
+}
+.field {
+	display: grid;
+	gap: var(--space-1);
+}
+.field label,
+.field legend {
+	font-weight: 700;
+	color: var(--chalk);
+}
+.field .hint {
+	font-size: var(--step--1);
+	color: var(--muted);
+}
+.field input,
+.field select,
+.field textarea {
+	font: inherit;
+	color: var(--chalk);
+	background: rgb(10 10 10 / 0.6);
+	border: 1px solid rgb(220 160 78 / 0.4);
+	border-radius: 10px;
+	padding: 0 var(--space-3);
+	min-height: 48px;
+	width: 100%;
+}
+.field textarea {
+	padding: var(--space-3);
+	min-height: 8rem;
+	resize: vertical;
+}
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: 2px;
+	border-color: var(--gold);
+}
+.field [aria-invalid='true'] {
+	border-color: #ff7b72;
+}
+.field-error {
+	color: #ffb4ab;
+	font-size: var(--step--1);
+	font-weight: 600;
+}
+.check {
+	display: flex;
+	gap: var(--space-3);
+	align-items: flex-start;
+	min-height: 44px;
+}
+.check input {
+	width: 22px;
+	height: 22px;
+	margin-top: 2px;
+	accent-color: var(--gold);
+	flex: none;
+}
+.notice {
+	border-radius: 12px;
+	padding: var(--space-3) var(--space-4);
+	border: 1px solid var(--line);
+	background: rgb(10 10 10 / 0.5);
+}
+.notice.bad {
+	border-color: rgb(255 123 114 / 0.6);
+	color: #ffd9d4;
+}
+.notice.good {
+	border-color: rgb(120 220 150 / 0.5);
+	color: #d8f5df;
+}
+.form-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3);
+	align-items: center;
+}
+.form-actions .btn {
+	min-height: 48px;
+}
+.form-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-4);
+	font-size: var(--step--1);
+}
+.form-links a {
+	color: var(--gold);
+}
+.doc-text {
+	max-height: 14rem;
+	overflow: auto;
+	white-space: pre-wrap;
+	background: rgb(10 10 10 / 0.55);
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	padding: var(--space-3);
+	font-size: var(--step--1);
+	color: var(--muted);
+}
+.btn[disabled] {
+	opacity: 0.6;
+	cursor: progress;
+}

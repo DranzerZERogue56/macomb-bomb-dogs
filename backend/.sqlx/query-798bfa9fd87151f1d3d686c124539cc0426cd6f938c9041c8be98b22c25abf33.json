@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO game_refunds (game_id, order_id, amount_cents) VALUES ($1, $2, $3)\n         ON CONFLICT (game_id, order_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "798bfa9fd87151f1d3d686c124539cc0426cd6f938c9041c8be98b22c25abf33"
+}

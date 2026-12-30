@@ -1,0 +1,81 @@
+# Local database and dev tools (design §16).
+#   docker compose up -d db                 start Postgres
+#   docker compose run --rm dev cargo test   build and test inside Docker
+#   docker compose down -v                  wipe everything
+name: lba
+services:
+  db:
+    image: postgres:17-bookworm  # same major version as production; change only by PR
+    environment:
+      POSTGRES_PASSWORD: dev_only_postgres
+    ports:
+      - "127.0.0.1:${LBA_DB_PORT:-5432}:5432"    # this computer only; set LBA_DB_PORT if 5432 is taken
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d lba"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Shared page cache (design §17). Holds copies only, so nothing is lost if
+  # it's wiped; capped at 64 MB and drops the least-used copies when full.
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "127.0.0.1:${LBA_REDIS_PORT:-6379}:6379"   # this computer only
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Stand-in for Cloudflare R2 (design §23). Holds test files only.
+  files:
+    image: chrislusf/seaweedfs:4.59
+    command: ["server", "-s3", "-s3.config=/s3.json", "-dir=/data"]
+    volumes: [ "./db/s3-dev.json:/s3.json:ro" ]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://files:8333/healthz"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  bucket:
+    image: chrislusf/seaweedfs:4.59
+    depends_on:
+      files: { condition: service_healthy }
+    # "already exists" is fine: the bucket is still there from last time.
+    entrypoint: ["sh", "-c", "echo 's3.bucket.create -name lba-media' | weed shell -master=files:9333 || true"]
+
+  dev:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: dev.Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      bucket:
+        condition: service_completed_successfully
+    working_dir: /work/backend
+    volumes:
+      - ..:/work
+      - cargo-registry:/usr/local/cargo/registry
+      - target:/work/backend/target
+    environment:
+      DATABASE_URL: postgres://lba_migrate:dev_only_migrate@db:5432/lba
+      TEST_ADMIN_URL: postgres://postgres:dev_only_postgres@db:5432/postgres
+      TEST_DB_HOST: db:5432
+      TEST_REDIS_URL: redis://redis:6379
+      TEST_S3_ENDPOINT: http://files:8333
+      CARGO_TERM_COLOR: always
+
+volumes:
+  pgdata:
+  cargo-registry:
+  target:

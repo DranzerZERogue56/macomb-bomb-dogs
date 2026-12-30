@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM player_highlights WHERE person_id = $1 AND program_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "73b9a7af0ffdb3cfcac1e7788e81bf1c4269648f8f09c387dadabc956c957419"
+}

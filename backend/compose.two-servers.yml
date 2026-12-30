@@ -1,0 +1,101 @@
+# Three servers behind a load balancer, sharing one database (design §15) and
+# one file store, with no shared folder (design §23).
+# CI runs this on every pull request:
+#   bash scripts/two-server-test.sh
+name: lba-two-servers
+x-server: &server
+  build: .
+  depends_on:
+    seed: { condition: service_completed_successfully }
+    bucket: { condition: service_completed_successfully }
+    redis: { condition: service_started }
+  environment: &server-env
+    APP_ENV: dev
+    DATABASE_URL: postgres://lba_app:dev_only_app@db:5432/lba
+    READ_DATABASE_URL: postgres://lba_read:dev_only_read@db:5432/lba
+    ALLOWED_ORIGINS: http://lba.test
+    PUBLIC_SITE_URL: http://lba.test
+    RELAXED_LIMITS: "true"
+    DB_POOL_MAX: "10"
+    REDIS_URL: redis://redis:6379
+    MEDIA_STORE: shared
+    MEDIA_S3_ENDPOINT: http://files:8333
+    MEDIA_S3_BUCKET: lba-media
+    MEDIA_S3_ACCESS_KEY_ID: dev_only_key
+    MEDIA_S3_SECRET_ACCESS_KEY: dev_only_secret
+
+services:
+  db:
+    image: postgres:17-bookworm
+    environment: { POSTGRES_PASSWORD: dev_only_postgres }
+    volumes: [ "./db/roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro" ]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d lba"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:7.4-alpine
+
+  migrate:
+    build: .
+    command: ["migrate"]
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      APP_ENV: dev
+      DATABASE_URL: postgres://lba_app:dev_only_app@db:5432/lba
+      MIGRATE_DATABASE_URL: postgres://lba_migrate:dev_only_migrate@db:5432/lba
+      ALLOWED_ORIGINS: http://lba.test
+      PUBLIC_SITE_URL: http://lba.test
+
+  seed:
+    image: postgres:17-bookworm
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    volumes: [ "./db/seed-dev.sql:/seed.sql:ro" ]
+    environment: { PGPASSWORD: dev_only_migrate }
+    command: ["psql", "-v", "ON_ERROR_STOP=1", "-h", "db", "-U", "lba_migrate", "-d", "lba", "-f", "/seed.sql"]
+
+  # Stand-in for Cloudflare R2.
+  files:
+    image: chrislusf/seaweedfs:4.59
+    command: ["server", "-s3", "-s3.config=/s3.json", "-dir=/data"]
+    volumes: [ "./db/s3-dev.json:/s3.json:ro" ]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://files:8333/healthz"]
+      interval: 2s
+      retries: 30
+
+  bucket:
+    image: chrislusf/seaweedfs:4.59
+    depends_on:
+      files: { condition: service_healthy }
+    entrypoint: ["sh", "-c", "echo 's3.bucket.create -name lba-media' | weed shell -master=files:9333"]
+
+  server-a:
+    <<: *server
+    environment: { <<: *server-env, SERVER_NAME: server-a }
+
+  server-b:
+    <<: *server
+    environment: { <<: *server-env, SERVER_NAME: server-b }
+
+  server-c:
+    <<: *server
+    environment: { <<: *server-env, SERVER_NAME: server-c }
+
+  lb:
+    image: caddy:2
+    volumes: [ "./Caddyfile:/etc/caddy/Caddyfile:ro" ]
+    depends_on: [ server-a, server-b, server-c ]
+
+  tester:
+    build: { context: ., dockerfile: dev.Dockerfile }
+    profiles: ["test"]
+    depends_on: [ lb ]
+    working_dir: /work/backend
+    volumes: [ "..:/work" ]
+    environment:
+      LB_URL: http://lb:8088
+      CHECK_DB_URL: postgres://lba_migrate:dev_only_migrate@db:5432/lba
+      SQLX_OFFLINE: "true"
+    command: ["cargo", "test", "-p", "server", "--test", "load_balancer", "--", "--ignored", "--nocapture"]

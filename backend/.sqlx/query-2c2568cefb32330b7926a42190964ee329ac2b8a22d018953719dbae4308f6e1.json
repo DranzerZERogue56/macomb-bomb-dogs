@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO email_links (id, purpose, token_sha256, registration_id, expires_at)\n         VALUES ($1, ($2::text)::link_purpose, $3, $4, now() + ($5::int * interval '1 second'))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Bytea",
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2c2568cefb32330b7926a42190964ee329ac2b8a22d018953719dbae4308f6e1"
+}

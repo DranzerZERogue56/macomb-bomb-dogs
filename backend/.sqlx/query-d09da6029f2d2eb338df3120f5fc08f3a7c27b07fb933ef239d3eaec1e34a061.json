@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM unsubscribe_tokens WHERE created_at < now() - interval '1 year'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "d09da6029f2d2eb338df3120f5fc08f3a7c27b07fb933ef239d3eaec1e34a061"
+}

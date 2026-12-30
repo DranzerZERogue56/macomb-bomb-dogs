@@ -1,0 +1,131 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, r.program_id, p.name AS program_name, r.status::text AS \"status!\", r.email,\n                  r.full_name, r.phone, r.date_of_birth, r.is_minor, r.fee_cents\n           FROM registrations r JOIN programs p ON p.id = r.program_id\n           WHERE r.id = $1\n           FOR UPDATE OF r",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "registrations",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "program_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "registrations",
+            "name": "program_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "program_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "programs",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "status!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "registrations",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "full_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "registrations",
+            "name": "full_name"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "phone",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "registrations",
+            "name": "phone"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "date_of_birth",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "registrations",
+            "name": "date_of_birth"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "is_minor",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "registrations",
+            "name": "is_minor"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "fee_cents",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "registrations",
+            "name": "fee_cents"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "601a1e18434ae7e3f8e0f2b2cea09c128d44668e447867dcfde3ba1dcd19214b"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE uploads SET status = 'ready', data = NULL, result_id = $2\n         WHERE id = $1 AND status = 'queued'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "005f50a60dcbde9268bd3b48d5123db66a1db6e177cc3cb6c126edfd22068451"
+}

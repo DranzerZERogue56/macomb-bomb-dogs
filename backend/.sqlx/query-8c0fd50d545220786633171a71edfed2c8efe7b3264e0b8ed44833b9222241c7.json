@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO email_prefs (person_id, reminders, announcements)\n         VALUES ($1, $2 <> 'reminders', $2 <> 'announcements')\n         ON CONFLICT (person_id) DO UPDATE SET\n           reminders = email_prefs.reminders AND $2 <> 'reminders',\n           announcements = email_prefs.announcements AND $2 <> 'announcements',\n           updated_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8c0fd50d545220786633171a71edfed2c8efe7b3264e0b8ed44833b9222241c7"
+}

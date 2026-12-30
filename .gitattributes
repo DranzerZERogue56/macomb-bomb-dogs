@@ -1,0 +1,6 @@
+# Files run inside Linux containers must keep Linux line endings.
+*.sh        text eol=lf
+*.sql       text eol=lf
+Caddyfile   text eol=lf
+*Dockerfile text eol=lf
+*.yml       text eol=lf

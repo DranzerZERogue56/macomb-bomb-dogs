@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO registration_guardians (registration_id, full_name, email, phone, relationship)\n         VALUES ($1, $2, $3, $4, ($5::text)::guardian_relationship)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "034f2761e54d20af42607a34baff95c0a20fc7533ca6f41c2617ce8b2dd3e70d"
+}

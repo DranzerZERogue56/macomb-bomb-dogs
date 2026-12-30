@@ -1,0 +1,25 @@
+name: Deploy
+
+# CD: runs after CI passes on testing (staging) or production (live).
+# Deploy steps are placeholders until Phase 5. Hosting accounts
+# (Cloudflare Pages, Render, Neon) are not set up yet and need Ben's OK.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [testing, production]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy ${{ github.event.workflow_run.head_branch }}
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.workflow_run.head_branch }}
+    steps:
+      - name: Placeholder
+        run: |
+          echo "CI passed on ${{ github.event.workflow_run.head_branch }}."
+          echo "Deploy not set up yet (Phase 5): testing -> staging, production -> live."

@@ -1,0 +1,141 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, kind::text AS \"kind!\", slug, name, starts_on, registration_closes_at, fee_cents, spots_left,\n                  capacity, venue, details\n           FROM programs\n           WHERE status = 'open' AND now() >= registration_opens_at AND now() < registration_closes_at\n           ORDER BY starts_on, id\n           LIMIT 50",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "programs",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "kind!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "slug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "programs",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "programs",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "starts_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "programs",
+            "name": "starts_on"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "registration_closes_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "programs",
+            "name": "registration_closes_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "fee_cents",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "programs",
+            "name": "fee_cents"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "spots_left",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "programs",
+            "name": "spots_left"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "capacity",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "programs",
+            "name": "capacity"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "venue",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "programs",
+            "name": "venue"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "details",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "programs",
+            "name": "details"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      null,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "366e9d56c9ee780d4959edcc5b19096317f112a5c11a69e200f48b011340efa1"
+}

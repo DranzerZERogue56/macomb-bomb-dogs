@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE people p SET\n           height_in = CASE WHEN $2 THEN $3 ELSE p.height_in END,\n           weight_lb = CASE WHEN $4 THEN $5 ELSE p.weight_lb END\n         FROM roster_entries e WHERE e.id = $1 AND p.id = e.person_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Int2",
+        "Bool",
+        "Int2"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "eeaed0c962b546ba37b1577fd522a89fd239304754e7b08e51a91b78c4172e56"
+}

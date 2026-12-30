@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO signatures (id, registration_id, document_id, document_sha256, signer_role,\n                                 typed_name, signer_email, consent_to_esign, ip, user_agent)\n         VALUES ($1, $2, $3, $4, ($5::text)::signer_role, $6, $7, true, ($8::text)::inet, $9)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Bytea",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5f8ee9a9126960a4e63534271948c35f37121294b5236f8b45ba4704289ac614"
+}

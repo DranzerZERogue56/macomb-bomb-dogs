@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO payment_ledger (id, order_id, kind, amount_cents, stripe_ref)\n         VALUES ($1, $2, ($3::text)::ledger_kind, $4, $5)\n         ON CONFLICT (stripe_ref) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "201bcdea7d3446f4995d46e3579b1a2fb4b93a1787158be1497416e4706b3e67"
+}

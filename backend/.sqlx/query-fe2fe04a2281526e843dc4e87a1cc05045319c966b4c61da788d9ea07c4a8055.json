@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE games SET status = ($2::text)::game_status, starts_at = $3, venue = $4\n         WHERE id = $1 AND status IN ('scheduled', 'postponed')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fe2fe04a2281526e843dc4e87a1cc05045319c966b4c61da788d9ea07c4a8055"
+}

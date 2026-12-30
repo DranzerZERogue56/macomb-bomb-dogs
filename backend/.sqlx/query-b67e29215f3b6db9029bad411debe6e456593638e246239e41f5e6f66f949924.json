@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM uploads WHERE status <> 'queued' AND created_at < now() - interval '2 days'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "b67e29215f3b6db9029bad411debe6e456593638e246239e41f5e6f66f949924"
+}

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE score_events SET voided_at = now(), voided_by = $3\n         WHERE id = $1 AND game_id = $2 AND voided_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d93fcdf386211997c21f92d36cc7c50cdccd835203f80a016e7f99817c068ef5"
+}

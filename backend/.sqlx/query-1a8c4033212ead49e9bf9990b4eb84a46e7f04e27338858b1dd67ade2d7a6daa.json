@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO schedule_requests (id, game_id, team_id, requested_by, kind, new_starts_at, new_venue, note)\n         VALUES ($1, $2, $3, $4, ($5::text)::change_kind, $6, $7, $8)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1a8c4033212ead49e9bf9990b4eb84a46e7f04e27338858b1dd67ade2d7a6daa"
+}

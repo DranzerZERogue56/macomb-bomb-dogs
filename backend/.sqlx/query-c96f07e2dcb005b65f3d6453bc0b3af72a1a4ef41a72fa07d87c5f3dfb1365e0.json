@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO idempotency_keys (owner, route, key, request_sha256, status)\n         VALUES ($1, $2, $3, $4, 'in_progress')\n         ON CONFLICT (owner, route, key) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Uuid",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c96f07e2dcb005b65f3d6453bc0b3af72a1a4ef41a72fa07d87c5f3dfb1365e0"
+}

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE orders SET status = 'paid', paid_at = now(), stripe_payment_intent = $3\n         WHERE id = $1 AND status = ($2::text)::order_status",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6700da099beb801e56b9389679128acb44c334d16f42d6ae84880a3f7623e258"
+}
