@@ -1,6 +1,7 @@
 //! `lba-server serve`   web server (+ background worker unless RUN_WORKER=false)
 //! `lba-server worker`  background worker only
 //! `lba-server migrate` table changes; a separate deploy step, never at start-up (design S7)
+//! `lba-server move-media` copies the uploads folder into the shared store
 //! `lba-server grant-admin <email> it|league|team:<slug>`  makes an admin from the command line
 //!                      (the first league admin has to start somewhere)
 use server::settings::Settings;
@@ -93,10 +94,30 @@ async fn run() -> Result<(), String> {
                 None => Err("no confirmed account with that email (or no team with that slug); create the account first".into()),
             }
         }
+        "move-media" => {
+            if settings.shared_media.is_none() {
+                return Err("set MEDIA_STORE=shared and its MEDIA_S3_ settings first".into());
+            }
+            let moved =
+                server::media_move::move_media(&settings.config.media_dir, &settings.media()?)
+                    .await?;
+            tracing::info!(
+                copied = moved.copied,
+                already_there = moved.already_there,
+                not_ours = moved.not_ours,
+                failed = moved.failed.len(),
+                "move-media finished; the folder was left as it was"
+            );
+            if moved.failed.is_empty() {
+                Ok(())
+            } else {
+                Err(format!("not copied: {}", moved.failed.join(", ")))
+            }
+        }
         "worker" => {
             let pools = server::pools(&settings).await.map_err(|e| e.to_string())?;
             let (tx, rx) = tokio::sync::watch::channel(false);
-            let worker = worker(&settings, pools);
+            let worker = worker(&settings, pools)?;
             let mut handle = tokio::spawn(worker.run(rx));
             if server::stop_or_worker_ended(shutdown_signal(), Some(&mut handle)).await {
                 return Err(WORKER_DIED.into());
@@ -111,16 +132,18 @@ async fn run() -> Result<(), String> {
                 settings.config.clone(),
                 settings.turnstile()?,
             )
-            .with_cache(settings.cache()?);
+            .with_cache(settings.cache()?)
+            .with_media(settings.media()?);
             tracing::info!(cache = settings.redis_url.is_some(), "page cache");
             let listener = TcpListener::bind(&settings.bind_addr)
                 .await
                 .map_err(|e| e.to_string())?;
             tracing::info!(addr = %settings.bind_addr, server = %settings.config.server_name, "listening");
             let (tx, rx) = tokio::sync::watch::channel(false);
-            let mut worker_handle = settings
-                .run_worker
-                .then(|| tokio::spawn(worker(&settings, pools).run(rx)));
+            let mut worker_handle = match settings.run_worker {
+                true => Some(tokio::spawn(worker(&settings, pools)?.run(rx))),
+                false => None,
+            };
             // If the worker dies, stop too, so the host starts a fresh copy.
             let (died_tx, died_rx) = tokio::sync::oneshot::channel();
             let stop = async move {
@@ -142,22 +165,22 @@ async fn run() -> Result<(), String> {
             Ok(())
         }
         other => Err(format!(
-            "unknown command {other}; use serve, worker, migrate or grant-admin"
+            "unknown command {other}; use serve, worker, migrate, grant-admin or move-media"
         )),
     }
 }
 
-fn worker(settings: &Settings, pools: db::Pools) -> Worker {
-    Worker {
+fn worker(settings: &Settings, pools: db::Pools) -> Result<Worker, String> {
+    Ok(Worker {
         pools,
         mailer: settings.mailer(),
         site_url: settings.config.public_site_url.clone(),
         league_email: settings.league_email.clone(),
         payments: settings.config.payments.clone(),
-        media: api::media::MediaStore::Local(settings.config.media_dir.clone()),
+        media: settings.media()?,
         // A bad REDIS_URL is reported by `serve`; the worker just skips it.
         cache: settings.cache().unwrap_or_default(),
-    }
+    })
 }
 
 async fn shutdown_signal() {

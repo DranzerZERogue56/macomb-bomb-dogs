@@ -2,6 +2,7 @@
 //! unsafe combinations before the server starts.
 use crate::mailer::Mailer;
 use api::config::SecretKey;
+use api::media::{MediaStore, SharedStore};
 use api::payments::{Payments, WebhookSecret};
 use api::turnstile::Turnstile;
 use api::{Config, Environment, Limits};
@@ -23,6 +24,8 @@ pub struct Settings {
     pub redis_url: Option<String>,
     /// Key prefix in Redis, so two sites (or two versions) never mix copies.
     pub cache_prefix: String,
+    /// Uploads go here instead of `MEDIA_DIR` when set (design §23).
+    pub shared_media: Option<SharedStore>,
     pub config: Config,
 }
 
@@ -91,6 +94,21 @@ fn payments(environment: Environment) -> Result<(Payments, WebhookSecret), Strin
     }
 }
 
+/// `MEDIA_STORE=folder` (the default) or `shared`.
+fn shared_media() -> Result<Option<SharedStore>, String> {
+    match var("MEDIA_STORE").as_deref() {
+        None | Some("folder") => Ok(None),
+        Some("shared") => Ok(Some(SharedStore {
+            endpoint: need("MEDIA_S3_ENDPOINT")?,
+            bucket: need("MEDIA_S3_BUCKET")?,
+            region: var("MEDIA_S3_REGION").unwrap_or_else(|| "auto".into()),
+            access_key_id: need("MEDIA_S3_ACCESS_KEY_ID")?,
+            secret_access_key: need("MEDIA_S3_SECRET_ACCESS_KEY")?,
+        })),
+        Some(_) => Err("MEDIA_STORE must be folder or shared".into()),
+    }
+}
+
 fn number<T: std::str::FromStr>(name: &str, default: T) -> Result<T, String> {
     match var(name) {
         None => Ok(default),
@@ -137,6 +155,7 @@ impl Settings {
             turnstile_secret: var("TURNSTILE_SECRET"),
             redis_url: var("REDIS_URL"),
             cache_prefix: var("CACHE_PREFIX").unwrap_or_else(|| "lba:v1".into()),
+            shared_media: shared_media()?,
             config: Config {
                 environment,
                 // Copies of a server started by Docker or a host each have their
@@ -163,6 +182,14 @@ impl Settings {
         };
         s.check()?;
         Ok(s)
+    }
+
+    /// Where uploaded files go.
+    pub fn media(&self) -> Result<MediaStore, String> {
+        match &self.shared_media {
+            None => Ok(MediaStore::Local(self.config.media_dir.clone())),
+            Some(c) => MediaStore::shared(c, self.environment != Environment::Production),
+        }
     }
 
     /// Unsafe combinations that must never reach production.

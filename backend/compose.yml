@@ -32,6 +32,24 @@ services:
       timeout: 3s
       retries: 30
 
+  # Stand-in for Cloudflare R2 (design §23). Holds test files only.
+  files:
+    image: chrislusf/seaweedfs:4.59
+    command: ["server", "-s3", "-s3.config=/s3.json", "-dir=/data"]
+    volumes: [ "./db/s3-dev.json:/s3.json:ro" ]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://files:8333/healthz"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  bucket:
+    image: chrislusf/seaweedfs:4.59
+    depends_on:
+      files: { condition: service_healthy }
+    # "already exists" is fine: the bucket is still there from last time.
+    entrypoint: ["sh", "-c", "echo 's3.bucket.create -name lba-media' | weed shell -master=files:9333 || true"]
+
   dev:
     profiles: ["tools"]
     build:
@@ -42,6 +60,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      bucket:
+        condition: service_completed_successfully
     working_dir: /work/backend
     volumes:
       - ..:/work
@@ -52,6 +72,7 @@ services:
       TEST_ADMIN_URL: postgres://postgres:dev_only_postgres@db:5432/postgres
       TEST_DB_HOST: db:5432
       TEST_REDIS_URL: redis://redis:6379
+      TEST_S3_ENDPOINT: http://files:8333
       CARGO_TERM_COLOR: always
 
 volumes:

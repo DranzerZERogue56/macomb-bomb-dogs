@@ -53,6 +53,13 @@ impl AppState {
         self.ip_limiter.retain_recent();
     }
 
+    /// Uses this store instead of the folder in `config`.
+    #[must_use]
+    pub fn with_media(mut self, media: crate::media::MediaStore) -> Self {
+        self.media = media;
+        self
+    }
+
     #[must_use]
     pub fn with_cache(mut self, cache: crate::cache::Cache) -> Self {
         self.cache = cache;
