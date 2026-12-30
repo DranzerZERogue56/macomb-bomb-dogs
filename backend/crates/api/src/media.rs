@@ -1,4 +1,4 @@
-//! Team photos (design §7, Phase 3 decision "local now, R2 later").
+//! Uploaded photos and documents (design §7 and §23).
 //!
 //! Every upload is treated as hostile: the first bytes must really be a
 //! JPEG, PNG or WebP; it is decoded with size and memory limits; it is shrunk
@@ -6,17 +6,55 @@
 //! everything hidden in the original (GPS location, camera details, scripts
 //! smuggled into metadata). Files get random names; the visitor's file name
 //! is never used.
+use axum::body::Body;
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits};
+use object_store::aws::AmazonS3Builder;
+use object_store::{ClientOptions, ObjectStore, ObjectStoreExt, RetryConfig};
 use std::io::Cursor;
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio_util::io::ReaderStream;
 
 pub const MAX_SIDE: u32 = 1600;
 
-/// Where photo files live. Only `Local` exists now; Cloudflare R2 is added
-/// in Phase 5 as a second kind, chosen by settings.
-#[derive(Debug, Clone)]
+/// Where uploaded files live: a folder (one machine) or a shared S3-style
+/// store such as Cloudflare R2 (several machines). Chosen by settings.
+#[derive(Clone)]
 pub enum MediaStore {
     Local(PathBuf),
+    Shared(Arc<dyn ObjectStore>),
+}
+
+/// The store's own `Debug` may print its key, so this one never does.
+impl std::fmt::Debug for MediaStore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            MediaStore::Local(dir) => f.debug_tuple("Local").field(dir).finish(),
+            MediaStore::Shared(_) => f.write_str("Shared(..)"),
+        }
+    }
+}
+
+/// How to reach the shared store.
+#[derive(Clone)]
+pub struct SharedStore {
+    pub endpoint: String,
+    pub bucket: String,
+    /// "auto" for Cloudflare R2.
+    pub region: String,
+    pub access_key_id: String,
+    pub secret_access_key: String,
+}
+
+impl std::fmt::Debug for SharedStore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SharedStore")
+            .field("endpoint", &self.endpoint)
+            .field("bucket", &self.bucket)
+            .field("region", &self.region)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Only names we made: 32 hex characters plus `.jpg` or `.pdf`.
@@ -33,50 +71,125 @@ pub fn new_key() -> String {
     format!("{}.jpg", hex::encode(crate::crypto::random_bytes::<16>()))
 }
 
+fn name(key: &str) -> Result<object_store::path::Path, String> {
+    if !valid_key(key) {
+        return Err("bad key".into());
+    }
+    Ok(object_store::path::Path::from(key))
+}
+
 impl MediaStore {
-    fn path(&self, key: &str) -> Option<PathBuf> {
-        if !valid_key(key) {
-            return None;
+    /// `plain_http` is only for the stand-in on a developer's computer.
+    pub fn shared(c: &SharedStore, plain_http: bool) -> Result<Self, String> {
+        if !plain_http && !c.endpoint.starts_with("https://") {
+            return Err("the shared store's address must start with https://".into());
         }
-        match self {
-            MediaStore::Local(dir) => Some(dir.join(key)),
-        }
+        let store = AmazonS3Builder::new()
+            .with_endpoint(&c.endpoint)
+            .with_bucket_name(&c.bucket)
+            .with_region(&c.region)
+            .with_access_key_id(&c.access_key_id)
+            .with_secret_access_key(&c.secret_access_key)
+            .with_client_options(
+                ClientOptions::new()
+                    .with_allow_http(plain_http)
+                    .with_connect_timeout(Duration::from_secs(5))
+                    .with_timeout(Duration::from_secs(30)),
+            )
+            // Give up well before a visitor would; the job queue retries saves.
+            .with_retry(RetryConfig {
+                max_retries: 2,
+                retry_timeout: Duration::from_secs(10),
+                ..RetryConfig::default()
+            })
+            .build()
+            .map_err(|e| e.to_string())?;
+        Ok(MediaStore::Shared(Arc::new(store)))
     }
 
-    /// Writes to a temporary name first, then renames, so a half-written
-    /// file is never served.
+    /// A half-written file is never served: the folder writes to a temporary
+    /// name and renames; the shared store only shows finished uploads.
     pub async fn save(&self, key: &str, bytes: &[u8]) -> Result<(), String> {
-        let path = self.path(key).ok_or("bad key")?;
-        let MediaStore::Local(dir) = self;
-        tokio::fs::create_dir_all(dir)
-            .await
-            .map_err(|e| e.to_string())?;
-        let tmp = path.with_extension("part");
-        tokio::fs::write(&tmp, bytes)
-            .await
-            .map_err(|e| e.to_string())?;
-        tokio::fs::rename(&tmp, &path)
-            .await
-            .map_err(|e| e.to_string())
+        let object = name(key)?;
+        match self {
+            MediaStore::Local(dir) => {
+                tokio::fs::create_dir_all(dir)
+                    .await
+                    .map_err(|e| e.to_string())?;
+                let path = dir.join(key);
+                let tmp = path.with_extension("part");
+                tokio::fs::write(&tmp, bytes)
+                    .await
+                    .map_err(|e| e.to_string())?;
+                tokio::fs::rename(&tmp, &path)
+                    .await
+                    .map_err(|e| e.to_string())
+            }
+            MediaStore::Shared(store) => store
+                .put(&object, bytes.to_vec().into())
+                .await
+                .map(|_| ())
+                .map_err(|e| e.to_string()),
+        }
     }
 
-    pub async fn read(&self, key: &str) -> Option<Vec<u8>> {
-        tokio::fs::read(self.path(key)?).await.ok()
+    /// The whole file. `None`: there's no such file. `Err`: couldn't tell.
+    pub async fn read(&self, key: &str) -> Result<Option<Vec<u8>>, String> {
+        let object = name(key)?;
+        match self {
+            MediaStore::Local(dir) => match tokio::fs::read(dir.join(key)).await {
+                Ok(b) => Ok(Some(b)),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+                Err(e) => Err(e.to_string()),
+            },
+            MediaStore::Shared(store) => match store.get(&object).await {
+                Ok(r) => r
+                    .bytes()
+                    .await
+                    .map(|b| Some(b.to_vec()))
+                    .map_err(|e| e.to_string()),
+                Err(object_store::Error::NotFound { .. }) => Ok(None),
+                Err(e) => Err(e.to_string()),
+            },
+        }
     }
 
-    /// The file opened for sending, with its size.
-    pub async fn open(&self, key: &str) -> Option<(tokio::fs::File, u64)> {
-        let file = tokio::fs::File::open(self.path(key)?).await.ok()?;
-        let size = file.metadata().await.ok()?.len();
-        Some((file, size))
+    /// The file ready to send a piece at a time, with its size.
+    pub async fn open(&self, key: &str) -> Result<Option<(Body, u64)>, String> {
+        let object = name(key)?;
+        match self {
+            MediaStore::Local(dir) => match tokio::fs::File::open(dir.join(key)).await {
+                Ok(file) => {
+                    let size = file.metadata().await.map_err(|e| e.to_string())?.len();
+                    Ok(Some((Body::from_stream(ReaderStream::new(file)), size)))
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+                Err(e) => Err(e.to_string()),
+            },
+            MediaStore::Shared(store) => match store.get(&object).await {
+                Ok(r) => {
+                    let size = r.meta.size;
+                    Ok(Some((Body::from_stream(r.into_stream()), size)))
+                }
+                Err(object_store::Error::NotFound { .. }) => Ok(None),
+                Err(e) => Err(e.to_string()),
+            },
+        }
     }
 
+    /// Removing a file that's already gone is fine.
     pub async fn delete(&self, key: &str) -> Result<(), String> {
-        let path = self.path(key).ok_or("bad key")?;
-        match tokio::fs::remove_file(path).await {
-            Ok(()) => Ok(()),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(e.to_string()),
+        let object = name(key)?;
+        match self {
+            MediaStore::Local(dir) => match tokio::fs::remove_file(dir.join(key)).await {
+                Ok(()) => Ok(()),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                Err(e) => Err(e.to_string()),
+            },
+            MediaStore::Shared(store) => match store.delete(&object).await {
+                Ok(()) | Err(object_store::Error::NotFound { .. }) => Ok(()),
+                Err(e) => Err(e.to_string()),
+            },
         }
     }
 }
@@ -204,6 +317,32 @@ mod tests {
         let mut out = Cursor::new(Vec::new());
         img.write_to(&mut out, ImageFormat::Png).unwrap();
         out.into_inner()
+    }
+
+    #[test]
+    fn the_store_key_is_never_printed() {
+        let c = SharedStore {
+            endpoint: "https://store.example.invalid".into(),
+            bucket: "b".into(),
+            region: "auto".into(),
+            access_key_id: "AKIDVISIBLE".into(),
+            secret_access_key: "SUPERSECRET".into(),
+        };
+        let store = MediaStore::shared(&c, false).unwrap();
+        let printed = format!("{c:?} {store:?}");
+        assert!(!printed.contains("SUPERSECRET") && !printed.contains("AKIDVISIBLE"));
+    }
+
+    #[test]
+    fn a_live_store_must_be_https() {
+        let c = SharedStore {
+            endpoint: "http://store.example.invalid".into(),
+            bucket: "b".into(),
+            region: "auto".into(),
+            access_key_id: "a".into(),
+            secret_access_key: "s".into(),
+        };
+        assert!(MediaStore::shared(&c, false).is_err());
     }
 
     #[test]

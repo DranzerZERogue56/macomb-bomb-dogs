@@ -21,7 +21,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use time::format_description::well_known::Rfc3339;
 use time::{Date, OffsetDateTime};
-use tokio_util::io::ReaderStream;
 use uuid::Uuid;
 
 pub(super) fn rid() -> String {
@@ -1240,11 +1239,7 @@ pub async fn media_file(
     if !db::admin::photo_exists(&state.pools.read, &key).await? {
         return Err(AppError::NotFound("Not found."));
     }
-    let (file, size) = state
-        .media
-        .open(&key)
-        .await
-        .ok_or(AppError::NotFound("Not found."))?;
+    let (body, size) = stored(&state, &key).await?;
     Ok((
         [
             (header::CONTENT_TYPE, "image/jpeg".to_owned()),
@@ -1256,9 +1251,20 @@ pub async fn media_file(
             (header::CONTENT_DISPOSITION, "inline".to_owned()),
             (header::CONTENT_LENGTH, size.to_string()),
         ],
-        Body::from_stream(ReaderStream::new(file)),
+        body,
     )
         .into_response())
+}
+
+/// A stored file. The store being unreachable is our fault (500), not "no
+/// such file" (404), which a browser or Cloudflare might remember.
+async fn stored(state: &AppState, key: &str) -> Result<(Body, u64), AppError> {
+    state
+        .media
+        .open(key)
+        .await
+        .map_err(AppError::Internal)?
+        .ok_or(AppError::NotFound("Not found."))
 }
 
 /// A public PDF: always a download, named after its title.
@@ -1267,7 +1273,7 @@ async fn document(state: &AppState, key: &str) -> Result<Response, AppError> {
     let title = db::uploads::file_title(&state.pools.read, key)
         .await?
         .ok_or_else(gone)?;
-    let (file, size) = state.media.open(key).await.ok_or_else(gone)?;
+    let (body, size) = stored(state, key).await?;
     let name: String = title
         .chars()
         .map(|c| {
@@ -1299,7 +1305,7 @@ async fn document(state: &AppState, key: &str) -> Result<Response, AppError> {
             ),
             (header::CONTENT_LENGTH, size.to_string()),
         ],
-        Body::from_stream(ReaderStream::new(file)),
+        body,
     )
         .into_response())
 }

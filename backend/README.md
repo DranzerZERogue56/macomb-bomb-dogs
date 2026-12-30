@@ -9,7 +9,7 @@ Design: [`.plans/backend-design-spec.md`](../.plans/backend-design-spec.md). Eve
 | Load sample data | `docker compose run --rm dev psql postgres://lba_migrate:dev_only_migrate@db:5432/lba -f db/seed-dev.sql` |
 | Run every test | `docker compose run --rm dev cargo test --workspace` |
 | Run the API on port 8080 | see `.env.example`; `docker compose run --rm -p 127.0.0.1:8080:8080 -e DATABASE_URL=postgres://lba_app:dev_only_app@db:5432/lba -e READ_DATABASE_URL=postgres://lba_read:dev_only_read@db:5432/lba -e ALLOWED_ORIGINS=http://localhost:5173 -e PUBLIC_SITE_URL=http://localhost:5173 dev cargo run -p server --bin lba-server -- serve` |
-| Two servers behind a load balancer (design §15) | `bash scripts/two-server-test.sh` |
+| Three servers, one database and file store (design §15, §23) | `bash scripts/two-server-test.sh` |
 | After changing any SQL query | `docker compose run --rm dev cargo sqlx prepare --workspace -- --all-targets` and commit `.sqlx/` |
 | Stop and wipe everything | `docker compose down -v` |
 
@@ -164,4 +164,4 @@ lba-server grant-admin coach@example.com team:macomb-bomb-dogs  # team admin
 # 3. They log in and must turn on two-step login before doing admin work.
 ```
 
-New settings: `MFA_ENCRYPTION_KEY` (required in production; `openssl rand -base64 32`) and `MEDIA_DIR` (where photos are saved until Cloudflare R2 in Phase 5; the container uses `/data/media`, so mount a volume there).
+New settings: `MFA_ENCRYPTION_KEY` (required in production; `openssl rand -base64 32`) and `MEDIA_DIR` (where uploads are saved on one machine; the container uses `/data/media`, so mount a volume there). For several machines set `MEDIA_STORE=shared` and the `MEDIA_S3_` settings, then run `lba-server move-media` once (steps in `.plans/shared-file-storage-spec.md`).

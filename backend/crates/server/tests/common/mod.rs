@@ -155,6 +155,17 @@ pub async fn server_with(
     turnstile: Turnstile,
     limits: Limits,
 ) -> TestServer {
+    server_storing(db, name, turnstile, limits, None).await
+}
+
+/// A server whose uploads go to `store`, or to its own folder.
+pub async fn server_storing(
+    db: &TestDb,
+    name: &str,
+    turnstile: Turnstile,
+    limits: Limits,
+    store: Option<api::media::MediaStore>,
+) -> TestServer {
     let pools = db.pools().await;
     let config = test_config(name, limits);
     // Each test server gets its own corner of the shared test Redis.
@@ -164,8 +175,10 @@ pub async fn server_with(
         }
         _ => api::cache::Cache::Off,
     };
-    let media = api::media::MediaStore::Local(config.media_dir.clone());
-    let state = server::state(pools.clone(), config, turnstile).with_cache(cache.clone());
+    let media = store.unwrap_or_else(|| api::media::MediaStore::Local(config.media_dir.clone()));
+    let state = server::state(pools.clone(), config, turnstile)
+        .with_cache(cache.clone())
+        .with_media(media.clone());
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(server::serve(listener, state, std::future::pending()));

@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "lba-dev",
+      "credentials": [{ "accessKey": "dev_only_key", "secretKey": "dev_only_secret" }],
+      "actions": ["Read:lba-media", "Write:lba-media", "List:lba-media"]
+    }
+  ]
+}

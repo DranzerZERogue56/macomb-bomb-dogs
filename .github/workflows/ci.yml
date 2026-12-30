@@ -114,6 +114,7 @@ jobs:
       TEST_ADMIN_URL: postgres://postgres:dev_only_postgres@localhost:5432/postgres
       TEST_DB_HOST: localhost:5432
       TEST_REDIS_URL: redis://localhost:6379
+      TEST_S3_ENDPOINT: http://localhost:8333
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Skip if no backend yet
@@ -133,6 +134,14 @@ jobs:
         if: steps.has.outputs.present == 'yes'
         with:
           tool: sqlx-cli,cargo-deny,cargo-audit
+      # A service can't be given a command, so it is started here (design §23).
+      - name: Stand-in for the shared file store
+        if: steps.has.outputs.present == 'yes'
+        run: |
+          docker run -d --name files -p 8333:8333 -v "$PWD/db/s3-dev.json:/s3.json:ro" \
+            chrislusf/seaweedfs:4.59 server -s3 -s3.config=/s3.json -dir=/data
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:8333/healthz && break; sleep 2; done
+          docker exec files sh -c 'echo "s3.bucket.create -name lba-media" | weed shell -master="$(hostname -i):9333"'
       - name: Formatting
         if: steps.has.outputs.present == 'yes'
         run: cargo fmt --check
@@ -179,7 +188,7 @@ jobs:
       - name: Skip if no backend yet
         id: has
         run: echo "present=$([ -f backend/compose.two-servers.yml ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
-      - name: Two servers behind a load balancer, one database (design section 15)
+      - name: Three servers behind a load balancer, one database and file store (design sections 15 and 23)
         if: steps.has.outputs.present == 'yes'
         working-directory: backend
         run: bash scripts/two-server-test.sh

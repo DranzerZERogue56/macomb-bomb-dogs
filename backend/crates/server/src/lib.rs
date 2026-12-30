@@ -1,5 +1,6 @@
 //! Server wiring, shared by `main.rs` and the end-to-end tests.
 pub mod mailer;
+pub mod media_move;
 pub mod settings;
 pub mod uploads;
 pub mod worker;

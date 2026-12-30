@@ -997,6 +997,21 @@ Reviewed by an Opus 5.6 agent in phases, each finding fixed with a test.
 
 ---
 
+## 23. Shared storage for uploads (2026-12-29)
+Plan: `.plans/shared-file-storage-spec.md`. `MEDIA_STORE` picks **folder** (default) or **shared** (any S3-style store; Cloudflare R2 when live).
+
+| Point | How it works |
+|---|---|
+| Who can reach the store | Only the server. Visitors still fetch through `/media`, so removed files stop being served |
+| Store unreachable | The visitor gets an error (500), not "not found". Uploads are retried by the job queue |
+| Key | Read from settings, never printed. A live server refuses a store address that isn't `https://` |
+| Moving old files | `lba-server move-media` copies and reads each file back; deletes nothing |
+| Proof | CI runs three servers with no shared folder: a photo uploaded once is served by all three, then gone from all three after removal |
+
+**Left for going live:** make the R2 account and bucket, repeat the test against it, and set up the weekly second copy.
+
+---
+
 ## 14. Decisions
 
 **Made by Ben, 2026-12-21:**
